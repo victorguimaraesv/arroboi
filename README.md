@@ -62,6 +62,19 @@ honesto), ícones do Nelore no @ (192/512/maskable/apple-touch/favicon), botão
 **Instalar App** em Mais/Configurações e guia iOS (Compartilhar → Adicionar à Tela
 de Início).
 
+### Splash screen e créditos
+
+- Splash em tela cheia (~1,35 s + fade de 320 ms), com fundo `#0A0A0A` (escuro) ou
+  `#FAFAFA` (claro), logo centralizado, a frase **“Arroboi — aqui você encontra o seu
+  gado”** e **“Desenvolvido por Victor Guimarães”** no rodapé.
+- Exibida **uma vez por sessão** (`sessionStorage: arroboi.splash.v1`) — não repete ao
+  trocar de aba/rota, mas aparece ao abrir o PWA em uma nova sessão. Respeita
+  `prefers-reduced-motion`.
+- O crédito também aparece no rodapé do feed e em **Mais / Configurações**.
+- **Asset do logo:** a splash carrega `/brand/arroboi-logo.png`. Para usar o arquivo
+  original do logo (PNG 1024×1024), basta **substituir esse arquivo mantendo o nome** —
+  splash, preload e cache do service worker já apontam para ele, sem mudar código.
+
 ## Mapa do projeto
 
 ```

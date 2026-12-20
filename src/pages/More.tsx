@@ -239,6 +239,9 @@ export default function More() {
           Feito para produtores do Brasil e do Paraguai. Dados de demonstração quando o Supabase não
           está configurado.
         </p>
+        <p className="pb-1 text-center text-[9.5px] tracking-wide text-faint">
+          Desenvolvido por Victor Guimarães
+        </p>
       </main>
 
       <LocationSheet open={locationOpen} onClose={() => setLocationOpen(false)} />

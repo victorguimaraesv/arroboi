@@ -4,7 +4,7 @@
  *  - Estáticos (ícones, mídia, assets com hash): cache primeiro + revalidação.
  *  - APIs Supabase: sempre rede, sem cache.
  */
-const VERSION = 'arroboi-v1';
+const VERSION = 'arroboi-v2';
 const SHELL_CACHE = `${VERSION}-shell`;
 const MEDIA_CACHE = `${VERSION}-media`;
 
@@ -12,6 +12,7 @@ const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/brand/arroboi-logo.png',
   '/icons/arroboi-mark.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

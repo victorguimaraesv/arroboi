@@ -110,6 +110,9 @@ export default function Home() {
             Cotações BRL/USD/PYG são estimativas para filtro e ordenação — confirme o câmbio com o
             vendedor.
           </p>
+          <p className="pt-1 text-[9.5px] tracking-wide text-faint">
+            Desenvolvido por Victor Guimarães
+          </p>
         </div>
       </main>
 

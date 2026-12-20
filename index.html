@@ -19,6 +19,29 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" as="image" href="/brand/arroboi-logo.png" />
+    <style>
+      html {
+        background: #0a0a0a;
+      }
+      html[data-theme='light'] {
+        background: #fafafa;
+      }
+    </style>
+    <script>
+      // Aplica o tema salvo antes do primeiro paint (evita flash e mantém a splash coerente).
+      (function () {
+        try {
+          var raw = window.localStorage.getItem('arroboi.state.v1');
+          var theme = raw ? JSON.parse(raw).theme : 'dark';
+          if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#FAFAFA' : '#0A0A0A');
+        } catch (error) {
+          /* mantém o padrão escuro */
+        }
+      })();
+    </script>
     <meta property="og:title" content="Arroboi — Leilões & Mercado de Gado" />
     <meta
       property="og:description"

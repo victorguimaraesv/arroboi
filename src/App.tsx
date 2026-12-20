@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from './components/Toast';
 import { BottomNav } from './components/BottomNav';
 import { AnnouncePill } from './components/AnnouncePill';
+import { SplashScreen } from './components/SplashScreen';
 import Home from './pages/Home';
 import Auctions from './pages/Auctions';
 import CreateLot from './pages/CreateLot';
@@ -113,6 +114,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
+        <SplashScreen />
         <Shell />
       </ToastProvider>
     </BrowserRouter>
