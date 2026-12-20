@@ -46,10 +46,14 @@ OpenAI-compatible, ele usa function calling com as mesmas três ferramentas:
 
 ### Cloudflare Pages
 
+- **Produção:** <https://arroboi.pages.dev> — projeto `arroboi`, branch `main`.
 - Build command: `npm run build` · Output: `dist`
-- SPA fallback: `public/_redirects` (`/* /index.html 200`)
+- SPA fallback: `public/_redirects` (`/* /index.html 200`) — rotas diretas como `/leiloes`
+  e `/lote/:id` respondem 200.
 - `wrangler.toml` incluso (`pages_build_output_dir = "dist"`).
 - Variáveis de build no dashboard (`VITE_*`).
+- Deploy manual: `npm run deploy` (usa wrangler 3.112 por compatibilidade com Node 18;
+  em Node 22+ pode usar `wrangler@4`).
 
 ### PWA
 

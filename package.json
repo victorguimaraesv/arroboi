@@ -11,7 +11,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "icons": "node scripts/generate-icons.mjs",
     "ingest": "npm --prefix ingestion run ingest",
-    "seed:sql": "tsx scripts/build-seed-sql.ts"
+    "seed:sql": "tsx scripts/build-seed-sql.ts",
+    "deploy": "npm run build && npx --yes wrangler@3.112.0 pages deploy dist --project-name=arroboi --branch=main --commit-dirty=true"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
