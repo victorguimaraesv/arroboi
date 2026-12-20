@@ -95,8 +95,8 @@ arroboi/
 │   └── hooks/        useOnlinePresence (Supabase), useSpeech, useInstallPrompt
 ├── database/         schema.sql, seed.sql (gerado), README
 ├── ingestion/        conectores BR/PY, normalizers, dedupe, scheduler, seeds, CLI
-├── public/           manifest, service-worker, brand (PNG oficial + derivados), mídia SVG
-├── scripts/          build-brand-assets, generate-media, build-seed-sql
+├── public/           manifest, service-worker, brand (PNG oficial + derivados), fotos WebP + créditos
+├── scripts/          build-brand-assets, build-seed-sql
 └── .github/workflows/ingest.yml
 ```
 
@@ -118,11 +118,14 @@ arroboi/
 ## Scripts úteis
 
 ```bash
-npm run icons       # regenera PNGs do logo (sharp)
-node scripts/generate-media.mjs   # regenera as fotos SVG grayscale
+npm run brand       # regenera os assets do logo (sharp)
 npm run seed:sql    # regenera database/seed.sql a partir do seed TS
 npm run ingest      # pipeline offline (dry-run)
 ```
+
+As fotos dos lotes ficam em `public/media/*.webp` (1200×750, qualidade 66) e são
+servidas localmente em `/media/...`; os créditos/licenças estão em
+`public/media/credits.html`.
 
 ## Checklist de validação executado
 
@@ -140,8 +143,10 @@ npm run ingest      # pipeline offline (dry-run)
   para demonstração. O hardening está documentado em `database/README.md`.
 - Os conectores usam URLs `example.com` até autorização formal das fontes; os
   snapshots permitem rodar e evoluir o pipeline sem rede.
-- Fotos dos lotes são **ilustrações SVG grayscale** geradas para o demo (sem
-  dependência de hosts externos). Em produção, `media_urls` recebe as fotos reais.
+- Fotos dos lotes são **fotografias reais** servidas localmente em `public/media/*.webp`
+  (Pexels e Wikimedia Commons CC BY 2.0; créditos em `/media/credits.html`), sem
+  dependência de URLs externas. O componente `MediaImage` aplica `loading="lazy"`,
+  `object-cover` e fallback local (`fallback-gado.webp`) se uma foto falhar.
 - Câmbio BRL/USD/PYG é estimado e configurável; não é cotação financeira.
 - Alertas não disparam push/e-mail sem Supabase + provedor; hoje ficam salvos e
   visíveis no app.

@@ -6,6 +6,7 @@ import { Sheet } from '../components/Sheet';
 import { LegalNotice } from '../components/LegalNotice';
 import { Avatar, PriceSparkline } from '../components/PriceSparkline';
 import { EngagementBar } from '../components/EngagementBar';
+import { MediaImage } from '../components/MediaImage';
 import {
   addComment,
   commentCount,
@@ -134,10 +135,11 @@ export default function LotDetail() {
         <div id="midia" className="relative -mx-4">
           <div className="flex snap-x snap-mandatory overflow-x-auto no-scrollbar">
             {lot.media_urls.map((url, index) => (
-              <img
+              <MediaImage
                 key={`${url}-${index}`}
                 src={url}
                 alt={`${lot.title} — mídia ${index + 1}`}
+                loading={index === 0 ? 'eager' : 'lazy'}
                 className="aspect-[16/10] w-full shrink-0 snap-center object-cover"
                 onLoad={() => setActiveMedia(index)}
               />
@@ -401,9 +403,10 @@ export default function LotDetail() {
                   to={`/lote/${item.id}`}
                   className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2"
                 >
-                  <img
+                  <MediaImage
                     src={item.media_urls[0]}
                     alt=""
+                    loading="lazy"
                     className="h-11 w-14 rounded-lg object-cover"
                   />
                   <span className="min-w-0 flex-1">

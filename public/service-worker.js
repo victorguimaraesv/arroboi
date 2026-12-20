@@ -4,7 +4,7 @@
  *  - Estáticos (ícones, mídia, assets com hash): cache primeiro + revalidação.
  *  - APIs Supabase: sempre rede, sem cache.
  */
-const VERSION = 'arroboi-v3';
+const VERSION = 'arroboi-v4';
 const SHELL_CACHE = `${VERSION}-shell`;
 const MEDIA_CACHE = `${VERSION}-media`;
 
@@ -20,9 +20,9 @@ const SHELL_ASSETS = [
   '/brand/apple-touch-icon.png',
   '/favicon.ico',
   '/favicon.png',
-  '/media/herd-nelore-1.svg',
-  '/media/herd-nelore-2.svg',
-  '/media/herd-nelore-3.svg',
+  '/media/nelore-pasto-01.webp',
+  '/media/nelore-bezerros-01.webp',
+  '/media/confinamento-01.webp',
 ];
 
 self.addEventListener('install', (event) => {

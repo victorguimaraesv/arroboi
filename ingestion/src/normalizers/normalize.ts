@@ -14,12 +14,12 @@ import { cleanText, deburr, normalizeState, titleCaseCity } from './text';
 import { normalizeAgeMonths, normalizeQuantity, normalizeWeight } from './units';
 
 const DEFAULT_MEDIA = [
-  '/media/herd-nelore-1.svg',
-  '/media/herd-nelore-2.svg',
-  '/media/herd-nelore-3.svg',
-  '/media/herd-nelore-4.svg',
-  '/media/herd-nelore-5.svg',
-  '/media/herd-nelore-6.svg',
+  '/media/nelore-pasto-01.webp',
+  '/media/nelore-bezerros-01.webp',
+  '/media/nelore-lote-01.webp',
+  '/media/novilhas-angus-01.webp',
+  '/media/touros-brahman-01.webp',
+  '/media/confinamento-01.webp',
 ];
 
 function normalizeAuctionStatus(value: string | undefined, sourceType: SourceType): AuctionStatus | null {

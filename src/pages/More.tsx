@@ -239,9 +239,20 @@ export default function More() {
           Feito para produtores do Brasil e do Paraguai. Dados de demonstração quando o Supabase não
           está configurado.
         </p>
-        <p className="pb-1 text-center text-[9.5px] tracking-wide text-faint">
-          Desenvolvido por Victor Guimarães
-        </p>
+          <p className="pb-1 text-center text-[9.5px] tracking-wide text-faint">
+            Desenvolvido por Victor Guimarães
+          </p>
+          <p className="pb-2 text-center text-[9px] text-faint">
+            Fotos: Pexels e Wikimedia Commons (CC BY 2.0) —{' '}
+            <a
+              href="/media/credits.html"
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-line-strong underline-offset-2"
+            >
+              créditos
+            </a>
+          </p>
       </main>
 
       <LocationSheet open={locationOpen} onClose={() => setLocationOpen(false)} />

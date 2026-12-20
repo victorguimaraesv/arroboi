@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { AiBullIcon } from '../components/Brand';
+import { MediaImage } from '../components/MediaImage';
 import { LocationSheet } from '../components/LocationSheet';
 import { useAppState } from '../hooks/useAppState';
 import { useSpeech } from '../hooks/useSpeech';
@@ -197,9 +198,10 @@ export default function AiChat() {
                         href={`#/lote/${lot.id}`}
                         className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2"
                       >
-                        <img
+                        <MediaImage
                           src={lot.media_urls[0]}
                           alt=""
+                          loading="lazy"
                           className="h-11 w-14 shrink-0 rounded-lg object-cover"
                         />
                         <span className="min-w-0 flex-1">

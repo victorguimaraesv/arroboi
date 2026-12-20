@@ -5,6 +5,7 @@ import { Header } from '../components/Header';
 import { LocationSheet } from '../components/LocationSheet';
 import { useAppState } from '../hooks/useAppState';
 import { useToast } from '../components/Toast';
+import { MediaImage } from '../components/MediaImage';
 import { boostLot, createLot, trackLead } from '../lib/actions';
 import { PLACES, statesFor } from '../lib/geo';
 import { CheckIcon, TagIcon } from '../components/Icons';
@@ -22,12 +23,14 @@ const CATEGORIES: { key: LotCategory; label: string }[] = [
 ];
 const BREEDS = ['Nelore', 'Brangus', 'Braford', 'Brahman', 'Anelorado', 'Cruzado'];
 const MEDIA = [
-  '/media/herd-nelore-1.svg',
-  '/media/herd-nelore-2.svg',
-  '/media/herd-nelore-3.svg',
-  '/media/herd-nelore-4.svg',
-  '/media/herd-nelore-5.svg',
-  '/media/herd-nelore-6.svg',
+  '/media/nelore-bezerros-01.webp',
+  '/media/nelore-lote-01.webp',
+  '/media/bezerros-01.webp',
+  '/media/nelore-vacas-02.webp',
+  '/media/nelore-touro-01.webp',
+  '/media/touros-brahman-01.webp',
+  '/media/confinamento-01.webp',
+  '/media/novilhas-angus-01.webp',
 ];
 
 export default function CreateLot() {
@@ -106,7 +109,6 @@ export default function CreateLot() {
       whatsapp,
       sourceType,
       mediaUrl: media,
-      videoUrl: media,
       healthNotes,
     });
     setCreatedId(lot.id);
@@ -422,7 +424,12 @@ export default function CreateLot() {
                   }`}
                   aria-pressed={media === url}
                 >
-                  <img src={url} alt="Mídia do lote" className="aspect-[4/3] w-full object-cover" />
+                  <MediaImage
+                    src={url}
+                    alt="Mídia do lote"
+                    loading="lazy"
+                    className="aspect-[4/3] w-full object-cover"
+                  />
                 </button>
               ))}
             </div>

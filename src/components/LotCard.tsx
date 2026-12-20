@@ -12,6 +12,7 @@ import {
 import { useAppState } from '../hooks/useAppState';
 import { useToast } from './Toast';
 import { EngagementBar } from './EngagementBar';
+import { MediaImage } from './MediaImage';
 import {
   countryLabel,
   formatAge,
@@ -88,7 +89,7 @@ export function LotCard({
   const distance = lotDistanceKm(lot, location);
   const isAuction = lot.source_type === 'leilao';
   const countdown = useNextLotCountdown(lot.next_lot_minutes);
-  const cover = lot.media_urls[0] ?? '/media/herd-nelore-1.svg';
+  const cover = lot.media_urls[0] ?? '/media/fallback-gado.webp';
 
   const openDetail = () => {
     incrementView(lot);
@@ -154,7 +155,7 @@ export function LotCard({
 
       <button type="button" onClick={openDetail} className="block w-full text-left">
         <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-2">
-          <img
+          <MediaImage
             src={cover}
             alt={`Lote ${lot.title} em ${lot.city}`}
             loading="lazy"

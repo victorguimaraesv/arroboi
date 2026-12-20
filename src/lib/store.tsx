@@ -264,7 +264,7 @@ class ArroboiStore {
           id: String(row.id),
           lot_id: String(row.lot_id),
           lot_title: lot?.title ?? 'Lote',
-          lot_media: lot?.media_urls?.[0] ?? '/media/herd-nelore-1.svg',
+          lot_media: lot?.media_urls?.[0] ?? '/media/fallback-gado.webp',
           participant_id: String(row.participant_id ?? 'p_anunciante'),
           participant_name: String(row.participant_name ?? 'Anunciante'),
           participant_country: (row.participant_country as 'BR' | 'PY') ?? 'BR',
@@ -326,7 +326,7 @@ function mapRemoteLot(row: Record<string, unknown>): Lot {
   const r = row as unknown as Lot;
   return {
     ...r,
-    media_urls: r.media_urls?.length ? r.media_urls : ['/media/herd-nelore-1.svg'],
+    media_urls: r.media_urls?.length ? r.media_urls : ['/media/fallback-gado.webp'],
     owner_name: r.owner_name ?? r.farm_name ?? 'Anunciante Arroboi',
   };
 }

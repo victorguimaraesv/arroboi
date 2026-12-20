@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../hooks/useAppState';
 import { Avatar } from '../components/PriceSparkline';
+import { MediaImage } from '../components/MediaImage';
 import { useToast } from '../components/Toast';
 import {
   markConversationRead,
@@ -183,7 +184,12 @@ export default function Messages() {
             to={`/lote/${lot.id}`}
             className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2"
           >
-            <img src={lot.media_urls[0]} alt="" className="h-10 w-12 rounded-lg object-cover" />
+            <MediaImage
+              src={lot.media_urls[0]}
+              alt=""
+              loading="lazy"
+              className="h-10 w-12 rounded-lg object-cover"
+            />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[10.5px] font-semibold">{lot.title}</span>
               <span className="block text-[9px] text-muted">
