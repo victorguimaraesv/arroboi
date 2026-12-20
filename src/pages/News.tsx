@@ -66,7 +66,7 @@ export default function News() {
         <div className="mt-2 flex gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[9.5px] leading-relaxed text-muted">
           <InfoIcon size={12} className="mt-0.5 shrink-0" />
           <span>
-            Conteúdo local demonstrativo (seed) até conectar uma fonte editorial real. Não é
+            Conteúdo local demonstrativo até conectar uma fonte editorial real. Não é
             recomendação de compra, venda ou investimento.
           </span>
         </div>

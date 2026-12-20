@@ -6,7 +6,7 @@ import { SearchBar } from '../components/SearchBar';
 import { AssistantCard } from '../components/AssistantCard';
 import { QuickFilters, matchesQuickFilter, type QuickFilterKey } from '../components/QuickFilters';
 import { LotCard } from '../components/LotCard';
-import { AdBannerCard } from '../components/AdBannerCard';
+import { SponsorSlot, CommercialSlots } from '../components/SponsorSlot';
 import { MediaImage } from '../components/MediaImage';
 import { LegalNotice } from '../components/LegalNotice';
 import { LocationSheet } from '../components/LocationSheet';
@@ -64,8 +64,6 @@ export default function Home() {
     [state.lots, state.location],
   );
 
-  const banner = state.banners[0];
-
   return (
     <>
       <Header onOpenLocation={() => setLocationOpen(true)}>
@@ -118,7 +116,7 @@ export default function Home() {
                 location={state.location}
                 onOpenComments={(selected) => setCommentLot(selected)}
               />
-              {index === 1 && banner ? <AdBannerCard banner={banner} /> : null}
+              <SponsorSlot slot="feed_inline" index={index} />
               {index === 2 ? <NewsStrip /> : null}
               {index === 3 && geneticLots.length ? (
                 <section className="card p-3">
@@ -190,6 +188,8 @@ export default function Home() {
             </button>
           </div>
         ) : null}
+
+        <CommercialSlots />
 
         <div className="mt-4 space-y-2 pb-2">
           <p className="text-[9.5px] uppercase tracking-wider text-faint">

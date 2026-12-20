@@ -29,8 +29,8 @@ export default function Saved() {
 
       <main className="scroll-area px-4">
         <p className="mt-2 text-[10.5px] text-muted">
-          Curtidas e lotes salvos ficam neste dispositivo (localStorage) e, com Supabase conectado,
-          sincronizam na tabela lot_likes.
+          Curtidas e lotes salvos ficam neste dispositivo e, com sua conta conectada, acompanham
+          você entre sessões.
         </p>
         <div className="mt-3 space-y-3">
           {saved.map((lot) => (

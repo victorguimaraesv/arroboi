@@ -57,11 +57,10 @@ export function openLotWhatsApp(lot: Lot): string | null {
   return url;
 }
 
-export function supportWhatsAppUrl(): string | null {
+export function supportWhatsAppUrl(
+  message = 'Olá! Preciso de ajuda com o Arroboi (anúncio, leilão ou genética).',
+): string | null {
   const phone = (import.meta.env.VITE_SUPPORT_WHATSAPP as string | undefined)?.trim();
   if (!phone || !isUsableWhatsApp(phone)) return null;
-  const message = encodeURIComponent(
-    'Olá! Preciso de ajuda com o Arroboi (anúncio, leilão ou genética).',
-  );
-  return `https://wa.me/${cleanPhone(phone)}?text=${message}`;
+  return `https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(message)}`;
 }

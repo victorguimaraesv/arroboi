@@ -8,6 +8,7 @@ import { LegalNotice } from '../components/LegalNotice';
 import { Avatar, PriceSparkline } from '../components/PriceSparkline';
 import { EngagementBar } from '../components/EngagementBar';
 import { MediaImage } from '../components/MediaImage';
+import { SponsorSlot } from '../components/SponsorSlot';
 import {
   addComment,
   commentCount,
@@ -83,7 +84,7 @@ export default function LotDetail() {
         <DetailTopBar title="Lote não encontrado" onBack={() => navigate(-1)} />
         <main className="scroll-area px-4">
           <p className="mt-6 text-center text-[12px] text-muted">
-            Este anúncio pode ter sido removido pelo anunciante ou pela ingestão.
+            Este anúncio pode ter sido removido pelo anunciante ou saído do catálogo.
           </p>
           <Link to="/" className="btn-secondary mt-3 w-full">
             Voltar ao feed
@@ -332,6 +333,8 @@ export default function LotDetail() {
             document.getElementById('comentarios')?.scrollIntoView({ behavior: 'smooth' });
           }}
         />
+
+        <SponsorSlot slot="lot_detail_banner" />
 
         <section className="mt-4">
           <h2 className="text-[12.5px] font-semibold">Sobre o lote</h2>

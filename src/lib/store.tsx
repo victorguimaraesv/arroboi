@@ -293,9 +293,10 @@ class ArroboiStore {
       let groupedMessages: Record<string, Message[]> = {};
       let convsOk = true;
       let messagesOk = true;
+      let alerts = this.state.alerts;
 
       if (authId) {
-        const [likesRes, convsRes] = await Promise.all([
+        const [likesRes, convsRes, alertsRes] = await Promise.all([
           client.from('lot_likes').select('lot_id').eq('profile_id', authId),
           client
             .from('conversations')
@@ -303,7 +304,16 @@ class ArroboiStore {
             .or(`buyer_id.eq.${authId},participant_id.eq.${authId}`)
             .order('last_message_at', { ascending: false })
             .limit(100),
+          client
+            .from('alerts')
+            .select('*')
+            .eq('profile_id', authId)
+            .order('created_at', { ascending: false })
+            .limit(100),
         ]);
+        if (!alertsRes.error) {
+          alerts = (alertsRes.data as unknown as Alert[] | null) ?? [];
+        }
         convsOk = !convsRes.error;
         liked = ((likesRes.data as { lot_id?: string }[] | null) ?? []).reduce<
           Record<string, boolean>
@@ -358,6 +368,7 @@ class ArroboiStore {
           me,
           liked,
           comments: groupedComments,
+          alerts,
           conversations: convsOk ? conversations : this.state.conversations,
           messages: messagesOk ? groupedMessages : this.state.messages,
           banners: bannersRes.error

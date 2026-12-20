@@ -196,7 +196,9 @@ export type LeadEventType =
   | 'banner_click'
   | 'lot_view'
   | 'bid_intent'
-  | 'install_prompt';
+  | 'install_prompt'
+  | 'commercial_interest'
+  | 'boost_interest';
 
 export interface IngestionRun {
   id: string;

@@ -6,14 +6,15 @@ import { LocationSheet } from '../components/LocationSheet';
 import { useAppState } from '../hooks/useAppState';
 import { useToast } from '../components/Toast';
 import { MediaImage } from '../components/MediaImage';
-import { boostLot, createLot, trackLead } from '../lib/actions';
+import { BoostPlans } from '../components/BoostPlans';
+import { createLot } from '../lib/actions';
 import { PLACES, statesFor } from '../lib/geo';
 import {
   CATEGORY_OPTIONS,
   REPRODUCTIVE_STATUS_LABEL,
   SEMEN_TYPE_LABEL,
 } from '../data/categories';
-import { CheckIcon, TagIcon } from '../components/Icons';
+import { CheckIcon } from '../components/Icons';
 
 const CATEGORIES = CATEGORY_OPTIONS;
 const BREEDS = ['Nelore', 'Brangus', 'Braford', 'Brahman', 'Anelorado', 'Cruzado'];
@@ -167,22 +168,19 @@ export default function CreateLot() {
             </p>
             <button
               type="button"
-              onClick={() => {
-                boostLot(createdId, 7);
-                trackLead('banner_click', { lotId: createdId });
-                toast.show('Destaque ativado por 7 dias.');
-              }}
-              className="btn-primary mt-3 w-full text-[12px]"
-            >
-              <TagIcon size={14} /> Destacar por 7 dias (R$ 29,90)
-            </button>
-            <button
-              type="button"
               onClick={() => navigate(`/lote/${createdId}`)}
               className="btn-secondary mt-2 w-full text-[12px]"
             >
               Ver meu anúncio
             </button>
+            <div className="mt-4 text-left">
+              <p className="text-[11px] font-semibold">Destaque seu anúncio</p>
+              <p className="mt-0.5 text-[9.5px] leading-relaxed text-muted">
+                Opcional. O selo DESTAQUE sobe o lote no feed; a assinatura é pré-venda e não
+                cobra nada dentro do app.
+              </p>
+              <BoostPlans lotId={createdId} className="mt-2" />
+            </div>
             <button
               type="button"
               onClick={() => {

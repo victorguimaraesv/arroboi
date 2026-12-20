@@ -14,7 +14,7 @@ export function OnlinePill() {
   return (
     <div
       className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[5px] text-[9px] font-medium text-muted"
-      title="Pessoas online agora (Supabase Realtime Presence)"
+      title="Pessoas online agora"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-ink animate-live" />
       {onlineCount ?? 0}

@@ -5,9 +5,10 @@ import { useAppState } from '../hooks/useAppState';
 import { useToast } from '../components/Toast';
 import { Avatar } from '../components/PriceSparkline';
 import { LegalNotice } from '../components/LegalNotice';
-import { setLotActive, updateProfile } from '../lib/actions';
+import { setLotActive, boostLot, trackLead, updateProfile } from '../lib/actions';
 import { statesFor } from '../lib/geo';
 import { formatMoney } from '../lib/format';
+import { BoostPlans } from '../components/BoostPlans';
 import { ChevronLeftIcon, ChevronRightIcon, HeartIcon, TagIcon } from '../components/Icons';
 
 const TYPES: ProfileType[] = ['produtor', 'comprador', 'corretor', 'leiloeira'];
@@ -203,6 +204,22 @@ export default function ProfilePage() {
                     {lot.is_active ? 'Pausar' : 'Ativar'}
                   </button>
                 </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line pt-1.5">
+                  <span className="text-[9px] text-faint">
+                    {lot.is_featured ? 'Selo DESTAQUE ativo no feed' : 'Anúncio sem destaque'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      boostLot(lot.id, 7);
+                      trackLead('boost_interest', { lotId: lot.id });
+                      toast.show('Destaque ativado por 7 dias. Pré-venda sem cobrança.');
+                    }}
+                    className="rounded-lg border border-line-strong px-2 py-1 text-[9px] font-semibold"
+                  >
+                    {lot.is_featured ? 'Renovar +7d' : 'Destacar 7d'}
+                  </button>
+                </div>
               </li>
             ))}
             {myLots.length === 0 ? (
@@ -211,6 +228,19 @@ export default function ProfilePage() {
               </li>
             ) : null}
           </ul>
+        </section>
+
+        <section className="card mt-3 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-semibold">Destaque e assinatura</p>
+              <p className="mt-0.5 text-[9.5px] text-muted">Para fazendas, leiloeiras e confinamentos.</p>
+            </div>
+            <Link to="/comercial" className="text-[9.5px] underline underline-offset-2">
+              Mídia kit
+            </Link>
+          </div>
+          <BoostPlans className="mt-2" />
         </section>
 
         <section className="mt-3 grid grid-cols-2 gap-2">

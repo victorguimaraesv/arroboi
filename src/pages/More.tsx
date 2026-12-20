@@ -6,6 +6,7 @@ import { InstallSheet } from '../components/InstallSheet';
 import { LegalNotice } from '../components/LegalNotice';
 import { Avatar } from '../components/PriceSparkline';
 import { BrandMark } from '../components/Brand';
+import { CommercialSlots } from '../components/SponsorSlot';
 import { useAppState } from '../hooks/useAppState';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { setTheme, trackLead } from '../lib/actions';
@@ -76,6 +77,12 @@ export default function More() {
       hint: 'mercado e genética',
       Icon: InfoIcon,
     },
+    {
+      to: '/comercial',
+      label: 'Anuncie no Arroboi',
+      hint: 'mídia kit e planos',
+      Icon: TagIcon,
+    },
   ];
 
   return (
@@ -128,7 +135,7 @@ export default function More() {
             </div>
           </div>
           <p className="mt-1.5 text-[9.5px] leading-relaxed text-faint">
-            Preferência salva no localStorage deste dispositivo. O padrão é o Modo Escuro.
+            Preferência salva neste dispositivo. O padrão é o Modo Escuro.
           </p>
         </section>
 
@@ -162,6 +169,8 @@ export default function More() {
             </Link>
           ))}
         </section>
+
+        <CommercialSlots />
 
         {supportUrl ? (
           <a

@@ -4,7 +4,7 @@ import { Header } from '../components/Header';
 import { LotCard } from '../components/LotCard';
 import { LocationSheet } from '../components/LocationSheet';
 import { CommentsSheet } from '../components/CommentsSheet';
-import { AdBannerCard } from '../components/AdBannerCard';
+import { SponsorSlot } from '../components/SponsorSlot';
 import { LegalNotice } from '../components/LegalNotice';
 import { useAppState } from '../hooks/useAppState';
 import { matchesLocation, sortFeed } from '../lib/geo';
@@ -103,15 +103,16 @@ export default function Auctions() {
           lote; lances, pagamento e documentação são fechados na leiloeira.
         </p>
 
+        <SponsorSlot slot="auction_header" />
+
         <div className="mt-3 space-y-3">
-          {auctions.map((lot, index) => (
+          {auctions.map((lot) => (
             <div key={lot.id} className="space-y-3">
               <LotCard
                 lot={lot}
                 location={state.location}
                 onOpenComments={(selected) => setCommentLot(selected)}
               />
-              {index === 2 && state.banners[1] ? <AdBannerCard banner={state.banners[1]} /> : null}
             </div>
           ))}
         </div>

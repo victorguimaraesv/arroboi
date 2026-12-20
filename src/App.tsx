@@ -15,11 +15,12 @@ import ProfilePage from './pages/Profile';
 import Saved from './pages/Saved';
 import Alerts from './pages/Alerts';
 import News from './pages/News';
+import Commercial from './pages/Commercial';
 import { useAppState } from './hooks/useAppState';
 import { store } from './lib/store';
 import { applyTheme, registerServiceWorker } from './lib/pwa';
 
-const PILL_HIDDEN = ['/ia', '/anunciar', '/mais', '/perfil', '/mensagens', '/salvos', '/alertas', '/noticias'];
+const PILL_HIDDEN = ['/ia', '/anunciar', '/mais', '/perfil', '/mensagens', '/salvos', '/alertas', '/noticias', '/comercial'];
 
 function ScrollReset() {
   const location = useLocation();
@@ -87,6 +88,7 @@ function Shell() {
           <Route path="/salvos" element={<Saved />} />
           <Route path="/alertas" element={<Alerts />} />
           <Route path="/noticias" element={<News />} />
+          <Route path="/comercial" element={<Commercial />} />
           <Route
             path="*"
             element={

@@ -188,7 +188,7 @@ create table if not exists public.ad_banners (
   title text not null,
   description text not null default '',
   cta text not null default 'Saiba mais',
-  href text not null default '#',
+  href text not null default '/comercial',
   advertiser text not null,
   category text not null check (category in ('leiloeira', 'frete', 'nutricao', 'banco', 'seguro', 'consignataria')),
   country_code text not null default 'ALL' check (country_code in ('BR', 'PY', 'ALL')),
@@ -206,7 +206,8 @@ create table if not exists public.lead_events (
   profile_id text,
   event_type text not null check (event_type in (
     'whatsapp_click', 'broadcast_click', 'chat_started', 'ai_consult',
-    'banner_impression', 'banner_click', 'lot_view', 'bid_intent', 'install_prompt'
+    'banner_impression', 'banner_click', 'lot_view', 'bid_intent', 'install_prompt',
+    'commercial_interest', 'boost_interest'
   )),
   country_code text check (country_code in ('BR', 'PY')),
   created_at timestamptz not null default now()

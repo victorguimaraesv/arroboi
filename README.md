@@ -1,8 +1,8 @@
 # Arroboi — Leilões & Mercado de Gado (MVP)
 
 Marketplace binacional **Brasil + Paraguai** de pecuária: “OLX do gado” + agregador de
-leilões, com chat por lote, curtidas/comentários, perfil, alertas, destaques pagos e
-**Assistente Arroboi IA** com ferramentas reais.
+leilões, com chat por lote, curtidas/comentários, perfil, alertas, publicidade e destaque
+em pré-venda, e **Assistente Arroboi IA** com ferramentas reais.
 
 - **Frontend/PWA:** React 18 + TypeScript + Vite + Tailwind, 100% monocromático P&B,
   modo escuro (padrão) e claro, layout mobile-first contido em moldura de 430 px.
@@ -115,10 +115,25 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 - O painel **Filtros** combina categoria, modalidade (leilão, venda direta, genética), faixa
   de preço (≈BRL) e ordenação (recentes, menor/maior valor, views, engajamento). A praça/raio
   continua no seletor de localização.
-- O feed intercala lotes, banner patrocinado, bloco de **Notícias da pecuária** e uma faixa
-  de **Genética em destaque**.
+- O feed intercala lotes, slot de **publicidade** (no máximo 1 a cada 6 lotes), bloco de
+  **Notícias da pecuária** e uma faixa de **Genética em destaque**.
 - `/noticias` tem filtro por tema (mercado, genética, sanidade, leilões, praças, clima) e
   aviso explícito de **conteúdo demonstrativo** até conectar uma fonte editorial real.
+
+### Monetização, publicidade e destaque
+
+- `src/data/sponsors.ts` centraliza os criativos e planos. Slots: `feed_inline`,
+  `lot_detail_banner`, `auction_header` e `commercial_card`, com estética P&B e
+  `data-sponsor-slot` para QA.
+- O feed mostra no máximo **1 banner a cada 6 lotes** (posições 6, 12, 18...), com opção
+  de **ocultar anúncios nesta sessão**. O banner de exemplo **Fazenda Guimarães** usa
+  monograma FG, couro/algodão escovado em alto contraste e badge **EXEMPLO / FICTÍCIO**.
+- Cards “Sua empresa aqui” para leiloeiras, confinamentos, frete e nutrição mineral levam
+  ao **mídia kit** em `/comercial`, com formatos e formulário de interesse.
+- No fluxo de **Anunciar** e no **Perfil** do anunciante há **Destaque Avulso** (ativa o
+  selo DESTAQUE por 7 dias localmente) e **Assinatura Destaque no Topo** (pré-venda:
+  registra interesse, sem checkout/cobrança). O Arroboi não cobra escrow nem intermedeia
+  pagamento de lote, GTA ou SENACSA.
 
 ### Leilão ao vivo e WhatsApp
 
@@ -198,9 +213,10 @@ arroboi/
 | IA com override explícito de país/UF/cidade | `lib/ai.ts`, `pages/AiChat.tsx` |
 | Curtir/comentar com contadores reais e anti-spam | `lib/actions.ts`, `CommentsSheet` |
 | Chat por lote com respostas rápidas, bloqueio e denúncia | `pages/Messages.tsx` |
-| Anúncio grátis (1 a 1000+ cabeças) + destaque pago | `pages/CreateLot.tsx` |
+| Anúncio grátis (1 a 1000+ cabeças) + destaque/assinatura em pré-venda | `pages/CreateLot.tsx`, `BoostPlans` |
 | Views deduplicadas por sessão/dia | `increment_lot_view` (RPC) |
-| Monetização (featured/sponsored/banners/leads) | schema + `AdBannerCard`, `boostLot` |
+| Monetização (slots P&B, banners, leads e destaque) | `data/sponsors.ts`, `SponsorSlot`, `BoostPlans` |
+| Mídia kit e pré-venda de assinatura | `pages/Commercial.tsx`, `/comercial` |
 | Ingestão agendada | `ingestion/`, `.github/workflows/ingest.yml` |
 
 ## Scripts úteis
@@ -221,7 +237,9 @@ servidas localmente em `/media/...`; os créditos/licenças estão em
 - `npm run build` gerando `dist/`.
 - QA automatizado headless (Chromium): feed, curtir, comentar, trocar praça para PY,
   detalhe do lote, modal de lance, IA com ferramentas, tema claro, publicar anúncio,
-  chat com resposta rápida e filtro de leilões — sem erros de console.
+  chat com resposta rápida, filtro de leilões, genética/notícias e monetização — sem
+  erros de console. Execução final: **36/36 OK** (8 monetização + 11 genética + 17
+  refatoração).
 - Ingestão offline: 6 conectores, 14 lotes válidos, 4 descartes por regra de qualidade
   e log JSON por execução.
 
