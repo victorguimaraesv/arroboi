@@ -1,0 +1,21 @@
+{
+  "name": "@arroboi/ingestion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pipeline modular de ingestão Arroboi (conectores BR/PY, normalização, dedupe e scheduler resiliente).",
+  "scripts": {
+    "ingest": "tsx src/cli.ts",
+    "ingest:dry": "tsx src/cli.ts --dry-run",
+    "typecheck": "tsc --noEmit --pretty false"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "cheerio": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.16.10",
+    "tsx": "^4.19.2",
+    "typescript": "^5.5.4"
+  }
+}

@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { ToastProvider } from './components/Toast';
+import { BottomNav } from './components/BottomNav';
+import { AnnouncePill } from './components/AnnouncePill';
+import Home from './pages/Home';
+import Auctions from './pages/Auctions';
+import CreateLot from './pages/CreateLot';
+import AiChat from './pages/AiChat';
+import More from './pages/More';
+import LotDetail from './pages/LotDetail';
+import Messages from './pages/Messages';
+import ProfilePage from './pages/Profile';
+import Saved from './pages/Saved';
+import Alerts from './pages/Alerts';
+import { useAppState } from './hooks/useAppState';
+import { store } from './lib/store';
+import { applyTheme, registerServiceWorker } from './lib/pwa';
+
+const PILL_HIDDEN = ['/ia', '/anunciar', '/mais', '/perfil', '/mensagens', '/salvos', '/alertas'];
+
+function ScrollReset() {
+  const location = useLocation();
+  useEffect(() => {
+    document.querySelectorAll('.scroll-area, main').forEach((element) => {
+      if (element instanceof HTMLElement) element.scrollTop = 0;
+    });
+  }, [location.pathname]);
+  return null;
+}
+
+function OfflineBanner() {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => {
+      window.removeEventListener('online', up);
+      window.removeEventListener('offline', down);
+    };
+  }, []);
+  if (online) return null;
+  return (
+    <div className="shrink-0 border-b border-line bg-surface-2 px-4 py-1 text-center text-[9.5px] text-muted">
+      Sem conexão — mostrando dados locais em cache. Lotes e mensagens podem estar desatualizados.
+    </div>
+  );
+}
+
+function Shell() {
+  const state = useAppState();
+  const location = useLocation();
+
+  useEffect(() => {
+    const override = new URLSearchParams(location.search).get('theme');
+    applyTheme(override === 'light' || override === 'dark' ? override : state.theme);
+  }, [state.theme, location.search]);
+
+  useEffect(() => {
+    void store.hydrate();
+    registerServiceWorker();
+  }, []);
+
+  const hidePill =
+    PILL_HIDDEN.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`)) ||
+    location.pathname.startsWith('/lote/');
+
+  return (
+    <div className="app-outer">
+      <div className="app-frame">
+        <OfflineBanner />
+        <ScrollReset />
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/leiloes" element={<Auctions />} />
+          <Route path="/anunciar" element={<CreateLot />} />
+          <Route path="/ia" element={<AiChat />} />
+          <Route path="/mais" element={<More />} />
+          <Route path="/lote/:id" element={<LotDetail />} />
+          <Route path="/mensagens" element={<Messages />} />
+          <Route path="/mensagens/:id" element={<Messages />} />
+          <Route path="/perfil" element={<ProfilePage />} />
+          <Route path="/salvos" element={<Saved />} />
+          <Route path="/alertas" element={<Alerts />} />
+          <Route
+            path="*"
+            element={
+              <main className="scroll-area px-4">
+                <div className="mt-10 text-center">
+                  <p className="text-[14px] font-semibold">Página não encontrada</p>
+                  <p className="mt-1 text-[11px] text-muted">Volte para o feed de lotes.</p>
+                  <a href="/" className="btn-primary mt-3 inline-flex px-4">
+                    Ir para o início
+                  </a>
+                </div>
+              </main>
+            }
+          />
+        </Routes>
+
+        <div className="shrink-0">
+          {hidePill ? null : <AnnouncePill />}
+          <BottomNav />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
+    </BrowserRouter>
+  );
+}

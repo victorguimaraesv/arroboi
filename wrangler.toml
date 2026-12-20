@@ -1,0 +1,7 @@
+name = "arroboi"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
+
+# Cloudflare Pages: variáveis de build (Vite) podem ser definidas no dashboard:
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_AI_API_KEY, VITE_AI_MODEL
+# Nenhum segredo deve ser commitado neste arquivo.

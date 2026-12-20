@@ -1,0 +1,248 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Header } from '../components/Header';
+import { LocationSheet } from '../components/LocationSheet';
+import { InstallSheet } from '../components/InstallSheet';
+import { LegalNotice } from '../components/LegalNotice';
+import { Avatar } from '../components/PriceSparkline';
+import { NeloreMark } from '../components/Brand';
+import { useAppState } from '../hooks/useAppState';
+import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { setTheme } from '../lib/actions';
+import { locationSummary } from '../lib/geo';
+import { formatDateTime, timeAgo } from '../lib/format';
+import { supabaseStatusLabel } from '../lib/supabase';
+import {
+  AlertIcon,
+  ChevronRightIcon,
+  CommentIcon,
+  DownloadIcon,
+  HeartIcon,
+  InfoIcon,
+  MapPinIcon,
+  MoonIcon,
+  RefreshIcon,
+  SunIcon,
+  TagIcon,
+  TruckIcon,
+  UserIcon,
+} from '../components/Icons';
+
+export default function More() {
+  const state = useAppState();
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const { canInstall, installed } = useInstallPrompt();
+
+  const myLots = state.lots.filter((lot) => lot.origin === 'usuario');
+  const saved = state.lots.filter((lot) => state.liked[lot.id]);
+  const unread = state.conversations.reduce((sum, conversation) => sum + conversation.unread, 0);
+
+  const shortcuts = [
+    { to: '/perfil', label: 'Meu perfil', hint: state.me.name, Icon: UserIcon },
+    {
+      to: '/perfil#anuncios',
+      label: 'Meus anúncios',
+      hint: `${myLots.length} publicados`,
+      Icon: TagIcon,
+    },
+    { to: '/salvos', label: 'Lotes salvos', hint: `${saved.length} ${saved.length === 1 ? 'favorito' : 'favoritos'}`, Icon: HeartIcon },
+    {
+      to: '/mensagens',
+      label: 'Mensagens',
+      hint: unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'chat por lote',
+      Icon: CommentIcon,
+    },
+    {
+      to: '/alertas',
+      label: 'Alertas e favoritos',
+      hint: `${state.alerts.filter((alert) => alert.is_active).length} ativos`,
+      Icon: AlertIcon,
+    },
+  ];
+
+  return (
+    <>
+      <Header onOpenLocation={() => setLocationOpen(true)} />
+
+      <main className="scroll-area px-4">
+        <section className="card mt-3 flex items-center gap-2.5 p-3">
+          <Avatar name={state.me.name} country={state.me.country_code} size={42} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-semibold">{state.me.name}</p>
+            <p className="text-[10.5px] text-muted">
+              {state.me.type} • {state.me.city}/{state.me.state} • {state.me.country_code}
+            </p>
+          </div>
+          <Link to="/perfil" className="btn-secondary px-2.5 py-1.5 text-[10.5px]">
+            Editar
+          </Link>
+        </section>
+
+        <section className="card mt-3 p-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[12px] font-semibold">Aparência</p>
+              <p className="text-[10px] text-muted">
+                {state.theme === 'dark' ? 'Modo Escuro ativo' : 'Modo Claro ativo'}
+              </p>
+            </div>
+            <div className="flex overflow-hidden rounded-full border border-line">
+              <button
+                type="button"
+                onClick={() => setTheme('dark')}
+                className={`flex items-center gap-1 px-2.5 py-1.5 text-[10px] ${
+                  state.theme === 'dark' ? 'bg-invert font-semibold text-ink-invert' : 'text-muted'
+                }`}
+                aria-pressed={state.theme === 'dark'}
+              >
+                <MoonIcon size={12} /> Escuro
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('light')}
+                className={`flex items-center gap-1 px-2.5 py-1.5 text-[10px] ${
+                  state.theme === 'light' ? 'bg-invert font-semibold text-ink-invert' : 'text-muted'
+                }`}
+                aria-pressed={state.theme === 'light'}
+              >
+                <SunIcon size={12} /> Claro
+              </button>
+            </div>
+          </div>
+          <p className="mt-1.5 text-[9.5px] leading-relaxed text-faint">
+            Preferência salva no localStorage deste dispositivo. O padrão é o Modo Escuro.
+          </p>
+        </section>
+
+        <section className="card mt-3 p-3">
+          <button
+            type="button"
+            onClick={() => setLocationOpen(true)}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            <MapPinIcon size={16} className="text-muted" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] font-semibold">Praça e país padrão</p>
+              <p className="truncate text-[10.5px] text-muted">{locationSummary(state.location)}</p>
+            </div>
+            <ChevronRightIcon size={14} className="text-muted" />
+          </button>
+          <div className="mt-2 grid grid-cols-3 gap-1.5 text-[9px] text-muted">
+            <span className="rounded-lg border border-line px-1.5 py-1">Manual prioriza</span>
+            <span className="rounded-lg border border-line px-1.5 py-1">GPS sob demanda</span>
+            <span className="rounded-lg border border-line px-1.5 py-1">Fallback Campo Grande</span>
+          </div>
+        </section>
+
+        <section className="card mt-3 divide-y divide-line overflow-hidden">
+          {shortcuts.map(({ to, label, hint, Icon }) => (
+            <Link key={to} to={to} className="flex items-center gap-2.5 px-3 py-2.5">
+              <Icon size={16} className="text-muted" />
+              <span className="flex-1 text-[12px] font-medium">{label}</span>
+              <span className="text-[9.5px] text-faint">{hint}</span>
+              <ChevronRightIcon size={13} className="text-faint" />
+            </Link>
+          ))}
+        </section>
+
+        <button
+          type="button"
+          onClick={() => setInstallOpen(true)}
+          className="card mt-3 flex w-full items-center gap-2.5 p-3 text-left"
+        >
+          <DownloadIcon size={16} className="text-muted" />
+          <span className="flex-1">
+            <span className="block text-[12px] font-semibold">Instalar App (PWA)</span>
+            <span className="block text-[10px] text-muted">
+              {installed
+                ? 'App instalado neste dispositivo'
+                : canInstall
+                  ? 'Instalação disponível agora'
+                  : 'Android, Chrome, Edge e guia para iOS'}
+            </span>
+          </span>
+          <ChevronRightIcon size={14} className="text-muted" />
+        </button>
+
+        <section className="card mt-3 p-3">
+          <div className="flex items-center justify-between">
+            <p className="text-[12px] font-semibold">Dados e ingestão</p>
+            <span className="rounded-full border border-line px-2 py-0.5 text-[9px] text-muted">
+              {supabaseStatusLabel()}
+            </span>
+          </div>
+          <p className="mt-1 flex items-center gap-1 text-[10px] text-muted">
+            <RefreshIcon size={11} />
+            {state.remote ? 'Lendo Supabase/Postgres' : 'Seed local (modo demo)'}
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {state.ingestionRuns.slice(0, 4).map((run) => (
+              <li key={run.id} className="rounded-lg border border-line px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2 text-[10px]">
+                  <span className="truncate font-mono text-[9.5px]">{run.connector_name}</span>
+                  <span
+                    className={`rounded px-1 text-[8.5px] uppercase ${
+                      run.status === 'success'
+                        ? 'border border-line text-muted'
+                        : 'bg-invert text-ink-invert'
+                    }`}
+                  >
+                    {run.status === 'success'
+                      ? 'ok'
+                      : run.status === 'partial'
+                        ? 'parcial'
+                        : run.status === 'failed'
+                          ? 'falhou'
+                          : 'rodando'}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[9px] text-faint">
+                  {run.country_code} • {run.items_found} encontrados • +{run.items_inserted} novos •{' '}
+                  {run.items_updated} atualizados • {run.errors_count} erros
+                </p>
+                <p className="text-[8.5px] text-faint">
+                  {run.finished_at ? timeAgo(run.finished_at) : 'em execução'} •{' '}
+                  {formatDateTime(run.started_at)}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[9px] leading-relaxed text-faint">
+            Conectores BR/PY rodam via CLI, GitHub Actions ou Cron. Lotes sem localização mínima ou
+            com preço inválido são descartados.
+          </p>
+        </section>
+
+        <section className="card mt-3 p-3">
+          <div className="flex items-center gap-2">
+            <NeloreMark size={26} />
+            <div>
+              <p className="text-[12px] font-semibold">Arroboi v1.0 (MVP)</p>
+              <p className="text-[9.5px] text-muted">Leilões &amp; Mercado de Gado • BR/PY</p>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[9px] text-muted">
+            <span className="flex items-center gap-1 rounded border border-line px-1.5 py-0.5">
+              <TruckIcon size={10} /> Marketplace + agregador
+            </span>
+            <span className="flex items-center gap-1 rounded border border-line px-1.5 py-0.5">
+              <InfoIcon size={10} /> Sem escrow
+            </span>
+          </div>
+          <div className="mt-2">
+            <LegalNotice variant="footer" />
+          </div>
+        </section>
+
+        <p className="mt-3 pb-2 text-center text-[9px] text-faint">
+          Feito para produtores do Brasil e do Paraguai. Dados de demonstração quando o Supabase não
+          está configurado.
+        </p>
+      </main>
+
+      <LocationSheet open={locationOpen} onClose={() => setLocationOpen(false)} />
+      <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
+    </>
+  );
+}

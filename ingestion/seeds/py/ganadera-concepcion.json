@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "source": "ganadera-concepcion-py",
+    "snapshot": "2026-12-19T12:00:00-03:00"
+  },
+  "items": [
+    {
+      "id": "GC-2041",
+      "titulo": "150 Garrotes Brangus • Confinamiento",
+      "descripcion": "Garrotes Brangus de confinamiento, listos para embarque.",
+      "raza": "Brangus",
+      "categoria": "Confinamiento",
+      "cantidad": 150,
+      "peso_kg": 480,
+      "edad_meses": 26,
+      "precio_usd": 690,
+      "ciudad": "Concepción",
+      "departamento": "Concepción",
+      "estancia": "Ganadera Concepción",
+      "estado": "En vivo",
+      "fotos": ["/media/herd-nelore-1.svg", "/media/herd-nelore-4.svg"],
+      "publicado": "2026-12-19T07:15:00-03:00"
+    },
+    {
+      "id": "GC-2055",
+      "titulo": "12 Toros Brahman PO",
+      "descripcion": "Toros registrados con evaluación genética.",
+      "raza": "Brahman",
+      "categoria": "Toros PO",
+      "cantidad": 12,
+      "peso_kg": 850,
+      "edad_meses": 32,
+      "precio_usd": 4800,
+      "ciudad": "Asunción",
+      "departamento": "Central",
+      "estancia": "Cabaña Brahman Paraguay",
+      "estado": "En vivo",
+      "publicado": "2026-12-18T09:40:00-03:00"
+    },
+    {
+      "id": "GC-2061",
+      "titulo": "Lote de novillos sin departamento",
+      "descripcion": "Registro inválido: sin ubicación mínima.",
+      "raza": "Nelore",
+      "cantidad": 60,
+      "peso_kg": 410,
+      "precio_usd": 470,
+      "ciudad": "Concepción"
+    }
+  ]
+}

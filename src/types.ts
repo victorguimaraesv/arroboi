@@ -1,0 +1,242 @@
+export type CountryCode = 'BR' | 'PY';
+export type CurrencyCode = 'BRL' | 'USD' | 'PYG';
+export type SourceType = 'leilao' | 'venda_direta';
+export type AuctionStatus = 'live' | 'upcoming' | 'closed';
+export type PriceUnit = 'cabeca' | 'arroba';
+export type ProfileType = 'produtor' | 'comprador' | 'corretor' | 'leiloeira';
+
+export type LotCategory =
+  | 'bezerro'
+  | 'desmama'
+  | 'boi_gordo'
+  | 'novilho'
+  | 'novilha'
+  | 'vaca_invernada'
+  | 'touro_po'
+  | 'confinamento'
+  | 'pequeno_lote';
+
+export interface Lot {
+  id: string;
+  title: string;
+  description: string;
+  category: LotCategory;
+  category_label: string;
+  breed: string;
+  sex: 'macho' | 'femea' | 'misto';
+  quantity: number;
+  avg_weight_kg: number;
+  age_months: number;
+  price: number;
+  price_unit: PriceUnit;
+  currency: CurrencyCode;
+  price_brl_est: number;
+  country_code: CountryCode;
+  state: string;
+  city: string;
+  region: string;
+  lat: number;
+  lng: number;
+  farm_name?: string;
+  source_type: SourceType;
+  origin: string;
+  auction_house?: string;
+  lot_number?: string;
+  auction_status?: AuctionStatus;
+  next_lot_minutes?: number;
+  media_urls: string[];
+  video_url?: string;
+  health_notes: string;
+  is_featured: boolean;
+  featured_until: string | null;
+  is_sponsored: boolean;
+  sponsor_tier: 'bronze' | 'prata' | 'ouro' | null;
+  views_count: number;
+  likes_count: number;
+  comments_count: number;
+  owner_profile_id: string | null;
+  owner_name: string;
+  whatsapp?: string;
+  freight_brl_per_head?: number;
+  created_at: string;
+  last_seen_at: string;
+  is_active: boolean;
+  source_hash: string;
+  raw_source_url: string;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  type: ProfileType;
+  country_code: CountryCode;
+  state: string;
+  city: string;
+  farm_name?: string;
+  whatsapp?: string;
+  avatar_seed: string;
+  bio?: string;
+  is_verified: boolean;
+  created_at: string;
+}
+
+export interface LotComment {
+  id: string;
+  lot_id: string;
+  author_id: string;
+  author_name: string;
+  author_country: CountryCode;
+  body: string;
+  created_at: string;
+  is_hidden: boolean;
+  reports: number;
+}
+
+export interface Conversation {
+  id: string;
+  lot_id: string;
+  lot_title: string;
+  lot_media: string;
+  participant_id: string;
+  participant_name: string;
+  participant_country: CountryCode;
+  last_message: string;
+  last_message_at: string;
+  unread: number;
+  blocked: boolean;
+  reported: boolean;
+}
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  sender_name: string;
+  body: string;
+  created_at: string;
+  kind: 'text' | 'quick_reply' | 'system';
+}
+
+export interface AdBanner {
+  id: string;
+  title: string;
+  description: string;
+  cta: string;
+  href: string;
+  advertiser: string;
+  category: 'leiloeira' | 'frete' | 'nutricao' | 'banco' | 'seguro' | 'consignataria';
+  country_code: CountryCode | 'ALL';
+  is_active: boolean;
+  sponsor_tier: 'bronze' | 'prata' | 'ouro';
+  impressions: number;
+  clicks: number;
+}
+
+export interface PricePoint {
+  id: string;
+  country_code: CountryCode;
+  state: string;
+  category: LotCategory;
+  month: string; // YYYY-MM
+  avg_price_brl: number;
+  avg_price_local: number;
+  currency: CurrencyCode;
+  sample_size: number;
+}
+
+export interface Alert {
+  id: string;
+  profile_id: string;
+  label: string;
+  query: string;
+  country_code: CountryCode | 'ALL';
+  state: string | null;
+  radius_km: number | null;
+  category: LotCategory | null;
+  max_price: number | null;
+  created_at: string;
+  is_active: boolean;
+}
+
+export interface LeadEvent {
+  id: string;
+  lot_id: string | null;
+  banner_id: string | null;
+  profile_id: string | null;
+  event_type: LeadEventType;
+  country_code: CountryCode | null;
+  created_at: string;
+}
+
+export type LeadEventType =
+  | 'whatsapp_click'
+  | 'broadcast_click'
+  | 'chat_started'
+  | 'ai_consult'
+  | 'banner_impression'
+  | 'banner_click'
+  | 'lot_view'
+  | 'bid_intent'
+  | 'install_prompt';
+
+export interface IngestionRun {
+  id: string;
+  connector_name: string;
+  country_code: CountryCode;
+  started_at: string;
+  finished_at: string | null;
+  items_found: number;
+  items_inserted: number;
+  items_updated: number;
+  errors_count: number;
+  status: 'success' | 'partial' | 'failed' | 'running';
+  notes?: string;
+}
+
+export type CountryScope = 'ALL' | 'BR' | 'PY';
+export type LocationScope = 'all' | 'near' | 'state' | 'city';
+
+export interface LocationFilter {
+  country: CountryScope;
+  scope: LocationScope;
+  state: string | null;
+  city: string | null;
+  radiusKm: number;
+  lat: number;
+  lng: number;
+  source: 'manual' | 'gps' | 'default';
+  label: string;
+}
+
+export interface LotFilters {
+  query: string;
+  country: CountryScope;
+  category: LotCategory | 'all';
+  sourceType: SourceType | 'all';
+  onlyActiveAuctions: boolean;
+  maxPriceBrl: number | null;
+  location: LocationFilter;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string;
+  kind: 'auction' | 'price' | 'message' | 'system';
+  lot_id?: string;
+  created_at: string;
+  read: boolean;
+}
+
+export interface AiToolTrace {
+  name: 'search_lots' | 'estimate_freight' | 'get_region_average';
+  args: Record<string, unknown>;
+  summary: string;
+}
+
+export interface AiAnswer {
+  text: string;
+  toolCalls: AiToolTrace[];
+  lots: Lot[];
+  source: 'openai' | 'local';
+}

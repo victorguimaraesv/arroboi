@@ -1,0 +1,283 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { Lot, LocationFilter } from '../types';
+import {
+  commentCount,
+  incrementView,
+  likeCount,
+  startConversation,
+  toggleLike,
+  trackLead,
+} from '../lib/actions';
+import { useAppState } from '../hooks/useAppState';
+import { useToast } from './Toast';
+import { EngagementBar } from './EngagementBar';
+import {
+  countryLabel,
+  formatAge,
+  formatLotTotal,
+  formatMoney,
+  formatNumber,
+  formatWeight,
+  priceUnitLabel,
+  timeAgo,
+} from '../lib/format';
+import { lotDistanceKm } from '../lib/geo';
+import {
+  CommentIcon,
+  FlagIcon,
+  PlayIcon,
+  ShieldIcon,
+  TruckIcon,
+  WhatsAppIcon,
+} from './Icons';
+
+function useNextLotCountdown(initialMinutes: number | undefined) {
+  const [target] = useState(() =>
+    initialMinutes ? Date.now() + initialMinutes * 60_000 : null,
+  );
+  const [label, setLabel] = useState(() => (initialMinutes ? `${initialMinutes} min` : ''));
+
+  useEffect(() => {
+    if (!target) return;
+    const tick = () => {
+      const remaining = Math.max(0, target - Date.now());
+      const minutes = Math.floor(remaining / 60_000);
+      const seconds = Math.floor((remaining % 60_000) / 1000);
+      setLabel(minutes > 0 ? `${minutes} min` : `${seconds}s`);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [target]);
+
+  return label;
+}
+
+function CountryBadge({ country }: { country: Lot['country_code'] }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded border border-line-strong px-1 py-0.5 text-[9px] font-semibold tracking-wider text-ink">
+      <FlagIcon size={9} />
+      {country}
+    </span>
+  );
+}
+
+export function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="label">{label}</dt>
+      <dd className="text-[11px] font-medium leading-tight text-ink">{value}</dd>
+    </div>
+  );
+}
+
+export function LotCard({
+  lot,
+  location,
+  onOpenComments,
+}: {
+  lot: Lot;
+  location: LocationFilter;
+  onOpenComments: (lot: Lot) => void;
+}) {
+  const navigate = useNavigate();
+  const state = useAppState();
+  const toast = useToast();
+  const liked = Boolean(state.liked[lot.id]);
+  const distance = lotDistanceKm(lot, location);
+  const isAuction = lot.source_type === 'leilao';
+  const countdown = useNextLotCountdown(lot.next_lot_minutes);
+  const cover = lot.media_urls[0] ?? '/media/herd-nelore-1.svg';
+
+  const openDetail = () => {
+    incrementView(lot);
+    navigate(`/lote/${lot.id}`);
+  };
+
+  const openWhatsApp = () => {
+    trackLead('whatsapp_click', { lotId: lot.id });
+    const phone = (lot.whatsapp ?? '').replace(/\D/g, '');
+    const message = encodeURIComponent(
+      `Olá! Vi o lote "${lot.title}" no Arroboi (${lot.city}/${lot.state}). Ainda está disponível?`,
+    );
+    window.open(`https://wa.me/${phone}?text=${message}`, '_blank', 'noopener,noreferrer');
+    toast.show('Abrindo WhatsApp do anunciante…');
+  };
+
+  const openChat = () => {
+    const conversation = startConversation(lot);
+    navigate(`/mensagens/${conversation.id}`);
+  };
+
+  return (
+    <article className="card overflow-hidden">
+      <div className="flex items-center gap-1.5 border-b border-line px-3 py-1.5 text-[10px] text-muted">
+        {isAuction ? (
+          <>
+            <span className="h-1.5 w-1.5 rounded-full bg-ink animate-live" aria-hidden="true" />
+            <span className="font-bold tracking-wide text-ink">AO VIVO</span>
+            <span aria-hidden="true">•</span>
+            <CountryBadge country={lot.country_code} />
+            {lot.lot_number ? (
+              <span className="truncate">
+                Lote #{lot.lot_number} — Leilão {lot.auction_house}
+              </span>
+            ) : (
+              <span className="truncate">Leilão {lot.auction_house}</span>
+            )}
+          </>
+        ) : (
+          <>
+            <CountryBadge country={lot.country_code} />
+            <span aria-hidden="true">•</span>
+            <span className="font-semibold text-ink">Venda Direta</span>
+            <span aria-hidden="true">•</span>
+            <span className="truncate">
+              {lot.farm_name} ({lot.city} - {lot.country_code})
+            </span>
+          </>
+        )}
+        <span className="ml-auto flex shrink-0 items-center gap-1">
+          {lot.is_sponsored ? (
+            <span className="rounded border border-line px-1 py-0.5 text-[8.5px] uppercase tracking-wide">
+              Patrocinado
+            </span>
+          ) : null}
+          {lot.is_featured ? (
+            <span className="rounded bg-invert px-1 py-0.5 text-[8.5px] font-semibold uppercase tracking-wide text-ink-invert">
+              Destaque
+            </span>
+          ) : null}
+        </span>
+      </div>
+
+      <button type="button" onClick={openDetail} className="block w-full text-left">
+        <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-2">
+          <img
+            src={cover}
+            alt={`Lote ${lot.title} em ${lot.city}`}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.02]"
+          />
+          <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/45 to-transparent" />
+          <span className="absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-medium text-white backdrop-blur">
+            {lot.quantity} cab. • {formatWeight(lot.avg_weight_kg).split(' (')[0]}
+          </span>
+          {lot.video_url ? (
+            <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[9px] text-white backdrop-blur">
+              <PlayIcon size={9} />
+              vídeo
+            </span>
+          ) : null}
+        </div>
+
+        <div className="px-3 pt-2.5">
+          <h3 className="text-[14.5px] font-semibold leading-snug tracking-tight">{lot.title}</h3>
+          <p className="mt-0.5 text-[10.5px] text-muted">
+            {lot.city}, {countryLabel(lot.country_code)} ({formatNumber(distance)} km de você) •{' '}
+            {lot.farm_name}
+          </p>
+
+          <dl className="mt-2 grid grid-cols-2 gap-y-1">
+            <Metric label="Quantidade" value={`${lot.quantity} cab.`} />
+            <Metric label="Peso Médio" value={formatWeight(lot.avg_weight_kg)} />
+            <Metric label="Idade" value={formatAge(lot.age_months)} />
+            {isAuction ? (
+              <Metric
+                label="Frete Est."
+                value={
+                  lot.freight_brl_per_head
+                    ? `${formatMoney(lot.freight_brl_per_head, 'BRL')}/cab.`
+                    : 'consultar'
+                }
+              />
+            ) : (
+              <Metric label="Distância" value={`${formatNumber(distance)} km`} />
+            )}
+          </dl>
+        </div>
+      </button>
+
+      <div className="flex items-center justify-between gap-2 px-3 pt-2">
+        <p className="text-[12.5px] leading-tight">
+          <span className="text-[10px] text-muted">
+            {isAuction
+              ? lot.auction_status === 'live'
+                ? 'Lance Atual:'
+                : 'Lance Inicial:'
+              : 'Preço:'}
+          </span>{' '}
+          <span className="font-semibold">{formatMoney(lot.price, lot.currency)}</span>
+          <span className="text-[10px] text-muted"> / {priceUnitLabel(lot.price_unit)}</span>
+          <span className="mt-0.5 block text-[9.5px] text-faint">
+            Total do lote {formatLotTotal(lot)}
+            {lot.currency !== 'BRL'
+              ? ` • ≈ ${formatMoney(lot.price_brl_est * lot.quantity, 'BRL')}`
+              : ''}
+          </span>
+        </p>
+        {isAuction && countdown ? (
+          <span className="shrink-0 rounded-md border border-line px-1.5 py-1 text-[9.5px] font-medium text-muted">
+            Próximo Lote em {countdown}
+          </span>
+        ) : (
+          <span className="shrink-0 text-[9.5px] text-faint">{timeAgo(lot.created_at)}</span>
+        )}
+      </div>
+
+      <EngagementBar
+        likes={likeCount(lot)}
+        comments={commentCount(lot)}
+        views={lot.views_count}
+        liked={liked}
+        onLike={() => void toggleLike(lot)}
+        onComments={() => onOpenComments(lot)}
+      />
+
+      <div className="flex gap-2 px-3 pb-2.5 pt-2">
+        <button
+          type="button"
+          onClick={isAuction ? openDetail : openWhatsApp}
+          className="btn-primary flex-1 px-2 text-[11.5px]"
+        >
+          {isAuction ? (
+            'Dar Lance / Ver Transmissão'
+          ) : (
+            <>
+              <WhatsAppIcon size={13} /> Falar no WhatsApp
+            </>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            isAuction ? navigate(`/ia?lot=${lot.id}`) : navigate(`/lote/${lot.id}#midia`)
+          }
+          className="btn-secondary flex-1 px-2 text-[11.5px]"
+        >
+          {isAuction ? 'Consultar IA' : 'Ver Vídeo & Laudo'}
+        </button>
+      </div>
+
+      {!isAuction ? (
+        <div className="flex items-center justify-center gap-2.5 border-t border-line px-3 py-1.5 text-[10px] text-muted">
+          <button type="button" onClick={openChat} className="flex items-center gap-1 font-medium">
+            <CommentIcon size={12} /> Chat no App
+          </button>
+          <span className="text-faint" aria-hidden="true">
+            •
+          </span>
+          <span className="flex items-center gap-1">
+            <TruckIcon size={12} />
+            {lot.freight_brl_per_head ? `Frete R$ ${lot.freight_brl_per_head}/cab.` : 'Frete a combinar'}
+          </span>
+          <span className="flex items-center gap-1">
+            <ShieldIcon size={12} />{' '}
+            {lot.health_notes.includes('SENACSA') ? 'SENACSA ok' : 'GTA ok'}
+          </span>
+        </div>
+      ) : null}
+    </article>
+  );
+}

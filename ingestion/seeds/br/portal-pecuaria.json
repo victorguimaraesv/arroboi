@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "source": "portal-pecuaria-br",
+    "snapshot": "2026-12-19T12:00:00-03:00",
+    "note": "Snapshot realista para desenvolvimento offline. Inclui registros inválidos propositalmente."
+  },
+  "data": [
+    {
+      "id": 98121,
+      "titulo": "200 Boi Gordo Nelore • Pronto para abate",
+      "detalhe": "Boi gordo Nelore, 545 kg médios, pagamento à vista.",
+      "raca": "Nelore",
+      "categoria": "Boi Gordo",
+      "quantidade": 200,
+      "peso_medio_kg": 545,
+      "idade_meses": 36,
+      "preco": 338,
+      "moeda": "BRL",
+      "municipio": "Rio Verde",
+      "uf": "GO",
+      "fazenda": "Fazenda Rio Claro",
+      "anunciante_tipo": "produtor",
+      "publicado_em": "2026-12-19T08:00:00-03:00",
+      "fotos": ["/media/herd-nelore-5.svg", "/media/herd-nelore-2.svg"]
+    },
+    {
+      "id": 98155,
+      "titulo": "60 Novilhos Braford • Terminação",
+      "detalhe": "Lote uniforme, pronto para abate em 45 dias.",
+      "raca": "Braford",
+      "categoria": "Confinamento",
+      "quantidade": 60,
+      "peso_medio_kg": 470,
+      "idade_meses": 28,
+      "preco": 6100,
+      "moeda": "BRL",
+      "municipio": "Maringá",
+      "uf": "PR",
+      "fazenda": "Fazenda Braford Norte",
+      "anunciante_tipo": "produtor",
+      "publicado_em": "2026-12-18T17:30:00-03:00",
+      "fotos": ["/media/herd-nelore-6.svg"]
+    },
+    {
+      "id": 98190,
+      "titulo": "Lote de 25 bezerros sem valor definido",
+      "detalhe": "Preço a combinar — deve ser descartado pela regra de qualidade.",
+      "raca": "Nelore",
+      "categoria": "Bezerros",
+      "quantidade": 25,
+      "peso_medio_kg": 205,
+      "idade_meses": 7,
+      "preco": null,
+      "moeda": "BRL",
+      "municipio": "Campo Grande",
+      "uf": "MS",
+      "fazenda": "Sítio Boa Esperança",
+      "anunciante_tipo": "produtor"
+    }
+  ]
+}

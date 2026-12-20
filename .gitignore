@@ -1,0 +1,28 @@
+# Dependências
+node_modules/
+.pnpm-store/
+
+# Build e artefatos
+dist/
+.vite/
+*.tsbuildinfo
+
+# Ambiente / segredos
+.env
+.env.local
+.env.*.local
+ingestion/.env
+!.env.example
+
+# Logs e caches
+/logs/
+ingestion/logs/*.json
+!ingestion/logs/example-run.json
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+.wrangler/
+
+# Supabase local
+supabase/.branches
+supabase/.temp

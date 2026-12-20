@@ -1,0 +1,75 @@
+name: Arroboi — ingestão BR/PY
+
+on:
+  schedule:
+    # A cada 6 horas. Ajuste conforme o acordo com cada fonte.
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Modo de execução'
+        type: choice
+        options: [offline, online]
+        default: offline
+      connector:
+        description: 'Conector específico (vazio = todos)'
+        required: false
+      country:
+        description: 'País (BR, PY ou ALL)'
+        default: ALL
+
+concurrency:
+  group: arroboi-ingestion
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ingestion
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ingestion/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci || npm install
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Rodar ingestão
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ARROBOI_USD_RATE: '5.45'
+          ARROBOI_PYG_RATE: '0.00074'
+        run: |
+          MODE="${{ github.event.inputs.mode || 'online' }}"
+          COUNTRY="${{ github.event.inputs.country || 'ALL' }}"
+          CONNECTOR="${{ github.event.inputs.connector }}"
+          FLAGS="--country=${COUNTRY}"
+          if [ "${MODE}" = "offline" ]; then
+            FLAGS="${FLAGS} --offline --dry-run"
+          else
+            FLAGS="${FLAGS} --online --write"
+          fi
+          if [ -n "${CONNECTOR}" ]; then
+            FLAGS="${FLAGS} --connector=${CONNECTOR}"
+          fi
+          npx tsx src/cli.ts ${FLAGS}
+
+      - name: Publicar log da execução
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ingestion-log-${{ github.run_id }}
+          path: ingestion/logs/**
+          if-no-files-found: ignore
+          retention-days: 14

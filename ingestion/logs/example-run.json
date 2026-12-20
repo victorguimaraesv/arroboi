@@ -1,0 +1,177 @@
+{
+  "generated_at": "2026-12-20T17:03:30.429Z",
+  "offline": true,
+  "dry_run": true,
+  "supabase": "disabled",
+  "totals": {
+    "found": 18,
+    "inserted": 14,
+    "updated": 0,
+    "dropped": 4,
+    "errors": 0
+  },
+  "results": [
+    {
+      "connector": "programa-leiloes-br",
+      "country_code": "BR",
+      "items_found": 4,
+      "items_inserted": 3,
+      "items_updated": 0,
+      "items_dropped": 1,
+      "errors": [],
+      "status": "partial",
+      "duration_ms": 93,
+      "drops": [
+        {
+          "title": "Lote sem preço publicado",
+          "raw": {
+            "externalId": "PL-9999",
+            "title": "Lote sem preço publicado",
+            "description": "",
+            "quantity": "50 cabeças",
+            "weightKg": "240 kg",
+            "price": "R$ 0,00",
+            "currency": "BRL",
+            "city": "Campo Grande",
+            "state": "MS",
+            "country": "BR",
+            "auctionHouse": "Programa Leilões",
+            "auctionStatus": "Em breve",
+            "sourceType": "leilao",
+            "mediaUrls": []
+          },
+          "reason": "preco_invalido",
+          "detail": "price=R$ 0,00"
+        }
+      ]
+    },
+    {
+      "connector": "leiloeira-vale-parana-br",
+      "country_code": "BR",
+      "items_found": 3,
+      "items_inserted": 2,
+      "items_updated": 0,
+      "items_dropped": 1,
+      "errors": [],
+      "status": "partial",
+      "duration_ms": 35,
+      "drops": [
+        {
+          "title": "Lote de garrotes sem praça informada",
+          "raw": {
+            "externalId": "VP-470",
+            "title": "Lote de garrotes sem praça informada",
+            "description": "",
+            "breed": "Brangus",
+            "quantity": "40",
+            "weightArrobas": "440 kg",
+            "price": "R$ 5.600,00",
+            "currency": "BRL",
+            "priceUnit": "cabeca",
+            "state": "MS",
+            "country": "BR",
+            "auctionHouse": "Leiloeira Vale do Paraná",
+            "sourceType": "leilao"
+          },
+          "reason": "sem_localizacao",
+          "detail": "estado=\"MS\" cidade=\"\""
+        }
+      ]
+    },
+    {
+      "connector": "portal-pecuaria-br",
+      "country_code": "BR",
+      "items_found": 3,
+      "items_inserted": 2,
+      "items_updated": 0,
+      "items_dropped": 1,
+      "errors": [],
+      "status": "partial",
+      "duration_ms": 6,
+      "drops": [
+        {
+          "title": "Lote de 25 bezerros sem valor definido",
+          "raw": {
+            "externalId": "98190",
+            "title": "Lote de 25 bezerros sem valor definido",
+            "description": "Preço a combinar — deve ser descartado pela regra de qualidade.",
+            "breed": "Nelore",
+            "category": "Bezerros",
+            "quantity": 25,
+            "weightKg": 205,
+            "ageMonths": 7,
+            "price": null,
+            "currency": "BRL",
+            "priceUnit": "cabeca",
+            "city": "Campo Grande",
+            "state": "MS",
+            "country": "BR",
+            "farmName": "Sítio Boa Esperança",
+            "sourceType": "venda_direta",
+            "auctionStatus": "live",
+            "rawUrl": "https://portal-pecuaria.example.com.br/anuncio/98190"
+          },
+          "reason": "preco_invalido",
+          "detail": "price=null"
+        }
+      ]
+    },
+    {
+      "connector": "consignataria-del-este-py",
+      "country_code": "PY",
+      "items_found": 3,
+      "items_inserted": 3,
+      "items_updated": 0,
+      "items_dropped": 0,
+      "errors": [],
+      "status": "success",
+      "duration_ms": 24,
+      "drops": []
+    },
+    {
+      "connector": "ganadera-concepcion-py",
+      "country_code": "PY",
+      "items_found": 3,
+      "items_inserted": 2,
+      "items_updated": 0,
+      "items_dropped": 1,
+      "errors": [],
+      "status": "partial",
+      "duration_ms": 4,
+      "drops": [
+        {
+          "title": "Lote de novillos sin departamento",
+          "raw": {
+            "externalId": "GC-2061",
+            "title": "Lote de novillos sin departamento",
+            "description": "Registro inválido: sin ubicación mínima.",
+            "breed": "Nelore",
+            "quantity": 60,
+            "weightKg": 410,
+            "price": 470,
+            "currency": "USD",
+            "priceUnit": "cabeca",
+            "city": "Concepción",
+            "country": "PY",
+            "sourceType": "venda_direta",
+            "rawUrl": "https://ganadera-concepcion.example.com.py/lote/GC-2061"
+          },
+          "reason": "sem_localizacao",
+          "detail": "estado=\"\" cidade=\"Concepción\""
+        }
+      ]
+    },
+    {
+      "connector": "feria-concepcion-py",
+      "country_code": "PY",
+      "items_found": 2,
+      "items_inserted": 2,
+      "items_updated": 0,
+      "items_dropped": 0,
+      "errors": [],
+      "status": "success",
+      "duration_ms": 12,
+      "drops": []
+    }
+  ]
+}
