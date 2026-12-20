@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { Lot } from '../types';
 import { useAppState } from '../hooks/useAppState';
 import { useToast } from '../components/Toast';
 import { Sheet } from '../components/Sheet';
@@ -28,6 +29,13 @@ import {
   timeAgo,
 } from '../lib/format';
 import { lotDistanceKm } from '../lib/geo';
+import {
+  geneticBadge,
+  geneticTypeOf,
+  REPRODUCTIVE_STATUS_LABEL,
+  SEMEN_TYPE_LABEL,
+} from '../data/categories';
+import { isUsableWhatsApp, openLotWhatsApp } from '../lib/whatsapp';
 import {
   ChevronLeftIcon,
   CommentIcon,
@@ -87,6 +95,7 @@ export default function LotDetail() {
 
   const distance = lotDistanceKm(lot, state.location);
   const isAuction = lot.source_type === 'leilao';
+  const genetic = geneticTypeOf(lot);
   const liked = Boolean(state.liked[lot.id]);
   const comments = commentsFor(lot.id);
   const seller = state.profiles.find((profile) => profile.id === lot.owner_profile_id);
@@ -100,12 +109,8 @@ export default function LotDetail() {
     .slice(0, 3);
 
   const openWhatsApp = () => {
-    trackLead('whatsapp_click', { lotId: lot.id });
-    const phone = (lot.whatsapp ?? '').replace(/\D/g, '');
-    const text = encodeURIComponent(
-      `Olá! Vi o lote "${lot.title}" no Arroboi (${lot.city}/${lot.state}). Ainda está disponível?`,
-    );
-    window.open(`https://wa.me/${phone}?text=${text}`, '_blank', 'noopener,noreferrer');
+    const url = openLotWhatsApp(lot);
+    toast.show(url ? 'Abrindo WhatsApp…' : 'WhatsApp não informado neste anúncio.');
   };
 
   const openChat = () => {
@@ -191,22 +196,58 @@ export default function LotDetail() {
             {lot.city}, {countryLabel(lot.country_code)} • {formatNumber(distance)} km de você •{' '}
             {lot.farm_name}
           </p>
+          {geneticBadge(lot) ? (
+            <span className="mt-1.5 inline-flex rounded border border-line px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted">
+              {geneticBadge(lot)}
+            </span>
+          ) : null}
         </div>
 
         <dl className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-line p-3">
-          <DetailMetric label="Quantidade" value={`${lot.quantity} cabeças`} />
-          <DetailMetric label="Peso médio" value={formatWeight(lot.avg_weight_kg)} />
-          <DetailMetric label="Idade" value={formatAge(lot.age_months)} />
-          <DetailMetric label="Raça / sexo" value={`${lot.breed} • ${sexLabel(lot.sex)}`} />
-          <DetailMetric
-            label="Frete estimado"
-            value={`${formatMoney(lot.freight_brl_per_head ?? 18, 'BRL')}/cab.`}
-          />
-          <DetailMetric
-            label="Documentação"
-            value={lot.country_code === 'BR' ? 'GTA + exames' : 'Guias + SENACSA'}
-          />
+          {genetic === 'semen' ? (
+            <>
+              <DetailMetric label="Doses" value={`${formatNumber(lot.semen_doses ?? lot.quantity)}`} />
+              <DetailMetric
+                label="Tipo"
+                value={SEMEN_TYPE_LABEL[lot.semen_type ?? 'convencional']}
+              />
+              <DetailMetric label="Doador" value={lot.semen_bull ?? 'consultar'} />
+              <DetailMetric label="Envio" value={lot.semen_shipping ? 'Botijão' : 'Retirada'} />
+              <DetailMetric label="Raça" value={lot.breed} />
+              <DetailMetric
+                label="Documentação"
+                value={lot.country_code === 'BR' ? 'Registro + laudo' : 'Registro + SENACSA'}
+              />
+            </>
+          ) : (
+            <>
+              <DetailMetric label="Quantidade" value={`${formatNumber(lot.quantity)} cabeças`} />
+              <DetailMetric label="Peso médio" value={formatWeight(lot.avg_weight_kg)} />
+              <DetailMetric label="Idade" value={formatAge(lot.age_months)} />
+              <DetailMetric label="Raça / sexo" value={`${lot.breed} • ${sexLabel(lot.sex)}`} />
+              {genetic === 'touro' && lot.registration ? (
+                <DetailMetric label="Registro / CEIP" value={lot.registration} />
+              ) : genetic === 'matriz' && lot.reproductive_status ? (
+                <DetailMetric
+                  label="Status reprodutivo"
+                  value={REPRODUCTIVE_STATUS_LABEL[lot.reproductive_status]}
+                />
+              ) : (
+                <DetailMetric
+                  label="Frete estimado"
+                  value={`${formatMoney(lot.freight_brl_per_head ?? 18, 'BRL')}/cab.`}
+                />
+              )}
+              <DetailMetric
+                label="Documentação"
+                value={lot.country_code === 'BR' ? 'GTA + exames' : 'Guias + SENACSA'}
+              />
+            </>
+          )}
         </dl>
+        {genetic === 'matriz' && lot.dg_note ? (
+          <p className="mt-1.5 text-[10px] leading-relaxed text-faint">DG: {lot.dg_note}</p>
+        ) : null}
 
         <div className="mt-3 rounded-xl border border-line-strong p-3">
           <p className="text-[10px] text-muted">
@@ -384,6 +425,15 @@ export default function LotDetail() {
               {seller?.is_verified ? ' • verificado' : ''}
             </p>
           </div>
+          {isUsableWhatsApp(lot.whatsapp) ? (
+            <button
+              type="button"
+              onClick={openWhatsApp}
+              className="btn-secondary px-3 text-[10.5px]"
+            >
+              <WhatsAppIcon size={13} /> WhatsApp
+            </button>
+          ) : null}
           <button type="button" onClick={openChat} className="btn-secondary px-3 text-[10.5px]">
             Chat
           </button>
@@ -428,11 +478,7 @@ export default function LotDetail() {
       <BidSheet
         open={bidOpen}
         onClose={() => setBidOpen(false)}
-        title={lot.title}
-        lotId={lot.id}
-        auctionHouse={lot.auction_house ?? 'leiloeira oficial'}
-        lotNumber={lot.lot_number}
-        rawUrl={lot.raw_source_url}
+        lot={lot}
         onChat={() => {
           setBidOpen(false);
           openChat();
@@ -476,53 +522,95 @@ function sexLabel(sex: 'macho' | 'femea' | 'misto'): string {
   return 'misto';
 }
 
+function validLiveUrl(value?: string): string | null {
+  const url = (value ?? '').trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  if (/example\.com|arroboi\.app\/anuncio/i.test(url)) return null;
+  return url;
+}
+
 function BidSheet({
   open,
   onClose,
-  title,
-  lotId,
-  auctionHouse,
-  lotNumber,
-  rawUrl,
+  lot,
   onChat,
 }: {
   open: boolean;
   onClose: () => void;
-  title: string;
-  lotId: string;
-  auctionHouse: string;
-  lotNumber?: string;
-  rawUrl: string;
+  lot: Lot;
   onChat: () => void;
 }) {
+  const liveUrl = validLiveUrl(lot.live_url);
+  const auctionHouse = lot.auction_house ?? 'leiloeira oficial';
+  const status =
+    lot.auction_status === 'live'
+      ? 'Ao vivo'
+      : lot.auction_status === 'closed'
+        ? 'Encerrado'
+        : 'Próximo';
+
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title="Lances na leiloeira oficial"
-      subtitle={`${title}${lotNumber ? ` • lote #${lotNumber}` : ''}`}
+      title="Transmissão e lances"
+      subtitle={`${lot.title}${lot.lot_number ? ` • lote #${lot.lot_number}` : ''}`}
     >
       <div className="space-y-3">
         <p className="text-[11.5px] leading-relaxed text-muted">
-          O Arroboi não é casa de leilão e não recebe lances. O lance, o pagamento e o arremate são
-          feitos diretamente na <strong className="text-ink">{auctionHouse}</strong>, com a
-          transmissão oficial e o regulamento da leiloeira.
+          O Arroboi agrega a agenda e o chat do lote; não é casa de leilão e não recebe lances. O
+          lance, o pagamento e o arremate são feitos diretamente na{' '}
+          <strong className="text-ink">{auctionHouse}</strong>, com a transmissão e o regulamento
+          oficiais.
         </p>
-        <a
-          href={rawUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => trackLead('broadcast_click', { lotId })}
-          className="btn-primary w-full"
-        >
-          Abrir transmissão oficial
-        </a>
+
+        <div className="rounded-xl border border-line bg-surface-2 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold">{auctionHouse}</p>
+            <span className="rounded-full border border-line px-2 py-0.5 text-[9px] uppercase tracking-wide text-muted">
+              {status}
+            </span>
+          </div>
+          <p className="mt-1 text-[10px] leading-relaxed text-muted">
+            {liveUrl
+              ? 'A leiloeira informou a URL oficial desta transmissão. Confirme o regulamento, a comissão e a retirada antes de dar lance.'
+              : 'A leiloeira ainda não informou a URL oficial desta transmissão. Fale com a leiloeira pelo WhatsApp ou chat para receber o link e as condições.'}
+          </p>
+        </div>
+
+        {liveUrl ? (
+          <a
+            href={liveUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackLead('broadcast_click', { lotId: lot.id })}
+            className="btn-primary w-full"
+          >
+            Abrir transmissão oficial
+          </a>
+        ) : (
+          <div className="rounded-xl border border-dashed border-line px-3 py-2 text-center text-[10px] text-muted">
+            Transmissão oficial não informada neste anúncio.
+          </div>
+        )}
+
+        {isUsableWhatsApp(lot.whatsapp) ? (
+          <button
+            type="button"
+            onClick={() => void openLotWhatsApp(lot)}
+            className="btn-secondary w-full"
+          >
+            WhatsApp da leiloeira
+          </button>
+        ) : null}
+
         <button type="button" onClick={onChat} className="btn-secondary w-full">
           Tirar dúvida no chat do lote
         </button>
         <p className="text-[10px] leading-relaxed text-faint">
-          Documentação sanitária (GTA/laudos no BR, guias/SENACSA no PY) e frete também são tratados
-          com a leiloeira ou o vendedor.
+          Documentação sanitária (GTA/laudos no BR, guias/SENACSA no PY), frete e pagamento também
+          são tratados com a leiloeira ou o vendedor. O Arroboi não intermedeia valores nem emite
+          documentos.
         </p>
       </div>
     </Sheet>

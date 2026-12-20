@@ -8,6 +8,9 @@ export type NormalizedCategory =
   | 'novilha'
   | 'vaca_invernada'
   | 'touro_po'
+  | 'touro'
+  | 'matriz'
+  | 'semen'
   | 'confinamento'
   | 'pequeno_lote';
 
@@ -19,13 +22,19 @@ export const CATEGORY_LABELS: Record<NormalizedCategory, string> = {
   novilha: 'Novilhas',
   vaca_invernada: 'Vacas de Invernada',
   touro_po: 'Touros PO',
+  touro: 'Touros',
+  matriz: 'Matrizes',
+  semen: 'Sêmen',
   confinamento: 'Confinamento',
   pequeno_lote: 'Pequenos Lotes',
 };
 
 const RULES: { category: NormalizedCategory; patterns: RegExp }[] = [
   { category: 'desmama', patterns: /(desmama|destete|desmame)/ },
+  { category: 'semen', patterns: /(semen|sêmen|doses|dosis|palheta|pajuela)/ },
   { category: 'touro_po', patterns: /(touro|toro|reproductor|reprodutor|\bpo\b|puro de origem)/ },
+  { category: 'matriz', patterns: /(matriz|matrices|prenhe|preñada|parida|vaca de cria)/ },
+  { category: 'touro', patterns: /(touro|toro|reproductor|reprodutor)/ },
   { category: 'boi_gordo', patterns: /(boi gordo|novillo gordo|pronto (para )?abate|terminad)/ },
   { category: 'confinamento', patterns: /(confinamento|confinamiento|feedlot|terminacao|terminacion)/ },
   { category: 'vaca_invernada', patterns: /(vaca|matriz|vacas)/ },

@@ -6,6 +6,16 @@ leilões, com chat por lote, curtidas/comentários, perfil, alertas, destaques p
 
 - **Frontend/PWA:** React 18 + TypeScript + Vite + Tailwind, 100% monocromático P&B,
   modo escuro (padrão) e claro, layout mobile-first contido em moldura de 430 px.
+- **Genética:** touros, matrizes e sêmen (doses, doador, sexado/convencional, botijão) além
+  do gado de corte, com filtros e campos próprios.
+- **Feed dinâmico:** filtros combináveis (categoria, modalidade, faixa de preço, praça/raio) e
+  ordenação por recentes, valor, views ou engajamento; blocos de genética e notícias.
+- **Notícias da pecuária:** mercado, genética, sanidade, leilões, praças e clima, com filtro
+  por tema. O conteúdo local é sinalizado como demonstrativo até ligar uma fonte real.
+- **Leilão ao vivo:** transmissão oficial quando configurada; sem URL válida, o app mostra
+  fallback honesto e contato da leiloeira (nunca link `#` ou `example.com`).
+- **WhatsApp direto:** botão contextual no card/detalhe com lote, categoria/genética, praça,
+  preço e link do anúncio; `lead_events` não bloqueia a abertura.
 - **Banco/Backend:** Supabase (PostgreSQL, RLS, RPCs, Realtime Presence).
 - **Ingestão:** pipeline modular BR/PY com conectores HTML/JSON/SPA, normalização
   PT/ES, dedupe e scheduler resiliente.
@@ -27,8 +37,9 @@ npm run build      # dist/ (Cloudflare Pages)
 npm run typecheck
 ```
 
-Sem `.env`, o app abre com o catálogo local (16 lotes binacionais, conversas e histórico)
-para desenvolvimento offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
+Sem `.env`, o app abre com o catálogo local (22 lotes binacionais, incluindo touros,
+matrizes e sêmen, notícias demonstrativas, conversas e histórico) para desenvolvimento
+offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
 
 ### Supabase (Ao Vivo)
 
@@ -96,6 +107,28 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 `/mais` ou com `VITE_SHOW_INGESTION=true`, e a leitura no banco exige
 `app_metadata.role = "admin"`.
 
+### Filtros, genética e notícias
+
+- Categorias de genética: **Touros** (registro/CEIP), **Matrizes** (vazia/prenhe/parida + DG)
+  e **Sêmen** (doses, doador, sexado/convencional, envio em botijão), com preço por cabeça,
+  dose ou partida em BRL/PYG/USD.
+- O painel **Filtros** combina categoria, modalidade (leilão, venda direta, genética), faixa
+  de preço (≈BRL) e ordenação (recentes, menor/maior valor, views, engajamento). A praça/raio
+  continua no seletor de localização.
+- O feed intercala lotes, banner patrocinado, bloco de **Notícias da pecuária** e uma faixa
+  de **Genética em destaque**.
+- `/noticias` tem filtro por tema (mercado, genética, sanidade, leilões, praças, clima) e
+  aviso explícito de **conteúdo demonstrativo** até conectar uma fonte editorial real.
+
+### Leilão ao vivo e WhatsApp
+
+- O modal de transmissão usa `lots.live_url` quando a leiloeira informa uma URL `https://`
+  válida; sem ela, mostra status + “Transmissão oficial não informada” e contato da
+  leiloeira. Nunca usamos `raw_source_url`/`example.com` como link de transmissão.
+- Cards e detalhe têm WhatsApp contextual (`wa.me`) com título, categoria/genética, praça,
+  preço e link do anúncio. O clique registra `whatsapp_click` em `lead_events` sem bloquear
+  a abertura. Suporte opcional via `VITE_SUPPORT_WHATSAPP`.
+
 ### Cloudflare Pages
 
 - **Produção:** <https://arroboi.pages.dev> — projeto `arroboi`, branch `main`.
@@ -105,7 +138,8 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 - `wrangler.toml` incluso (`pages_build_output_dir = "dist"`).
 - Variáveis de build no dashboard (`VITE_*`): `VITE_SUPABASE_URL`,
   `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_BUCKET` (opcional), `VITE_AI_API_KEY`
-  (opcional), `VITE_AI_BASE_URL`, `VITE_AI_MODEL` e `VITE_SHOW_INGESTION=false`.
+  (opcional), `VITE_AI_BASE_URL`, `VITE_AI_MODEL`, `VITE_SUPPORT_WHATSAPP` (opcional) e
+  `VITE_SHOW_INGESTION=false`.
 - Deploy manual: `npm run deploy` (usa wrangler 3.112 por compatibilidade com Node 18;
   em Node 22+ pode usar `wrangler@4`).
 
@@ -197,6 +231,9 @@ servidas localmente em `/media/...`; os créditos/licenças estão em
   sem Auth habilitado, os writes falham silenciosamente e o app segue local.
 - Os conectores usam URLs `example.com` até autorização formal das fontes; os
   snapshots permitem rodar e evoluir o pipeline sem rede.
+- Notícias são conteúdo local demonstrativo (`is_demo`) até conectar uma fonte editorial real.
+- `lots.live_url` precisa ser informado pela leiloeira/ingestão; sem URL válida o app mostra o
+  fallback honesto em vez de inventar transmissão.
 - Fotos dos lotes são **fotografias reais** servidas localmente em `public/media/*.webp`
   (Pexels e Wikimedia Commons CC BY 2.0; créditos em `/media/credits.html`), sem
   dependência de URLs externas. O componente `MediaImage` aplica `loading="lazy"`,

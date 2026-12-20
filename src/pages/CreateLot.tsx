@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CountryCode, LotCategory, SourceType } from '../types';
 import { Header } from '../components/Header';
@@ -8,19 +8,14 @@ import { useToast } from '../components/Toast';
 import { MediaImage } from '../components/MediaImage';
 import { boostLot, createLot, trackLead } from '../lib/actions';
 import { PLACES, statesFor } from '../lib/geo';
+import {
+  CATEGORY_OPTIONS,
+  REPRODUCTIVE_STATUS_LABEL,
+  SEMEN_TYPE_LABEL,
+} from '../data/categories';
 import { CheckIcon, TagIcon } from '../components/Icons';
 
-const CATEGORIES: { key: LotCategory; label: string }[] = [
-  { key: 'bezerro', label: 'Bezerros' },
-  { key: 'desmama', label: 'Desmama' },
-  { key: 'boi_gordo', label: 'Boi Gordo' },
-  { key: 'novilho', label: 'Novilhos / Novillos' },
-  { key: 'novilha', label: 'Novilhas' },
-  { key: 'vaca_invernada', label: 'Vacas de Invernada' },
-  { key: 'touro_po', label: 'Touros PO' },
-  { key: 'confinamento', label: 'Confinamento' },
-  { key: 'pequeno_lote', label: 'Pequenos Lotes' },
-];
+const CATEGORIES = CATEGORY_OPTIONS;
 const BREEDS = ['Nelore', 'Brangus', 'Braford', 'Brahman', 'Anelorado', 'Cruzado'];
 const MEDIA = [
   '/media/nelore-bezerros-01.webp',
@@ -50,7 +45,7 @@ export default function CreateLot() {
   const [age, setAge] = useState(9);
   const [price, setPrice] = useState(2450);
   const [currency, setCurrency] = useState<'BRL' | 'USD' | 'PYG'>('BRL');
-  const [priceUnit, setPriceUnit] = useState<'cabeca' | 'arroba'>('cabeca');
+  const [priceUnit, setPriceUnit] = useState<'cabeca' | 'arroba' | 'dose' | 'partida'>('cabeca');
   const [country, setCountry] = useState<CountryCode>(state.me.country_code);
   const [uf, setUf] = useState(state.me.state || 'MS');
   const [city, setCity] = useState(state.me.city || 'Campo Grande');
@@ -60,6 +55,29 @@ export default function CreateLot() {
   const [media, setMedia] = useState(MEDIA[0]);
   const [healthNotes, setHealthNotes] = useState('GTA emitida, exames negativos, vacinação em dia.');
   const [error, setError] = useState<string | null>(null);
+  const [registration, setRegistration] = useState('');
+  const [reproductiveStatus, setReproductiveStatus] = useState<'vazia' | 'prenhe' | 'parida'>(
+    'vazia',
+  );
+  const [dgNote, setDgNote] = useState('');
+  const [semenBull, setSemenBull] = useState('');
+  const [semenType, setSemenType] = useState<'convencional' | 'sexado'>('convencional');
+  const [semenShipping, setSemenShipping] = useState(true);
+
+  const isSemen = category === 'semen';
+  const isMatriz = category === 'matriz';
+  const isTouro = category === 'touro' || category === 'touro_po';
+
+  useEffect(() => {
+    if (category === 'semen') {
+      setPriceUnit((current) => (current === 'dose' || current === 'partida' ? current : 'dose'));
+      setWeight(1);
+      setAge(1);
+      setSex('misto');
+    } else {
+      setPriceUnit((current) => (current === 'dose' || current === 'partida' ? 'cabeca' : current));
+    }
+  }, [category]);
 
   const cityOptions = useMemo(
     () => PLACES.filter((place) => place.country === country),
@@ -73,11 +91,19 @@ export default function CreateLot() {
       return;
     }
     if (!Number.isFinite(quantity) || quantity < 1 || quantity > 1000) {
-      setError('Quantidade deve ficar entre 1 e 1000 cabeças.');
+      setError(
+        isSemen
+          ? 'Quantidade de doses deve ficar entre 1 e 1000.'
+          : 'Quantidade deve ficar entre 1 e 1000 cabeças.',
+      );
       return;
     }
-    if (!Number.isFinite(weight) || weight < 80 || weight > 1200) {
+    if (!isSemen && (!Number.isFinite(weight) || weight < 80 || weight > 1200)) {
       setError('Peso médio deve ficar entre 80 kg e 1.200 kg.');
+      return;
+    }
+    if (isSemen && !semenBull.trim()) {
+      setError('Informe o nome/registro do touro doador do sêmen.');
       return;
     }
     if (!Number.isFinite(price) || price <= 0) {
@@ -97,8 +123,8 @@ export default function CreateLot() {
       breed,
       sex,
       quantity,
-      avgWeightKg: weight,
-      ageMonths: age,
+      avgWeightKg: isSemen ? 1 : weight,
+      ageMonths: isSemen ? 1 : age,
       price,
       currency,
       priceUnit,
@@ -110,6 +136,14 @@ export default function CreateLot() {
       sourceType,
       mediaUrl: media,
       healthNotes,
+      geneticType: isTouro ? 'touro' : isMatriz ? 'matriz' : isSemen ? 'semen' : undefined,
+      registration: isTouro ? registration.trim() || undefined : undefined,
+      reproductiveStatus: isMatriz ? reproductiveStatus : undefined,
+      dgNote: isMatriz ? dgNote.trim() || undefined : undefined,
+      semenBull: isSemen ? semenBull.trim() : undefined,
+      semenType: isSemen ? semenType : undefined,
+      semenDoses: isSemen ? quantity : undefined,
+      semenShipping: isSemen ? semenShipping : undefined,
     });
     setCreatedId(lot.id);
     toast.show('Anúncio publicado. Grátis, sem comissão sobre a venda.');
@@ -253,8 +287,84 @@ export default function CreateLot() {
             </div>
           </Field>
 
-          <div className="grid grid-cols-3 gap-2">
-            <Field label="Cabeças">
+          {isTouro ? (
+            <Field label="Registro / CEIP (opcional)">
+              <input
+                value={registration}
+                onChange={(event) => setRegistration(event.target.value)}
+                className="field"
+                placeholder="Ex.: CEIP 12.345 • ABCZ"
+              />
+            </Field>
+          ) : null}
+
+          {isMatriz ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Status reprodutivo">
+                <select
+                  value={reproductiveStatus}
+                  onChange={(event) =>
+                    setReproductiveStatus(event.target.value as typeof reproductiveStatus)
+                  }
+                  className="field"
+                >
+                  {(['vazia', 'prenhe', 'parida'] as const).map((status) => (
+                    <option key={status} value={status}>
+                      {REPRODUCTIVE_STATUS_LABEL[status]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="DG / observação (opcional)">
+                <input
+                  value={dgNote}
+                  onChange={(event) => setDgNote(event.target.value)}
+                  className="field"
+                  placeholder="Ex.: DG 60 dias"
+                />
+              </Field>
+            </div>
+          ) : null}
+
+          {isSemen ? (
+            <div className="space-y-2">
+              <Field label="Touro doador / registro">
+                <input
+                  value={semenBull}
+                  onChange={(event) => setSemenBull(event.target.value)}
+                  className="field"
+                  placeholder="Ex.: Nelore PO — registro 12345"
+                />
+              </Field>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Tipo de sêmen">
+                  <select
+                    value={semenType}
+                    onChange={(event) => setSemenType(event.target.value as typeof semenType)}
+                    className="field"
+                  >
+                    {(['convencional', 'sexado'] as const).map((type) => (
+                      <option key={type} value={type}>
+                        {SEMEN_TYPE_LABEL[type]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <label className="flex items-end gap-2 pb-2 text-[10.5px] text-muted">
+                  <input
+                    type="checkbox"
+                    checked={semenShipping}
+                    onChange={(event) => setSemenShipping(event.target.checked)}
+                    className="h-4 w-4 accent-[var(--text)]"
+                  />
+                  Envio em botijão
+                </label>
+              </div>
+            </div>
+          ) : null}
+
+          <div className={isSemen ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-3 gap-2'}>
+            <Field label={isSemen ? 'Doses' : 'Cabeças'}>
               <input
                 type="number"
                 min={1}
@@ -264,31 +374,35 @@ export default function CreateLot() {
                 className="field"
               />
             </Field>
-            <Field label="Peso médio (kg)">
-              <input
-                type="number"
-                min={80}
-                max={1200}
-                value={weight}
-                onChange={(event) => setWeight(Number(event.target.value))}
-                className="field"
-              />
-            </Field>
-            <Field label="Idade (meses)">
-              <input
-                type="number"
-                min={1}
-                max={120}
-                value={age}
-                onChange={(event) => setAge(Number(event.target.value))}
-                className="field"
-              />
-            </Field>
+            {!isSemen ? (
+              <>
+                <Field label="Peso médio (kg)">
+                  <input
+                    type="number"
+                    min={80}
+                    max={1200}
+                    value={weight}
+                    onChange={(event) => setWeight(Number(event.target.value))}
+                    className="field"
+                  />
+                </Field>
+                <Field label="Idade (meses)">
+                  <input
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={age}
+                    onChange={(event) => setAge(Number(event.target.value))}
+                    className="field"
+                  />
+                </Field>
+              </>
+            ) : null}
           </div>
 
           <p className="text-[9.5px] leading-relaxed text-faint">
-            De 1 cabeça (individual) a lotes fechados/confinamento. Preço em BRL, PYG ou USD;
-            pagamento e documentação são combinados direto com o comprador/vendedor.
+            De 1 cabeça (ou 1 dose) a lotes fechados. Touros, matrizes e sêmen podem ser anunciados
+            em BRL, PYG ou USD; pagamento e documentação são combinados direto com o comprador.
           </p>
 
           <div className="grid grid-cols-3 gap-2">
@@ -318,8 +432,17 @@ export default function CreateLot() {
                 onChange={(event) => setPriceUnit(event.target.value as typeof priceUnit)}
                 className="field"
               >
-                <option value="cabeca">por cabeça</option>
-                <option value="arroba">por @</option>
+                {isSemen ? (
+                  <>
+                    <option value="dose">por dose</option>
+                    <option value="partida">por partida</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="cabeca">por cabeça</option>
+                    <option value="arroba">por @</option>
+                  </>
+                )}
               </select>
             </Field>
           </div>

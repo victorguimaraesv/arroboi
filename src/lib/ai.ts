@@ -5,6 +5,7 @@ import type {
   Lot,
   LotCategory,
   LocationFilter,
+  NewsItem,
   PricePoint,
 } from '../types';
 import { filterLots, lotDistanceKm } from './geo';
@@ -16,6 +17,7 @@ export interface AiTurn {
   text: string;
   toolCalls?: AiToolTrace[];
   lots?: Lot[];
+  news?: NewsItem[];
   source?: 'openai' | 'local';
   created_at: string;
 }
@@ -57,9 +59,14 @@ const CATEGORY_ALIASES: Record<string, LotCategory> = {
   gordo: 'boi_gordo',
   vaca: 'vaca_invernada',
   vacas: 'vaca_invernada',
-  matrizes: 'vaca_invernada',
+  matrizes: 'matriz',
   touro: 'touro_po',
   touros: 'touro_po',
+  matriz: 'matriz',
+  prenhe: 'matriz',
+  prenhes: 'matriz',
+  semen: 'semen',
+  doses: 'semen',
   po: 'touro_po',
   confinamento: 'confinamento',
   terminacao: 'confinamento',
@@ -303,14 +310,39 @@ export function localAnswer(params: {
   location: LocationFilter;
   lots: Lot[];
   priceHistory: PricePoint[];
+  news?: NewsItem[];
   focusLot?: Lot;
 }): AiAnswer {
-  const { question, location, lots, priceHistory, focusLot } = params;
+  const { question, location, lots, priceHistory, news = [], focusLot } = params;
   const q = normalizeText(question);
   const focusActive = Boolean(focusLot && FOCUS_INTENT.test(q));
 
   if (ASK_CREATOR.test(q)) {
     return { text: CREATOR_ANSWER, toolCalls: [], lots: [], source: 'local' };
+  }
+
+  if (/(noticia|noticias|manchete|panorama|coluna|news)/.test(q)) {
+    const themed = news.slice(0, 4);
+    if (!themed.length) {
+      return {
+        text: 'Ainda não tenho notícias conectadas a uma fonte real. O bloco de Notícias do app está com conteúdo local demonstrativo.',
+        toolCalls: [],
+        lots: [],
+        news: [],
+        source: 'local',
+      };
+    }
+    return {
+      text: [
+        'Notícias da pecuária (conteúdo local demonstrativo até conectar a fonte real):',
+        ...themed.map((item) => `• ${item.title} — ${item.summary}`),
+        'Abra a aba Notícias para filtrar por mercado, genética, sanidade, leilões, praças e clima.',
+      ].join('\n'),
+      toolCalls: [{ name: 'search_news', args: { query: q }, summary: `${themed.length} notícia(s)` }],
+      lots: [],
+      news: themed,
+      source: 'local',
+    };
   }
 
   const countryOverride = detectCountry(q);
@@ -540,6 +572,9 @@ const TOOL_SCHEMAS = [
               'novilha',
               'vaca_invernada',
               'touro_po',
+              'touro',
+              'matriz',
+              'semen',
               'confinamento',
               'pequeno_lote',
             ],
@@ -589,6 +624,26 @@ const TOOL_SCHEMAS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'search_news',
+      description:
+        'Busca notícias locais da pecuária (mercado, genética, sanidade, leilões, praças, clima). O conteúdo é demonstrativo até conectar fonte real; avise isso.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string' },
+          theme: {
+            type: 'string',
+            enum: ['mercado', 'genetica', 'sanidade', 'leiloes', 'pracas', 'clima'],
+          },
+          country: { type: 'string', enum: ['BR', 'PY', 'ALL'] },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
 ] as const;
 
 interface ChatMessage {
@@ -601,9 +656,10 @@ interface ChatMessage {
 function runTool(
   name: string,
   args: Record<string, unknown>,
-  params: { location: LocationFilter; lots: Lot[]; priceHistory: PricePoint[] },
+  params: { location: LocationFilter; lots: Lot[]; priceHistory: PricePoint[]; news: NewsItem[] },
   trace: AiToolTrace[],
   collected: Lot[],
+  collectedNews: NewsItem[],
 ): unknown {
   if (name === 'search_lots') {
     const results = searchLotsForAi(params.lots, params.location, {
@@ -667,6 +723,34 @@ function runTool(
     });
     return avg ?? { error: 'sem amostras para esses filtros' };
   }
+  if (name === 'search_news') {
+    const query = normalizeText(typeof args.query === 'string' ? args.query : '');
+    const theme = typeof args.theme === 'string' ? args.theme : '';
+    const country = typeof args.country === 'string' ? args.country : '';
+    const matches = params.news
+      .filter((item) => !query || normalizeText(`${item.title} ${item.summary}`).includes(query))
+      .filter((item) => !theme || item.theme === theme)
+      .filter((item) => !country || item.country_code === country || item.country_code === 'ALL')
+      .slice(0, 5);
+    matches.forEach((item) => {
+      if (!collectedNews.some((news) => news.id === item.id)) collectedNews.push(item);
+    });
+    trace.push({
+      name: 'search_news',
+      args,
+      summary: `${matches.length} notícia(s) local(is)`,
+    });
+    return matches.map((item) => ({
+      id: item.id,
+      title: item.title,
+      summary: item.summary,
+      theme: item.theme,
+      country_code: item.country_code,
+      source_name: item.source_name,
+      published_at: item.published_at,
+      is_demo: item.is_demo,
+    }));
+  }
   return { error: `ferramenta desconhecida: ${name}` };
 }
 
@@ -676,6 +760,7 @@ export async function askArroboi(params: {
   lots: Lot[];
   priceHistory: PricePoint[];
   history: AiTurn[];
+  news?: NewsItem[];
   focusLot?: Lot;
 }): Promise<AiAnswer> {
   if (!AI_REMOTE_ENABLED) {
@@ -684,8 +769,12 @@ export async function askArroboi(params: {
   try {
     const trace: AiToolTrace[] = [];
     const collected: Lot[] = [];
+    const collectedNews: NewsItem[] = [];
     const messages: ChatMessage[] = [
-      { role: 'system', content: systemPrompt(params.location, params.focusLot) },
+      {
+        role: 'system',
+        content: systemPrompt(params.location, params.focusLot, params.news?.length ?? 0),
+      },
       ...params.history.slice(-6).map<ChatMessage>((turn) => ({
         role: turn.role,
         content: turn.text,
@@ -737,7 +826,14 @@ export async function askArroboi(params: {
           } catch {
             args = {};
           }
-          const result = runTool(call.function.name, args, params, trace, collected);
+          const result = runTool(
+            call.function.name,
+            args,
+            { ...params, news: params.news ?? [] },
+            trace,
+            collected,
+            collectedNews,
+          );
           messages.push({
             role: 'tool',
             tool_call_id: call.id,
@@ -751,6 +847,7 @@ export async function askArroboi(params: {
         text: message.content ?? 'Não consegui formular a resposta agora.',
         toolCalls: trace,
         lots: collected.slice(0, 5),
+        news: collectedNews.slice(0, 4),
         source: 'openai',
       };
     }
@@ -764,7 +861,7 @@ export async function askArroboi(params: {
   }
 }
 
-function systemPrompt(location: LocationFilter, focusLot?: Lot): string {
+function systemPrompt(location: LocationFilter, focusLot?: Lot, newsCount = 0): string {
   const focus = focusLot
     ? {
         id: focusLot.id,
@@ -792,6 +889,8 @@ function systemPrompt(location: LocationFilter, focusLot?: Lot): string {
     '- Só altere país/estado/cidade quando o usuário pedir explicitamente (ex.: "novillos no Paraguai").',
     '- Use SEMPRE as ferramentas antes de citar lotes, fretes ou médias. Nunca invente lotes, preços, distâncias ou números.',
     '- Cruze objetivo, caixa, prazo, área/pasto ou cocho, moeda e lotes do feed; compare cria, recria, engorda, confinamento e PO.',
+    '- Reconheça touro, matriz (vazia/prenhe/parida) e sêmen (doses, doador, sexado/convencional) como categorias próprias.',
+    `- Existem ${newsCount} notícias locais no app; se o usuário perguntar por notícias/mercado/sanidade, use search_news e avise que o conteúdo é demonstrativo até conectar a fonte real.`,
     '- Quando faltar um dado essencial (caixa, prazo, área/cocho, objetivo), faça uma pergunta objetiva antes de recomendar.',
     '- Deixe claro quando um número é estimativa ou referência do anúncio; não trate como garantia de preço.',
     '- Cite preço na moeda original do lote (BRL/USD/PYG) e informe distância em km quando disponível.',

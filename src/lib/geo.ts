@@ -1,5 +1,6 @@
-import type { LocationFilter, Lot, LotFilters } from '../types';
+import type { FeedSort, LocationFilter, Lot, LotFilters } from '../types';
 import { normalizeText } from './format';
+import { isGeneticLot, categoryMatches } from '../data/categories';
 import {
   PLACES,
   findPlace,
@@ -92,28 +93,44 @@ export function matchesQuery(lot: Lot, query: string): boolean {
 }
 
 export function filterLots(lots: Lot[], filters: LotFilters): Lot[] {
-  return lots.filter((lot) => {
+  const filtered = lots.filter((lot) => {
     if (!lot.is_active) return false;
     if (!matchesLocation(lot, filters.location)) return false;
     if (!matchesQuery(lot, filters.query)) return false;
     if (filters.country !== 'ALL' && lot.country_code !== filters.country) return false;
-    if (filters.category !== 'all' && lot.category !== filters.category) return false;
+    if (filters.category !== 'all' && !categoryMatches(lot, filters.category)) return false;
     if (filters.sourceType !== 'all' && lot.source_type !== filters.sourceType) return false;
     if (filters.onlyActiveAuctions && lot.auction_status !== 'live') return false;
     if (filters.maxPriceBrl && lot.price_brl_est > filters.maxPriceBrl) return false;
+    if (filters.minPriceBrl && lot.price_brl_est < filters.minPriceBrl) return false;
+    if (filters.modality === 'genetica' && !isGeneticLot(lot)) return false;
+    if (filters.modality === 'leilao' && lot.source_type !== 'leilao') return false;
+    if (filters.modality === 'venda_direta' && lot.source_type !== 'venda_direta') return false;
     return true;
+  });
+  return filters.sort ? sortLots(filtered, filters.sort) : filtered;
+}
+
+export function sortLots(lots: Lot[], sort: FeedSort = 'recent'): Lot[] {
+  return [...lots].sort((a, b) => {
+    if (sort === 'price_asc') return a.price_brl_est - b.price_brl_est;
+    if (sort === 'price_desc') return b.price_brl_est - a.price_brl_est;
+    if (sort === 'views') return b.views_count - a.views_count;
+    if (sort === 'engagement') {
+      const score = (lot: Lot) => lot.likes_count * 2 + lot.comments_count * 5 + lot.views_count;
+      return score(b) - score(a);
+    }
+    const featured = Number(b.is_featured) - Number(a.is_featured);
+    if (featured !== 0) return featured;
+    const liveA = a.auction_status === 'live' ? 0 : 1;
+    const liveB = b.auction_status === 'live' ? 0 : 1;
+    if (liveB !== liveA) return liveB - liveA;
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
 }
 
 export function sortFeed(lots: Lot[]): Lot[] {
-  return [...lots].sort((a, b) => {
-    const featured = Number(b.is_featured) - Number(a.is_featured);
-    if (featured !== 0) return featured;
-    const liveA = a.auction_status === 'live' ? 1 : 0;
-    const liveB = b.auction_status === 'live' ? 1 : 0;
-    if (liveB !== liveA) return liveB - liveA;
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-  });
+  return sortLots(lots, 'recent');
 }
 
 export function requestGps(timeoutMs = 9000): Promise<{ lat: number; lng: number }> {

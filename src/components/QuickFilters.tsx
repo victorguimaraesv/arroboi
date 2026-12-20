@@ -1,5 +1,6 @@
 import type { Lot, LocationFilter } from '../types';
 import { lotDistanceKm, matchesLocation } from '../lib/geo';
+import { GENETIC_CATEGORIES } from '../data/categories';
 
 export type QuickFilterKey =
   | 'all'
@@ -11,6 +12,9 @@ export type QuickFilterKey =
   | 'novilhas'
   | 'confinamento'
   | 'touros'
+  | 'matrizes'
+  | 'semen'
+  | 'genetica'
   | 'pequenos';
 
 export const QUICK_FILTERS: { key: QuickFilterKey; label: string; countLabel?: string }[] = [
@@ -22,7 +26,10 @@ export const QUICK_FILTERS: { key: QuickFilterKey; label: string; countLabel?: s
   { key: 'boi', label: 'Boi Gordo' },
   { key: 'novilhas', label: 'Novilhas / Novillos' },
   { key: 'confinamento', label: 'Confinamento' },
-  { key: 'touros', label: 'Touros PO' },
+  { key: 'touros', label: 'Touros' },
+  { key: 'matrizes', label: 'Matrizes' },
+  { key: 'semen', label: 'Sêmen' },
+  { key: 'genetica', label: 'Genética' },
   { key: 'pequenos', label: 'Pequenos Lotes' },
 ];
 
@@ -43,7 +50,13 @@ export function matchesQuickFilter(lot: Lot, key: QuickFilterKey): boolean {
     case 'confinamento':
       return lot.category === 'confinamento';
     case 'touros':
-      return lot.category === 'touro_po';
+      return lot.category === 'touro_po' || lot.category === 'touro';
+    case 'matrizes':
+      return lot.category === 'matriz';
+    case 'semen':
+      return lot.category === 'semen';
+    case 'genetica':
+      return GENETIC_CATEGORIES.has(lot.category);
     case 'pequenos':
       return lot.category === 'pequeno_lote' || lot.quantity <= 35;
     default:

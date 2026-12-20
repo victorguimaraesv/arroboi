@@ -2,7 +2,7 @@ export type CountryCode = 'BR' | 'PY';
 export type CurrencyCode = 'BRL' | 'USD' | 'PYG';
 export type SourceType = 'leilao' | 'venda_direta';
 export type AuctionStatus = 'live' | 'upcoming' | 'closed';
-export type PriceUnit = 'cabeca' | 'arroba';
+export type PriceUnit = 'cabeca' | 'arroba' | 'dose' | 'partida';
 export type ProfileType = 'produtor' | 'comprador' | 'corretor' | 'leiloeira';
 
 export type LotCategory =
@@ -13,8 +13,17 @@ export type LotCategory =
   | 'novilha'
   | 'vaca_invernada'
   | 'touro_po'
+  | 'touro'
+  | 'matriz'
+  | 'semen'
   | 'confinamento'
   | 'pequeno_lote';
+
+export type GeneticType = 'touro' | 'matriz' | 'semen';
+export type ReproductiveStatus = 'vazia' | 'prenhe' | 'parida';
+export type SemenType = 'convencional' | 'sexado';
+export type FeedSort = 'recent' | 'price_asc' | 'price_desc' | 'views' | 'engagement';
+export type FeedModality = 'all' | 'leilao' | 'venda_direta' | 'genetica';
 
 export interface Lot {
   id: string;
@@ -63,6 +72,15 @@ export interface Lot {
   is_active: boolean;
   source_hash: string;
   raw_source_url: string;
+  live_url?: string;
+  genetic_type?: GeneticType;
+  registration?: string;
+  reproductive_status?: ReproductiveStatus;
+  dg_note?: string;
+  semen_bull?: string;
+  semen_type?: SemenType;
+  semen_doses?: number;
+  semen_shipping?: boolean;
 }
 
 export interface Profile {
@@ -218,6 +236,9 @@ export interface LotFilters {
   sourceType: SourceType | 'all';
   onlyActiveAuctions: boolean;
   maxPriceBrl: number | null;
+  minPriceBrl?: number | null;
+  sort?: FeedSort;
+  modality?: FeedModality;
   location: LocationFilter;
 }
 
@@ -231,8 +252,29 @@ export interface AppNotification {
   read: boolean;
 }
 
+export type NewsTheme =
+  | 'mercado'
+  | 'genetica'
+  | 'sanidade'
+  | 'leiloes'
+  | 'pracas'
+  | 'clima';
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  summary: string;
+  theme: NewsTheme;
+  country_code: CountryCode | 'ALL';
+  source_name: string;
+  source_url?: string;
+  published_at: string;
+  reading_minutes: number;
+  is_demo: boolean;
+}
+
 export interface AiToolTrace {
-  name: 'search_lots' | 'estimate_freight' | 'get_region_average';
+  name: 'search_lots' | 'estimate_freight' | 'get_region_average' | 'search_news';
   args: Record<string, unknown>;
   summary: string;
 }
@@ -241,5 +283,6 @@ export interface AiAnswer {
   text: string;
   toolCalls: AiToolTrace[];
   lots: Lot[];
+  news?: NewsItem[];
   source: 'openai' | 'local';
 }

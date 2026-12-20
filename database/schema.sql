@@ -34,7 +34,8 @@ create table if not exists public.lots (
   description text not null default '',
   category text not null check (category in (
     'bezerro', 'desmama', 'boi_gordo', 'novilho', 'novilha',
-    'vaca_invernada', 'touro_po', 'confinamento', 'pequeno_lote'
+    'vaca_invernada', 'touro_po', 'touro', 'matriz', 'semen',
+    'confinamento', 'pequeno_lote'
   )),
   category_label text not null,
   breed text not null default 'Nelore',
@@ -43,7 +44,7 @@ create table if not exists public.lots (
   avg_weight_kg numeric(8, 2) not null check (avg_weight_kg > 0),
   age_months integer not null default 12 check (age_months between 1 and 240),
   price numeric(16, 2) not null check (price > 0),
-  price_unit text not null default 'cabeca' check (price_unit in ('cabeca', 'arroba')),
+  price_unit text not null default 'cabeca' check (price_unit in ('cabeca', 'arroba', 'dose', 'partida')),
   currency text not null check (currency in ('BRL', 'USD', 'PYG')),
   price_brl_est numeric(16, 2) not null check (price_brl_est > 0),
   country_code text not null check (country_code in ('BR', 'PY')),
@@ -61,6 +62,15 @@ create table if not exists public.lots (
   next_lot_minutes integer,
   media_urls text[] not null default '{}',
   video_url text,
+  live_url text,
+  genetic_type text check (genetic_type in ('touro', 'matriz', 'semen')),
+  registration text,
+  reproductive_status text check (reproductive_status in ('vazia', 'prenhe', 'parida')),
+  dg_note text,
+  semen_bull text,
+  semen_type text check (semen_type in ('convencional', 'sexado')),
+  semen_doses integer,
+  semen_shipping boolean not null default false,
   health_notes text not null default '',
   is_featured boolean not null default false,
   featured_until timestamptz,
@@ -91,6 +101,7 @@ create index if not exists lots_geo_idx on public.lots (lat, lng);
 create index if not exists lots_title_trgm_idx on public.lots using gin (title gin_trgm_ops);
 create index if not exists lots_city_trgm_idx on public.lots using gin (city gin_trgm_ops);
 create index if not exists lots_category_idx on public.lots (category, country_code);
+create index if not exists lots_genetic_idx on public.lots (genetic_type, reproductive_status);
 
 -- ---------------------------------------------------------------------------
 -- ENGAGEMENT
@@ -232,6 +243,24 @@ create table if not exists public.ingestion_runs (
 );
 
 create index if not exists ingestion_runs_started_idx on public.ingestion_runs (started_at desc);
+
+-- ---------------------------------------------------------------------------
+-- NOTÍCIAS DA PECUÁRIA (conteúdo local/demo até ligar fonte real)
+-- ---------------------------------------------------------------------------
+create table if not exists public.news (
+  id text primary key,
+  title text not null,
+  summary text not null,
+  theme text not null check (theme in ('mercado', 'genetica', 'sanidade', 'leiloes', 'pracas', 'clima')),
+  country_code text not null default 'ALL' check (country_code in ('BR', 'PY', 'ALL')),
+  source_name text not null,
+  source_url text,
+  published_at timestamptz not null default now(),
+  reading_minutes integer not null default 2,
+  is_demo boolean not null default true
+);
+
+create index if not exists news_published_idx on public.news (published_at desc);
 
 -- ============================================================================
 -- FUNÇÕES E TRIGGERS
@@ -461,6 +490,7 @@ alter table public.ad_banners enable row level security;
 alter table public.lead_events enable row level security;
 alter table public.alerts enable row level security;
 alter table public.ingestion_runs enable row level security;
+alter table public.news enable row level security;
 
 create or replace function public.is_admin()
 returns boolean
@@ -584,6 +614,10 @@ drop policy if exists runs_read on public.ingestion_runs;
 drop policy if exists runs_read_admin on public.ingestion_runs;
 create policy runs_read_admin on public.ingestion_runs for select to authenticated
   using (public.is_admin());
+
+-- Notícias: leitura pública.
+drop policy if exists news_read on public.news;
+create policy news_read on public.news for select using (true);
 
 -- Views: escrita exclusivamente pela função SECURITY DEFINER increment_lot_view.
 drop policy if exists views_read on public.lot_views;

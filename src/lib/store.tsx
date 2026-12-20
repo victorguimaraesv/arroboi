@@ -47,7 +47,7 @@ export interface NewLotInput {
   ageMonths: number;
   price: number;
   currency: 'BRL' | 'USD' | 'PYG';
-  priceUnit: 'cabeca' | 'arroba';
+  priceUnit: 'cabeca' | 'arroba' | 'dose' | 'partida';
   countryCode: CountryCode;
   state: string;
   city: string;
@@ -57,6 +57,15 @@ export interface NewLotInput {
   mediaUrl: string;
   videoUrl?: string;
   healthNotes: string;
+  geneticType?: 'touro' | 'matriz' | 'semen';
+  registration?: string;
+  reproductiveStatus?: 'vazia' | 'prenhe' | 'parida';
+  dgNote?: string;
+  semenBull?: string;
+  semenType?: 'convencional' | 'sexado';
+  semenDoses?: number;
+  semenShipping?: boolean;
+  liveUrl?: string;
 }
 
 export interface AppState {

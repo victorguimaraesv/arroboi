@@ -188,6 +188,15 @@ export function createLot(input: NewLotInput): Lot {
     is_active: true,
     source_hash: `usuario:${uid('src')}`,
     raw_source_url: 'https://arroboi.app/anuncio',
+    live_url: input.liveUrl,
+    genetic_type: input.geneticType,
+    registration: input.registration,
+    reproductive_status: input.reproductiveStatus,
+    dg_note: input.dgNote,
+    semen_bull: input.semenBull,
+    semen_type: input.semenType,
+    semen_doses: input.semenDoses,
+    semen_shipping: input.semenShipping,
   };
   store.setState({ lots: [lot, ...store.state.lots] });
   if (supabase) {
@@ -235,6 +244,15 @@ export function lotToRow(lot: Lot): Record<string, unknown> {
     whatsapp: lot.whatsapp,
     source_hash: lot.source_hash,
     raw_source_url: lot.raw_source_url,
+    live_url: lot.live_url,
+    genetic_type: lot.genetic_type,
+    registration: lot.registration,
+    reproductive_status: lot.reproductive_status,
+    dg_note: lot.dg_note,
+    semen_bull: lot.semen_bull,
+    semen_type: lot.semen_type,
+    semen_doses: lot.semen_doses,
+    semen_shipping: lot.semen_shipping,
     last_seen_at: lot.last_seen_at,
   };
 }

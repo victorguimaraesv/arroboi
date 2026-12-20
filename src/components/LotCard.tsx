@@ -7,7 +7,6 @@ import {
   likeCount,
   startConversation,
   toggleLike,
-  trackLead,
 } from '../lib/actions';
 import { useAppState } from '../hooks/useAppState';
 import { useToast } from './Toast';
@@ -24,6 +23,13 @@ import {
   timeAgo,
 } from '../lib/format';
 import { lotDistanceKm } from '../lib/geo';
+import {
+  geneticBadge,
+  geneticTypeOf,
+  REPRODUCTIVE_STATUS_LABEL,
+  SEMEN_TYPE_LABEL,
+} from '../data/categories';
+import { isUsableWhatsApp, openLotWhatsApp } from '../lib/whatsapp';
 import {
   CommentIcon,
   FlagIcon,
@@ -96,14 +102,11 @@ export function LotCard({
     navigate(`/lote/${lot.id}`);
   };
 
+  const genetic = geneticTypeOf(lot);
+
   const openWhatsApp = () => {
-    trackLead('whatsapp_click', { lotId: lot.id });
-    const phone = (lot.whatsapp ?? '').replace(/\D/g, '');
-    const message = encodeURIComponent(
-      `Olá! Vi o lote "${lot.title}" no Arroboi (${lot.city}/${lot.state}). Ainda está disponível?`,
-    );
-    window.open(`https://wa.me/${phone}?text=${message}`, '_blank', 'noopener,noreferrer');
-    toast.show('Abrindo WhatsApp do anunciante…');
+    const url = openLotWhatsApp(lot);
+    toast.show(url ? 'Abrindo WhatsApp do anunciante…' : 'WhatsApp não informado neste anúncio.');
   };
 
   const openChat = () => {
@@ -163,7 +166,9 @@ export function LotCard({
           />
           <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/45 to-transparent" />
           <span className="absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-medium text-white backdrop-blur">
-            {lot.quantity} cab. • {formatWeight(lot.avg_weight_kg).split(' (')[0]}
+            {genetic === 'semen'
+              ? `${formatNumber(lot.semen_doses ?? lot.quantity)} doses`
+              : `${formatNumber(lot.quantity)} cab. • ${formatWeight(lot.avg_weight_kg).split(' (')[0]}`}
           </span>
           {lot.video_url ? (
             <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[9px] text-white backdrop-blur">
@@ -179,24 +184,53 @@ export function LotCard({
             {lot.city}, {countryLabel(lot.country_code)} ({formatNumber(distance)} km de você) •{' '}
             {lot.farm_name}
           </p>
+          {geneticBadge(lot) ? (
+            <span className="mt-1 inline-flex rounded border border-line px-1.5 py-0.5 text-[8.5px] uppercase tracking-wide text-muted">
+              {geneticBadge(lot)}
+            </span>
+          ) : null}
 
           <dl className="mt-2 grid grid-cols-2 gap-y-1">
-            <Metric label="Quantidade" value={`${lot.quantity} cab.`} />
-            <Metric label="Peso Médio" value={formatWeight(lot.avg_weight_kg)} />
-            <Metric label="Idade" value={formatAge(lot.age_months)} />
-            {isAuction ? (
-              <Metric
-                label="Frete Est."
-                value={
-                  lot.freight_brl_per_head
-                    ? `${formatMoney(lot.freight_brl_per_head, 'BRL')}/cab.`
-                    : 'consultar'
-                }
-              />
+            {genetic === 'semen' ? (
+              <>
+                <Metric label="Doses" value={formatNumber(lot.semen_doses ?? lot.quantity)} />
+                <Metric
+                  label="Tipo"
+                  value={SEMEN_TYPE_LABEL[lot.semen_type ?? 'convencional']}
+                />
+                <Metric label="Doador" value={lot.semen_bull ?? 'consultar'} />
+                <Metric label="Envio" value={lot.semen_shipping ? 'botijão' : 'retirada'} />
+              </>
             ) : (
-              <Metric label="Distância" value={`${formatNumber(distance)} km`} />
+              <>
+                <Metric label="Quantidade" value={`${formatNumber(lot.quantity)} cab.`} />
+                <Metric label="Peso Médio" value={formatWeight(lot.avg_weight_kg)} />
+                <Metric label="Idade" value={formatAge(lot.age_months)} />
+                {genetic === 'touro' && lot.registration ? (
+                  <Metric label="Registro" value={lot.registration} />
+                ) : genetic === 'matriz' && lot.reproductive_status ? (
+                  <Metric
+                    label="Status reprodutivo"
+                    value={REPRODUCTIVE_STATUS_LABEL[lot.reproductive_status]}
+                  />
+                ) : isAuction ? (
+                  <Metric
+                    label="Frete Est."
+                    value={
+                      lot.freight_brl_per_head
+                        ? `${formatMoney(lot.freight_brl_per_head, 'BRL')}/cab.`
+                        : 'consultar'
+                    }
+                  />
+                ) : (
+                  <Metric label="Distância" value={`${formatNumber(distance)} km`} />
+                )}
+              </>
             )}
           </dl>
+          {genetic === 'matriz' && lot.dg_note ? (
+            <p className="mt-1 text-[9px] leading-relaxed text-faint">DG: {lot.dg_note}</p>
+          ) : null}
         </div>
       </button>
 
@@ -260,6 +294,18 @@ export function LotCard({
           {isAuction ? 'Consultar IA' : 'Ver Vídeo & Laudo'}
         </button>
       </div>
+
+      {isAuction && isUsableWhatsApp(lot.whatsapp) ? (
+        <div className="px-3 pb-1">
+          <button
+            type="button"
+            onClick={openWhatsApp}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[10px] font-medium text-muted"
+          >
+            <WhatsAppIcon size={12} /> WhatsApp da leiloeira
+          </button>
+        </div>
+      ) : null}
 
       {!isAuction ? (
         <div className="flex items-center justify-center gap-2.5 border-t border-line px-3 py-1.5 text-[10px] text-muted">

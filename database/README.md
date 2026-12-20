@@ -7,8 +7,8 @@
    sessão anônima para favoritos, alertas, perfil e chat com RLS por `auth.uid()`).
 3. No **SQL Editor**, execute `database/schema.sql` (tabelas, índices, RLS, RPCs,
    triggers, realtime e o bucket público `lot-media`).
-4. Execute `database/seed.sql` (16 lotes, perfis, conversas, banners, histórico e
-   alertas).
+4. Execute `database/seed.sql` (22 lotes — corte, touros, matrizes e sêmen —, perfis,
+   conversas, banners, histórico, alertas e notícias demonstrativas).
 5. Copie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (Project Settings → API) para
    `.env.local` e para as variáveis de build do Cloudflare Pages.
 6. Opcional: `VITE_SUPABASE_BUCKET=lot-media` (o schema cria esse bucket).
@@ -33,7 +33,7 @@ npm run seed:sql
 | Tabela | Papel |
 | --- | --- |
 | `profiles` | produtor / comprador / corretor / leiloeira, país, praça, fazenda, WhatsApp |
-| `lots` | lote binacional (BR/PY), moeda, origem, `source_hash`, mídia, sanidade, destaques, patrocínio, contadores |
+| `lots` | lote binacional (BR/PY), corte ou genética (touro/matriz/sêmen), moeda, origem, `source_hash`, mídia, `live_url`, sanidade, destaques, patrocínio, contadores |
 | `lot_likes` | curtidas por sessão/perfil (unique por lote+sessão) |
 | `lot_comments` | comentários com denúncia/ocultação |
 | `lot_views` | deduplicação de visualização por sessão + dia |
@@ -43,6 +43,7 @@ npm run seed:sql
 | `lead_events` | cliques em WhatsApp, transmissão, chat, IA, impressões/cliques de banner |
 | `alerts` | regras de busca salvas |
 | `ingestion_runs` | auditoria de cada execução de conector |
+| `news` | notícias da pecuária com tema, país, fonte e flag `is_demo` |
 
 Campos de monetização já no schema: `lots.is_featured`, `lots.featured_until`,
 `lots.is_sponsored`, `lots.sponsor_tier`, `ad_banners.sponsor_tier` e `lead_events`.

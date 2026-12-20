@@ -108,7 +108,10 @@ export function countryFlag(country: CountryCode): string {
 }
 
 export function priceUnitLabel(unit: Lot['price_unit']): string {
-  return unit === 'arroba' ? '@' : 'cab.';
+  if (unit === 'arroba') return '@';
+  if (unit === 'dose') return 'dose';
+  if (unit === 'partida') return 'partida';
+  return 'cab.';
 }
 
 export function slugify(value: string): string {

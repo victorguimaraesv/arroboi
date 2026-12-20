@@ -8,11 +8,12 @@ import { Avatar } from '../components/PriceSparkline';
 import { BrandMark } from '../components/Brand';
 import { useAppState } from '../hooks/useAppState';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
-import { setTheme } from '../lib/actions';
+import { setTheme, trackLead } from '../lib/actions';
 import { locationSummary } from '../lib/geo';
 import { formatDateTime, timeAgo } from '../lib/format';
 import { supabaseStatusLabel } from '../lib/supabase';
 import { store } from '../lib/store';
+import { supportWhatsAppUrl } from '../lib/whatsapp';
 import {
   AlertIcon,
   ChevronRightIcon,
@@ -35,6 +36,7 @@ export default function More() {
   const [locationOpen, setLocationOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const { canInstall, installed } = useInstallPrompt();
+  const supportUrl = supportWhatsAppUrl();
   const showIngestion =
     new URLSearchParams(routerLocation.search).get('admin') === '1' ||
     (import.meta.env.VITE_SHOW_INGESTION as string | undefined) === 'true';
@@ -67,6 +69,12 @@ export default function More() {
       label: 'Alertas e favoritos',
       hint: `${state.alerts.filter((alert) => alert.is_active).length} ativos`,
       Icon: AlertIcon,
+    },
+    {
+      to: '/noticias',
+      label: 'Notícias da pecuária',
+      hint: 'mercado e genética',
+      Icon: InfoIcon,
     },
   ];
 
@@ -154,6 +162,27 @@ export default function More() {
             </Link>
           ))}
         </section>
+
+        {supportUrl ? (
+          <a
+            href={supportUrl}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trackLead('whatsapp_click', {})}
+            className="card mt-3 flex w-full items-center gap-2.5 p-3 text-left"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line">
+              <CommentIcon size={15} />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold">Suporte no WhatsApp</span>
+              <span className="block text-[10px] text-muted">
+                Dúvidas sobre anúncio, leilão ou genética
+              </span>
+            </span>
+            <ChevronRightIcon size={14} className="text-muted" />
+          </a>
+        ) : null}
 
         <button
           type="button"

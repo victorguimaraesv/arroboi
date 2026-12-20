@@ -5,6 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { SEED_LOTS } from '../src/data/lots';
+import { NEWS } from '../src/data/news';
 import {
   SEED_ALERTS,
   SEED_BANNERS,
@@ -61,7 +62,9 @@ chunks.push(
   id, title, description, category, category_label, breed, sex, quantity, avg_weight_kg,
   age_months, price, price_unit, currency, price_brl_est, country_code, state, city, region,
   lat, lng, farm_name, source_type, origin, auction_house, lot_number, auction_status,
-  next_lot_minutes, media_urls, video_url, health_notes, is_featured, featured_until,
+  next_lot_minutes, media_urls, video_url, live_url, genetic_type, registration,
+  reproductive_status, dg_note, semen_bull, semen_type, semen_doses, semen_shipping,
+  health_notes, is_featured, featured_until,
   is_sponsored, sponsor_tier, views_count, likes_count, comments_count, owner_profile_id,
   owner_name, whatsapp, freight_brl_per_head, is_active, source_hash, raw_source_url,
   created_at, last_seen_at
@@ -78,17 +81,21 @@ ${SEED_LOTS.map(
       lot.farm_name,
     )}, ${q(lot.source_type)}, ${q(lot.origin)}, ${q(lot.auction_house)}, ${q(lot.lot_number)}, ${q(
       lot.auction_status,
-    )}, ${n(lot.next_lot_minutes)}, ${arr(lot.media_urls)}, ${q(lot.video_url)}, ${text(
-      lot.health_notes,
-    )}, ${b(lot.is_featured)}, ${ts(lot.featured_until)}, ${b(lot.is_sponsored)}, ${q(
-      lot.sponsor_tier,
-    )}, ${n(lot.views_count)}, ${n(lot.likes_count)}, ${n(lot.comments_count)}, ${q(
-      lot.owner_profile_id,
-    )}, ${text(lot.owner_name)}, ${q(lot.whatsapp)}, ${n(lot.freight_brl_per_head)}, ${b(
-      lot.is_active,
-    )}, ${q(lot.source_hash)}, ${q(lot.raw_source_url)}, ${ts(lot.created_at)}, ${ts(
-      lot.last_seen_at,
-    )})`,
+    )}, ${n(lot.next_lot_minutes)}, ${arr(lot.media_urls)}, ${q(lot.video_url)}, ${q(
+      lot.live_url,
+    )}, ${q(lot.genetic_type)}, ${q(lot.registration)}, ${q(lot.reproductive_status)}, ${q(
+      lot.dg_note,
+    )}, ${q(lot.semen_bull)}, ${q(lot.semen_type)}, ${n(lot.semen_doses)}, ${b(
+      Boolean(lot.semen_shipping),
+    )}, ${text(lot.health_notes)}, ${b(lot.is_featured)}, ${ts(lot.featured_until)}, ${b(
+      lot.is_sponsored,
+    )}, ${q(lot.sponsor_tier)}, ${n(lot.views_count)}, ${n(lot.likes_count)}, ${n(
+      lot.comments_count,
+    )}, ${q(lot.owner_profile_id)}, ${text(lot.owner_name)}, ${q(lot.whatsapp)}, ${n(
+      lot.freight_brl_per_head,
+    )}, ${b(lot.is_active)}, ${q(lot.source_hash)}, ${q(lot.raw_source_url)}, ${ts(
+      lot.created_at,
+    )}, ${ts(lot.last_seen_at)})`,
 ).join(',\n')}
 on conflict (id) do nothing;
 `,
@@ -198,6 +205,22 @@ ${SEED_INGESTION_RUNS.map(
     )}, ${n(r.items_found)}, ${n(r.items_inserted)}, ${n(r.items_updated)}, ${n(
       r.errors_count,
     )}, ${q(r.status)}, ${q(r.notes)})`,
+).join(',\n')}
+on conflict (id) do nothing;
+`,
+);
+
+chunks.push('-- Notícias da pecuária (conteúdo local/demo)');
+chunks.push(
+  `insert into public.news (id, title, summary, theme, country_code, source_name, source_url, published_at, reading_minutes, is_demo)
+values
+${NEWS.map(
+  (item) =>
+    `  (${q(item.id)}, ${text(item.title)}, ${text(item.summary)}, ${q(item.theme)}, ${q(
+      item.country_code,
+    )}, ${text(item.source_name)}, ${q(item.source_url)}, ${ts(item.published_at)}, ${n(
+      item.reading_minutes,
+    )}, ${b(item.is_demo)})`,
 ).join(',\n')}
 on conflict (id) do nothing;
 `,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { AiBullIcon } from '../components/Brand';
 import { MediaImage } from '../components/MediaImage';
@@ -8,6 +8,7 @@ import { useAppState } from '../hooks/useAppState';
 import { useSpeech } from '../hooks/useSpeech';
 import { useToast } from '../components/Toast';
 import { AI_EXAMPLE_PROMPT, askArroboi, type AiTurn } from '../lib/ai';
+import { NEWS, NEWS_THEME_LABEL } from '../data/news';
 import { setAiTurns, trackLead } from '../lib/actions';
 import { locationSummary, lotDistanceKm } from '../lib/geo';
 import { formatMoney } from '../lib/format';
@@ -18,6 +19,7 @@ const SUGGESTIONS = [
   { label: 'Novillos no PY', prompt: 'Mostre novillos no Paraguai até 400 km com frete' },
   { label: 'Média boi gordo MS', prompt: 'Preço médio de boi gordo em MS' },
   { label: 'Frete até PJC', prompt: 'Frete de Campo Grande até Pedro Juan Caballero' },
+  { label: 'Notícias da pecuária', prompt: 'Quais são as notícias da pecuária?' },
 ];
 
 const QUICK_REPLIES = [
@@ -95,6 +97,7 @@ export default function AiChat() {
           lots: state.lots,
           priceHistory: state.priceHistory,
           history,
+          news: NEWS,
           focusLot,
         });
         const assistantTurn: AiTurn = {
@@ -103,6 +106,7 @@ export default function AiChat() {
           text: answer.text,
           toolCalls: answer.toolCalls,
           lots: answer.lots.length ? answer.lots : undefined,
+          news: answer.news?.length ? answer.news : undefined,
           source: answer.source,
           created_at: new Date().toISOString(),
         };
@@ -214,12 +218,37 @@ export default function AiChat() {
                   </div>
                 ) : null}
 
+                {turn.news?.length ? (
+                  <div className="space-y-1.5">
+                    {turn.news.map((item) => (
+                      <Link
+                        key={item.id}
+                        to={`/noticias?tema=${item.theme}`}
+                        className="block rounded-xl border border-line bg-surface p-2"
+                      >
+                        <span className="flex items-center gap-1.5 text-[8.5px] text-faint">
+                          <span className="rounded border border-line px-1 py-0.5 uppercase tracking-wide">
+                            {NEWS_THEME_LABEL[item.theme]}
+                          </span>
+                          <span>{item.is_demo ? 'conteúdo demo' : item.source_name}</span>
+                        </span>
+                        <span className="mt-1 block text-[10.5px] font-semibold leading-snug">
+                          {item.title}
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 block text-[9.5px] leading-relaxed text-muted">
+                          {item.summary}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+
                 {turn.lots?.length ? (
                   <div className="space-y-1.5">
                     {turn.lots.map((lot) => (
-                      <a
+                      <Link
                         key={lot.id}
-                        href={`#/lote/${lot.id}`}
+                        to={`/lote/${lot.id}`}
                         className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2"
                       >
                         <MediaImage
@@ -239,7 +268,7 @@ export default function AiChat() {
                         <span className="shrink-0 text-[10.5px] font-semibold">
                           {formatMoney(lot.price, lot.currency)}
                         </span>
-                      </a>
+                      </Link>
                     ))}
                   </div>
                 ) : null}

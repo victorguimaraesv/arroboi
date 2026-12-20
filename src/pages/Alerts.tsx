@@ -14,6 +14,9 @@ const CATEGORY_OPTIONS: { key: LotCategory | 'all'; label: string }[] = [
   { key: 'novilho', label: 'Novilhos' },
   { key: 'novilha', label: 'Novilhas' },
   { key: 'touro_po', label: 'Touros PO' },
+  { key: 'touro', label: 'Touros' },
+  { key: 'matriz', label: 'Matrizes' },
+  { key: 'semen', label: 'Sêmen' },
   { key: 'confinamento', label: 'Confinamento' },
 ];
 
