@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { BrandLockup } from './Brand';
-import { BellIcon, ChevronDownIcon } from './Icons';
+import { BellIcon, ChevronDownIcon, MapPinIcon } from './Icons';
 import { Sheet } from './Sheet';
 import { useAppState } from '../hooks/useAppState';
 import { useOnlinePresence } from '../hooks/useOnlinePresence';
@@ -10,21 +10,14 @@ import { timeAgo } from '../lib/format';
 
 export function OnlinePill() {
   const { onlineCount, connected } = useOnlinePresence();
+  if (!connected) return null;
   return (
     <div
       className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[5px] text-[9px] font-medium text-muted"
-      title={
-        connected
-          ? 'Pessoas online agora (Supabase Realtime Presence)'
-          : 'Modo demo: sem Supabase conectado, não exibimos número de produção'
-      }
+      title="Pessoas online agora (Supabase Realtime Presence)"
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${
-          connected ? 'bg-ink animate-live' : 'bg-faint'
-        }`}
-      />
-      {connected ? `${onlineCount ?? 0}` : 'demo'}
+      <span className="h-1.5 w-1.5 rounded-full bg-ink animate-live" />
+      {onlineCount ?? 0}
     </div>
   );
 }
@@ -62,18 +55,20 @@ export function Header({
           </button>
 
           <OnlinePill />
-
-          <button
-            type="button"
-            onClick={onOpenLocation}
-            className="flex max-w-[150px] items-center gap-1 rounded-full border border-line px-2 py-[5px] text-[10px] font-medium text-ink"
-            aria-label="Alterar praça e país"
-          >
-            <span className="truncate">{locationSummary(state.location)}</span>
-            <ChevronDownIcon size={11} className="shrink-0 text-muted" />
-          </button>
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={onOpenLocation}
+        className="mt-2 flex w-full items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-2 text-[10.5px] font-medium text-ink"
+        aria-label="Alterar praça e país"
+        title={locationSummary(state.location)}
+      >
+        <MapPinIcon size={13} className="shrink-0 text-muted" />
+        <span className="min-w-0 flex-1 truncate text-left">{locationSummary(state.location)}</span>
+        <ChevronDownIcon size={12} className="shrink-0 text-muted" />
+      </button>
 
       {children}
 
@@ -106,8 +101,7 @@ export function Header({
           ))}
         </ul>
         <p className="mt-3 text-[10.5px] leading-relaxed text-faint">
-          Notificações locais de demonstração. Com Supabase conectado, os alertas podem ser
-          entregues pelo banco/realtime.
+          Notificações do Arroboi: leilões, mensagens e alertas de preço.
         </p>
       </Sheet>
     </header>

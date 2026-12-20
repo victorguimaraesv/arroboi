@@ -11,7 +11,7 @@ import type {
   Profile,
 } from '../types';
 import { store, type NewLotInput, type ThemeMode } from './store';
-import { supabase } from './supabase';
+import { runRemote, supabase } from './supabase';
 import { toBrl } from './format';
 import type { AiTurn } from './ai';
 
@@ -43,23 +43,24 @@ export async function toggleLike(lot: Lot): Promise<void> {
   store.setState({ liked });
 
   if (supabase) {
-    try {
+    void runRemote(async (client, uid) => {
       if (isLiked) {
-        await supabase.from('lot_likes').insert({
-          lot_id: lot.id,
-          profile_id: store.state.me.id,
-          session_id: store.state.sessionId,
-        });
+        await client.from('lot_likes').upsert(
+          {
+            lot_id: lot.id,
+            profile_id: uid,
+            session_id: store.state.sessionId,
+          },
+          { onConflict: 'lot_id,session_id' },
+        );
       } else {
-        await supabase
+        await client
           .from('lot_likes')
           .delete()
           .eq('lot_id', lot.id)
-          .eq('session_id', store.state.sessionId);
+          .eq('profile_id', uid);
       }
-    } catch {
-      /* modo demo continua funcionando localmente */
-    }
+    });
   }
 }
 
@@ -82,34 +83,37 @@ export async function addComment(lotId: string, body: string): Promise<LotCommen
   store.setState({ comments: { ...store.state.comments, [lotId]: [...existing, comment] } });
   trackLead('chat_started', { lotId });
   if (supabase) {
-    try {
-      await supabase.from('lot_comments').insert({
+    void runRemote(async (client, uid) => {
+      await client.from('lot_comments').insert({
         id: comment.id,
         lot_id: lotId,
-        author_id: me.id,
+        author_id: uid,
         author_name: me.name,
         author_country: me.country_code,
         body: clean,
       });
-    } catch {
-      /* mantém local */
-    }
+    });
   }
   return comment;
 }
 
 export function reportComment(lotId: string, commentId: string): void {
   const list = store.state.comments[lotId] ?? [];
-  store.setState({
-    comments: {
-      ...store.state.comments,
-      [lotId]: list.map((comment) =>
-        comment.id === commentId
-          ? { ...comment, reports: comment.reports + 1, is_hidden: comment.reports + 1 >= 3 }
-          : comment,
-      ),
-    },
-  });
+  const updated = list.map((comment) =>
+    comment.id === commentId
+      ? { ...comment, reports: comment.reports + 1, is_hidden: comment.reports + 1 >= 3 }
+      : comment,
+  );
+  store.setState({ comments: { ...store.state.comments, [lotId]: updated } });
+  const target = updated.find((comment) => comment.id === commentId);
+  if (supabase && target) {
+    void runRemote(async (client) => {
+      await client
+        .from('lot_comments')
+        .update({ reports: target.reports, is_hidden: target.is_hidden })
+        .eq('id', commentId);
+    });
+  }
 }
 
 export function incrementView(lot: Lot): void {
@@ -187,13 +191,9 @@ export function createLot(input: NewLotInput): Lot {
   };
   store.setState({ lots: [lot, ...store.state.lots] });
   if (supabase) {
-    supabase
-      .from('lots')
-      .insert(lotToRow(lot))
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+    void runRemote(async (client, uid) => {
+      await client.from('lots').insert({ ...lotToRow(lot), owner_profile_id: uid });
+    });
   }
   return lot;
 }
@@ -246,23 +246,22 @@ export function updateProfile(patch: Partial<Profile>): void {
     : [me, ...store.state.profiles];
   store.setState({ me, profiles });
   if (supabase) {
-    supabase
-      .from('profiles')
-      .upsert({
-        id: me.id,
-        name: me.name,
-        type: me.type,
-        country_code: me.country_code,
-        state: me.state,
-        city: me.city,
-        farm_name: me.farm_name,
-        whatsapp: me.whatsapp,
-        bio: me.bio,
-      })
-      .then(
-        () => undefined,
-        () => undefined,
+    void runRemote(async (client, uid) => {
+      await client.from('profiles').upsert(
+        {
+          id: uid,
+          name: me.name,
+          type: me.type,
+          country_code: me.country_code,
+          state: me.state,
+          city: me.city,
+          farm_name: me.farm_name,
+          whatsapp: me.whatsapp,
+          bio: me.bio,
+        },
+        { onConflict: 'id' },
       );
+    });
   }
 }
 
@@ -291,19 +290,15 @@ export function trackLead(
   };
   store.setState({ leads: [event, ...store.state.leads].slice(0, 400) });
   if (supabase) {
-    supabase
-      .from('lead_events')
-      .insert({
+    void runRemote(async (client, uid) => {
+      await client.from('lead_events').insert({
         lot_id: event.lot_id,
         banner_id: event.banner_id,
-        profile_id: event.profile_id,
+        profile_id: uid,
         event_type: event.event_type,
         country_code: event.country_code,
-      })
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+      });
+    });
   }
 }
 
@@ -325,6 +320,7 @@ export function startConversation(lot: Lot, firstMessage?: string): Conversation
     participant_id: lot.owner_profile_id ?? 'p_anunciante',
     participant_name: lot.owner_name,
     participant_country: lot.country_code,
+    buyer_id: store.state.authUserId ?? undefined,
     last_message: firstMessage?.trim() || 'Conversa iniciada pelo chat do lote.',
     last_message_at: nowIso(),
     unread: 0,
@@ -335,7 +331,36 @@ export function startConversation(lot: Lot, firstMessage?: string): Conversation
     conversations: [conversation, ...store.state.conversations],
     messages: { ...store.state.messages, [conversation.id]: [] },
   });
-  if (firstMessage?.trim()) sendMessage(conversation.id, firstMessage, 'text');
+  const localMessage = firstMessage?.trim()
+    ? sendMessage(conversation.id, firstMessage, 'text', false)
+    : null;
+  if (supabase) {
+    void runRemote(async (client, uidValue) => {
+      const { error } = await client.from('conversations').upsert(
+        {
+          id: conversation.id,
+          lot_id: conversation.lot_id,
+          participant_id: conversation.participant_id,
+          participant_name: conversation.participant_name,
+          participant_country: conversation.participant_country,
+          buyer_id: uidValue,
+          last_message: conversation.last_message,
+          last_message_at: conversation.last_message_at,
+          unread: 0,
+        },
+        { onConflict: 'id' },
+      );
+      if (error || !localMessage) return;
+      await client.from('messages').insert({
+        id: localMessage.id,
+        conversation_id: conversation.id,
+        sender_id: uidValue,
+        sender_name: localMessage.sender_name,
+        body: localMessage.body,
+        kind: localMessage.kind,
+      });
+    });
+  }
   trackLead('chat_started', { lotId: lot.id });
   return conversation;
 }
@@ -344,9 +369,10 @@ export function sendMessage(
   conversationId: string,
   body: string,
   kind: Message['kind'] = 'text',
-): void {
+  persistRemote = true,
+): Message | null {
   const clean = body.trim().slice(0, 600);
-  if (!clean) return;
+  if (!clean) return null;
   const me = store.state.me;
   const message: Message = {
     id: uid('msg'),
@@ -372,22 +398,27 @@ export function sendMessage(
     messages: { ...store.state.messages, [conversationId]: [...list, message] },
     conversations,
   });
-  if (supabase) {
-    supabase
-      .from('messages')
-      .insert({
+  if (supabase && persistRemote) {
+    void runRemote(async (client, uidValue) => {
+      await client.from('messages').insert({
         id: message.id,
         conversation_id: conversationId,
-        sender_id: me.id,
+        sender_id: uidValue,
         sender_name: me.name,
         body: clean,
         kind,
-      })
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+      });
+      await client
+        .from('conversations')
+        .update({
+          last_message: clean,
+          last_message_at: message.created_at,
+          unread: 0,
+        })
+        .eq('id', conversationId);
+    });
   }
+  return message;
 }
 
 export function markConversationRead(conversationId: string): void {
@@ -396,16 +427,28 @@ export function markConversationRead(conversationId: string): void {
       conversation.id === conversationId ? { ...conversation, unread: 0 } : conversation,
     ),
   });
+  if (supabase) {
+    void runRemote(async (client) => {
+      await client.from('conversations').update({ unread: 0 }).eq('id', conversationId);
+    });
+  }
 }
 
 export function toggleBlockConversation(conversationId: string): void {
+  const current = store.state.conversations.find(
+    (conversation) => conversation.id === conversationId,
+  );
+  const blocked = !current?.blocked;
   store.setState({
     conversations: store.state.conversations.map((conversation) =>
-      conversation.id === conversationId
-        ? { ...conversation, blocked: !conversation.blocked }
-        : conversation,
+      conversation.id === conversationId ? { ...conversation, blocked } : conversation,
     ),
   });
+  if (supabase) {
+    void runRemote(async (client) => {
+      await client.from('conversations').update({ blocked }).eq('id', conversationId);
+    });
+  }
 }
 
 export function reportConversation(conversationId: string): void {
@@ -416,6 +459,14 @@ export function reportConversation(conversationId: string): void {
         : conversation,
     ),
   });
+  if (supabase) {
+    void runRemote(async (client) => {
+      await client
+        .from('conversations')
+        .update({ reported: true, blocked: true })
+        .eq('id', conversationId);
+    });
+  }
 }
 
 export function createAlert(input: {
@@ -442,11 +493,10 @@ export function createAlert(input: {
   };
   store.setState({ alerts: [alert, ...store.state.alerts] });
   if (supabase) {
-    supabase
-      .from('alerts')
-      .insert({
+    void runRemote(async (client, uid) => {
+      await client.from('alerts').insert({
         id: alert.id,
-        profile_id: alert.profile_id,
+        profile_id: uid,
         label: alert.label,
         query: alert.query,
         country_code: alert.country_code,
@@ -454,25 +504,33 @@ export function createAlert(input: {
         radius_km: alert.radius_km,
         category: alert.category,
         max_price: alert.max_price,
-      })
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+      });
+    });
   }
   return alert;
 }
 
 export function toggleAlert(alertId: string): void {
+  const next = !store.state.alerts.find((alert) => alert.id === alertId)?.is_active;
   store.setState({
     alerts: store.state.alerts.map((alert) =>
-      alert.id === alertId ? { ...alert, is_active: !alert.is_active } : alert,
+      alert.id === alertId ? { ...alert, is_active: next } : alert,
     ),
   });
+  if (supabase) {
+    void runRemote(async (client) => {
+      await client.from('alerts').update({ is_active: next }).eq('id', alertId);
+    });
+  }
 }
 
 export function removeAlert(alertId: string): void {
   store.setState({ alerts: store.state.alerts.filter((alert) => alert.id !== alertId) });
+  if (supabase) {
+    void runRemote(async (client) => {
+      await client.from('alerts').delete().eq('id', alertId);
+    });
+  }
 }
 
 export function markNotificationsRead(): void {
@@ -498,14 +556,12 @@ export function boostLot(lotId: string, days = 7): void {
     ),
   });
   if (supabase) {
-    supabase
-      .from('lots')
-      .update({ is_featured: true, featured_until: featuredUntil })
-      .eq('id', lotId)
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+    void runRemote(async (client) => {
+      await client
+        .from('lots')
+        .update({ is_featured: true, featured_until: featuredUntil })
+        .eq('id', lotId);
+    });
   }
 }
 
@@ -515,6 +571,11 @@ export function setLotActive(lotId: string, isActive: boolean): void {
       lot.id === lotId ? { ...lot, is_active: isActive } : lot,
     ),
   });
+  if (supabase) {
+    void runRemote(async (client) => {
+      await client.from('lots').update({ is_active: isActive }).eq('id', lotId);
+    });
+  }
 }
 
 export function countLiveAuctions(lots: Lot[]): number {

@@ -136,11 +136,11 @@ export default function CreateLot() {
               onClick={() => {
                 boostLot(createdId, 7);
                 trackLead('banner_click', { lotId: createdId });
-                toast.show('Destaque ativado por 7 dias (demonstração de monetização).');
+                toast.show('Destaque ativado por 7 dias.');
               }}
               className="btn-primary mt-3 w-full text-[12px]"
             >
-              <TagIcon size={14} /> Destacar por 7 dias (R$ 29,90 — demo)
+              <TagIcon size={14} /> Destacar por 7 dias (R$ 29,90)
             </button>
             <button
               type="button"
@@ -286,6 +286,11 @@ export default function CreateLot() {
             </Field>
           </div>
 
+          <p className="text-[9.5px] leading-relaxed text-faint">
+            De 1 cabeça (individual) a lotes fechados/confinamento. Preço em BRL, PYG ou USD;
+            pagamento e documentação são combinados direto com o comprador/vendedor.
+          </p>
+
           <div className="grid grid-cols-3 gap-2">
             <Field label="Preço">
               <input
@@ -412,7 +417,7 @@ export default function CreateLot() {
         </section>
 
         <section className="card mt-3 space-y-2.5 p-3">
-          <Field label="Foto do lote (mídia de demonstração)">
+          <Field label="Foto do lote">
             <div className="grid grid-cols-3 gap-1.5">
               {MEDIA.map((url) => (
                 <button

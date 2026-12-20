@@ -100,6 +100,7 @@ export interface Conversation {
   participant_id: string;
   participant_name: string;
   participant_country: CountryCode;
+  buyer_id?: string;
   last_message: string;
   last_message_at: string;
   unread: number;
@@ -206,6 +207,8 @@ export interface LocationFilter {
   lng: number;
   source: 'manual' | 'gps' | 'default';
   label: string;
+  /** exact = cidade curada; state = município IBGE com coordenada aproximada. */
+  precision?: 'exact' | 'state' | 'default';
 }
 
 export interface LotFilters {

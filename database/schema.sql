@@ -446,9 +446,8 @@ grant execute on function public.increment_banner_event(text, text) to anon, aut
 
 -- ============================================================================
 -- ROW LEVEL SECURITY
--- MVP: leitura pública e escrita anônima para engajamento/chat/anúncios.
--- Produção: substituir `true` por vínculos com auth.uid() e mover escritas
--- sensíveis (lotes/ingestão) para a service_role. Ver database/README.md.
+-- Vitrine pública; escrita, alertas, favoritos, perfil e chat exigem auth.uid().
+-- A ingestão usa service_role (bypassa RLS) e nunca a anon key no frontend.
 -- ============================================================================
 alter table public.profiles enable row level security;
 alter table public.lots enable row level security;
@@ -463,74 +462,171 @@ alter table public.lead_events enable row level security;
 alter table public.alerts enable row level security;
 alter table public.ingestion_runs enable row level security;
 
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+as $$
+  select coalesce((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin', false);
+$$;
+
+grant execute on function public.is_admin() to anon, authenticated;
+
+-- Perfis: leitura pública; cada usuário edita apenas o próprio perfil.
 drop policy if exists profiles_read on public.profiles;
 create policy profiles_read on public.profiles for select using (true);
 drop policy if exists profiles_insert on public.profiles;
-create policy profiles_insert on public.profiles for insert with check (true);
 drop policy if exists profiles_update on public.profiles;
-create policy profiles_update on public.profiles for update using (true) with check (true);
+create policy profiles_insert on public.profiles for insert to authenticated
+  with check (id = auth.uid()::text);
+create policy profiles_update on public.profiles for update to authenticated
+  using (id = auth.uid()::text) with check (id = auth.uid()::text);
 
+-- Lotes: vitrine só ativos; dono autenticado vê/edita os seus.
 drop policy if exists lots_read on public.lots;
-create policy lots_read on public.lots for select using (true);
+drop policy if exists lots_owner_read on public.lots;
 drop policy if exists lots_insert on public.lots;
-create policy lots_insert on public.lots for insert with check (true);
 drop policy if exists lots_update on public.lots;
-create policy lots_update on public.lots for update using (true) with check (true);
+create policy lots_read on public.lots for select using (is_active = true);
+create policy lots_owner_read on public.lots for select to authenticated
+  using (owner_profile_id = auth.uid()::text);
+create policy lots_insert on public.lots for insert to authenticated
+  with check (owner_profile_id = auth.uid()::text);
+create policy lots_update on public.lots for update to authenticated
+  using (owner_profile_id = auth.uid()::text)
+  with check (owner_profile_id = auth.uid()::text);
 
+-- Favoritos: cada usuário lê/escreve apenas os próprios likes.
 drop policy if exists likes_read on public.lot_likes;
-create policy likes_read on public.lot_likes for select using (true);
 drop policy if exists likes_insert on public.lot_likes;
-create policy likes_insert on public.lot_likes for insert with check (true);
 drop policy if exists likes_delete on public.lot_likes;
-create policy likes_delete on public.lot_likes for delete using (true);
+create policy likes_read on public.lot_likes for select to authenticated
+  using (profile_id = auth.uid()::text);
+create policy likes_insert on public.lot_likes for insert to authenticated
+  with check (profile_id = auth.uid()::text);
+create policy likes_delete on public.lot_likes for delete to authenticated
+  using (profile_id = auth.uid()::text);
 
+-- Comentários: leitura pública dos visíveis; escrita autenticada.
 drop policy if exists comments_read on public.lot_comments;
-create policy comments_read on public.lot_comments for select using (not is_hidden);
 drop policy if exists comments_insert on public.lot_comments;
-create policy comments_insert on public.lot_comments for insert
-  with check (char_length(body) between 3 and 480);
 drop policy if exists comments_update on public.lot_comments;
-create policy comments_update on public.lot_comments for update using (true) with check (true);
+create policy comments_read on public.lot_comments for select using (not is_hidden);
+create policy comments_insert on public.lot_comments for insert to authenticated
+  with check (author_id = auth.uid()::text and char_length(body) between 3 and 480);
+create policy comments_update on public.lot_comments for update to authenticated
+  using (auth.uid() is not null) with check (auth.uid() is not null);
 
+-- Conversas: somente comprador e vendedor autenticados.
 drop policy if exists conversations_read on public.conversations;
-create policy conversations_read on public.conversations for select using (true);
 drop policy if exists conversations_insert on public.conversations;
-create policy conversations_insert on public.conversations for insert with check (true);
 drop policy if exists conversations_update on public.conversations;
-create policy conversations_update on public.conversations for update using (true) with check (true);
+create policy conversations_read on public.conversations for select to authenticated
+  using (buyer_id = auth.uid()::text or participant_id = auth.uid()::text);
+create policy conversations_insert on public.conversations for insert to authenticated
+  with check (buyer_id = auth.uid()::text);
+create policy conversations_update on public.conversations for update to authenticated
+  using (buyer_id = auth.uid()::text or participant_id = auth.uid()::text)
+  with check (buyer_id = auth.uid()::text or participant_id = auth.uid()::text);
 
+-- Mensagens: somente participantes da conversa.
 drop policy if exists messages_read on public.messages;
-create policy messages_read on public.messages for select using (true);
 drop policy if exists messages_insert on public.messages;
-create policy messages_insert on public.messages for insert
-  with check (char_length(body) between 1 and 1000);
+create policy messages_read on public.messages for select to authenticated
+  using (
+    exists (
+      select 1 from public.conversations c
+       where c.id = messages.conversation_id
+         and (c.buyer_id = auth.uid()::text or c.participant_id = auth.uid()::text)
+    )
+  );
+create policy messages_insert on public.messages for insert to authenticated
+  with check (
+    sender_id = auth.uid()::text
+    and exists (
+      select 1 from public.conversations c
+       where c.id = messages.conversation_id
+         and (c.buyer_id = auth.uid()::text or c.participant_id = auth.uid()::text)
+    )
+  );
 
+-- Banners e histórico: leitura pública.
 drop policy if exists banners_read on public.ad_banners;
 create policy banners_read on public.ad_banners for select using (is_active);
-
 drop policy if exists prices_read on public.price_history;
 create policy prices_read on public.price_history for select using (true);
 
+-- Leads: telemetria autenticada; leitura só admin.
 drop policy if exists leads_insert on public.lead_events;
-create policy leads_insert on public.lead_events for insert with check (true);
 drop policy if exists leads_read on public.lead_events;
-create policy leads_read on public.lead_events for select using (true);
+drop policy if exists leads_read_admin on public.lead_events;
+create policy leads_insert on public.lead_events for insert to authenticated
+  with check (profile_id = auth.uid()::text);
+create policy leads_read_admin on public.lead_events for select to authenticated
+  using (public.is_admin());
 
+-- Alertas: cada usuário gerencia os próprios.
 drop policy if exists alerts_read on public.alerts;
-create policy alerts_read on public.alerts for select using (true);
 drop policy if exists alerts_insert on public.alerts;
-create policy alerts_insert on public.alerts for insert with check (true);
 drop policy if exists alerts_update on public.alerts;
-create policy alerts_update on public.alerts for update using (true) with check (true);
 drop policy if exists alerts_delete on public.alerts;
-create policy alerts_delete on public.alerts for delete using (true);
+create policy alerts_read on public.alerts for select to authenticated
+  using (profile_id = auth.uid()::text);
+create policy alerts_insert on public.alerts for insert to authenticated
+  with check (profile_id = auth.uid()::text);
+create policy alerts_update on public.alerts for update to authenticated
+  using (profile_id = auth.uid()::text) with check (profile_id = auth.uid()::text);
+create policy alerts_delete on public.alerts for delete to authenticated
+  using (profile_id = auth.uid()::text);
 
+-- Ingestão: diagnóstico apenas para admin.
 drop policy if exists runs_read on public.ingestion_runs;
-create policy runs_read on public.ingestion_runs for select using (true);
+drop policy if exists runs_read_admin on public.ingestion_runs;
+create policy runs_read_admin on public.ingestion_runs for select to authenticated
+  using (public.is_admin());
 
--- lot_views só é escrita pela função SECURITY DEFINER increment_lot_view
+-- Views: escrita exclusivamente pela função SECURITY DEFINER increment_lot_view.
 drop policy if exists views_read on public.lot_views;
-create policy views_read on public.lot_views for select using (true);
+
+-- ============================================================================
+-- STORAGE (fotos reais dos lotes)
+-- Bucket público para leitura; upload/delete autenticado na pasta do próprio UID.
+-- ============================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'lot-media',
+  'lot-media',
+  true,
+  8388608,
+  array['image/webp', 'image/jpeg', 'image/png']
+)
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists lot_media_public_read on storage.objects;
+drop policy if exists lot_media_auth_insert on storage.objects;
+drop policy if exists lot_media_auth_update on storage.objects;
+drop policy if exists lot_media_auth_delete on storage.objects;
+
+create policy lot_media_public_read on storage.objects for select
+  using (bucket_id = 'lot-media');
+create policy lot_media_auth_insert on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'lot-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+create policy lot_media_auth_update on storage.objects for update to authenticated
+  using (
+    bucket_id = 'lot-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+create policy lot_media_auth_delete on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'lot-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
 
 -- ============================================================================
 -- REALTIME (presence + novos lotes/mensagens)

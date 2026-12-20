@@ -1,14 +1,12 @@
 import { InfoIcon } from './Icons';
 
 const FULL_TEXT =
-  'A negociação, a documentação sanitária e fiscal (GTA, exames e laudos no Brasil; guias e SENACSA no Paraguai), o pagamento e a logística são fechados diretamente entre as partes ou com a leiloeira oficial. O Arroboi não intermedeia pagamentos e não atua como banco, escrow ou casa de leilão própria.';
+  'A negociação, a documentação sanitária e fiscal (GTA, exames e laudos no Brasil; guias e SENACSA no Paraguai), o pagamento e a logística são fechados diretamente entre as partes ou com a leiloeira oficial. O Arroboi não intermedeia pagamentos, não atua como banco, escrow ou casa de leilão própria e não emite GTA, laudos, guias ou SENACSA.';
 
 export function LegalNotice({
   variant = 'detail',
-  country,
 }: {
   variant?: 'feed' | 'detail' | 'footer';
-  country?: 'BR' | 'PY';
 }) {
   if (variant === 'feed') {
     return (
@@ -17,7 +15,8 @@ export function LegalNotice({
           <InfoIcon size={13} className="mt-0.5 shrink-0 text-muted" />
           <p className="text-[10px] leading-relaxed text-muted">
             Negociação, GTA/laudos no BR e guias/SENACSA no PY, pagamento e frete são tratados
-            direto entre as partes ou com a leiloeira oficial. O Arroboi não intermedeia pagamentos.
+            direto entre as partes ou com a leiloeira oficial. O Arroboi não intermedeia pagamentos
+            nem emite GTA/SENACSA.
           </p>
         </div>
       </div>
@@ -27,9 +26,7 @@ export function LegalNotice({
   if (variant === 'footer') {
     return (
       <p className="text-[10px] leading-relaxed text-faint">
-        Arroboi — marketplace independente {country === 'PY' ? 'Brasil/Paraguai' : 'Brasil/Paraguai'}.
-        {' '}
-        {FULL_TEXT}
+        Arroboi — marketplace independente Brasil/Paraguai. {FULL_TEXT}
       </p>
     );
   }

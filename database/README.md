@@ -3,14 +3,24 @@
 ## Aplicar no Supabase
 
 1. Crie o projeto em <https://supabase.com>.
-2. No **SQL Editor**, execute `database/schema.sql` (tabelas, índices, RLS, RPCs,
-   triggers e realtime).
-3. Execute `database/seed.sql` (seed binacional com 16 lotes, perfis, conversas,
-   banners, histórico de preços, alertas e execuções de ingestão).
-4. Copie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (Project Settings → API)
-   para `.env.local` na raiz do app e faça o build.
-5. Para a ingestão, use `SUPABASE_SERVICE_ROLE_KEY` apenas no ambiente do job
+2. Em **Authentication → Providers**, habilite **Anonymous Sign-Ins** (o app usa uma
+   sessão anônima para favoritos, alertas, perfil e chat com RLS por `auth.uid()`).
+3. No **SQL Editor**, execute `database/schema.sql` (tabelas, índices, RLS, RPCs,
+   triggers, realtime e o bucket público `lot-media`).
+4. Execute `database/seed.sql` (16 lotes, perfis, conversas, banners, histórico e
+   alertas).
+5. Copie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (Project Settings → API) para
+   `.env.local` e para as variáveis de build do Cloudflare Pages.
+6. Opcional: `VITE_SUPABASE_BUCKET=lot-media` (o schema cria esse bucket).
+7. Para a ingestão, use `SUPABASE_SERVICE_ROLE_KEY` apenas no ambiente do job
    (`ingestion/.env` ou secret do GitHub Actions). **Nunca** exponha essa chave no frontend.
+8. Para liberar o painel `?admin=1`, marque o usuário admin:
+
+```sql
+update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'
+ where email = 'seu-email@exemplo.com';
+```
 
 O `seed.sql` é **gerado** a partir do seed TypeScript do app:
 
@@ -50,28 +60,38 @@ Contadores de curtidas e comentários são mantidos por trigger (`refresh_lot_*_
 
 ## RLS (Row Level Security)
 
-O MVP habilita RLS em todas as tabelas com:
+O schema aplica:
 
-- leitura pública de lotes ativos, comentários visíveis, banners ativos e histórico;
-- escrita anônima para curtidas, comentários, conversas, mensagens, alertas e leads;
-- escrita de lotes permitida para o fluxo de anúncio + ingestão.
+- **Leitura pública (vitrine):** `lots` ativos, comentários visíveis, banners ativos e
+  histórico de preços.
+- **Escrita autenticada (`auth.uid()`):** anúncios (`owner_profile_id`), perfil
+  (`id`), favoritos (`profile_id`), comentários (`author_id`), alertas (`profile_id`),
+  leads (`profile_id`) e chat (`buyer_id`/`participant_id` + `sender_id`).
+- **Admin:** `ingestion_runs` e leitura de `lead_events` exigem
+  `app_metadata.role = "admin"` (função `public.is_admin()`).
+- **Ingestão:** usa `service_role` no job/CLI, nunca a anon key no navegador.
+- **Lot views:** escrita apenas pela RPC `SECURITY DEFINER increment_lot_view`.
 
-Para **produção**, reforce:
+O app chama **Anonymous Sign-In** do Supabase para obter um `auth.uid()` estável. Se o
+provedor estiver desabilitado, as escritas falham silenciosamente e o app continua local
+(leitura pública do feed segue funcionando).
 
-1. Ativar Supabase Auth (e-mail/OTP) e trocar os `using (true)` por
-   `owner_profile_id = auth.uid()::text` (lotes) / `author_id = auth.uid()::text`
-   (comentários) / `buyer_id = auth.uid()::text` (conversas).
-2. Mover inserts de lotes da ingestão para `service_role` (Edge Function ou CLI).
-3. Adicionar rate limiting e moderação (Deno Edge Function) para comentários/mensagens.
-4. Remover a policy de delete aberta em `lot_likes` e usar `session_id` assinado.
-5. Revisar os grants das funções `security definer`.
+## Storage
+
+O `schema.sql` cria o bucket público **`lot-media`** (8 MB, `image/webp`,
+`image/jpeg`, `image/png`):
+
+- leitura pública das fotos;
+- upload/update/delete apenas autenticado e dentro da pasta do próprio UID
+  (`<uid>/arquivo.webp`);
+- `media_urls` dos lotes guarda a URL pública do objeto.
 
 ## Realtime
 
 O schema adiciona `lots`, `lot_comments` e `messages` à publicação
-`supabase_realtime`. O app usa **Presence** no canal `arroboi-online` para o
-contador “online agora”. Sem Supabase configurado, a UI mostra **Modo demo**
-(nenhum número inventado).
+`supabase_realtime`. O app assina mudanças de lotes/mensagens e usa **Presence** no
+canal `arroboi-online` para o contador “online agora”. Sem conexão, o contador
+simplesmente não é exibido (nenhum número inventado).
 
 ## Testar localmente
 

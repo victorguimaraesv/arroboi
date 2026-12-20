@@ -9,8 +9,9 @@ leilões, com chat por lote, curtidas/comentários, perfil, alertas, destaques p
 - **Banco/Backend:** Supabase (PostgreSQL, RLS, RPCs, Realtime Presence).
 - **Ingestão:** pipeline modular BR/PY com conectores HTML/JSON/SPA, normalização
   PT/ES, dedupe e scheduler resiliente.
-- **Demo offline:** sem `.env`, o app usa seed local + localStorage — nunca inventa
-  números de produção (o contador online mostra “demo”).
+- **Ao Vivo:** com `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, feed, leilões, alertas,
+  favoritos, perfil e chat leem/escrevem no Postgres e usam Realtime. Sem credencial, o app
+  segue em fallback local silencioso (sem badge “demo” e sem inventar números de produção).
 
 > **Transparência:** o Arroboi **não intermedeia pagamentos**, não é banco/escrow e
 > não é casa de leilão. Documentação sanitária/fiscal (GTA, exames e laudos no BR;
@@ -26,16 +27,32 @@ npm run build      # dist/ (Cloudflare Pages)
 npm run typecheck
 ```
 
-Modo demo já vem com 16 lotes (MS + outros estados + Pedro Juan Caballero,
-Concepción, Boquerón, Presidente Hayes, Central, Alto Paraná), conversas, banners e
-histórico de preços.
+Sem `.env`, o app abre com o catálogo local (16 lotes binacionais, conversas e histórico)
+para desenvolvimento offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
 
-### Supabase
+### Supabase (Ao Vivo)
 
-1. `database/schema.sql` e depois `database/seed.sql` no SQL Editor.
-2. `cp .env.example .env.local` e preencha `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
-3. `npm run build` de novo. A UI passa a ler o Postgres, curtir/comentar no banco e
-   mostrar presença real no Realtime.
+1. Crie o projeto e habilite **Anonymous Sign-Ins** (Auth → Providers → Anonymous).
+2. No SQL Editor, execute `database/schema.sql` (tabelas, índices, RLS, RPCs, triggers,
+   Realtime e bucket `lot-media`) e depois `database/seed.sql`.
+3. `cp .env.example .env.local` e preencha:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+   - opcional: `VITE_SUPABASE_BUCKET=lot-media`
+4. `npm run build`. O app passa a ler/escrever no Postgres; falhas de rede caem no
+   fallback local sem expor badge de demo.
+
+**RLS:** leitura pública só da vitrine (`lots.is_active`, comentários visíveis, banners,
+preços); escrita, favoritos, alertas, perfil e chat exigem `auth.uid()`; diagnóstico de
+ingestão exige `app_metadata.role = "admin"`. A ingestão usa `service_role` no job.
+
+Para tornar um usuário admin (SQL Editor):
+
+```sql
+update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'
+ where email = 'seu-email@exemplo.com';
+```
 
 ### IA
 
@@ -44,6 +61,41 @@ nos lotes, frete estimado e média por praça) — sem inventar dados. Com uma c
 OpenAI-compatible, ele usa function calling com as mesmas três ferramentas:
 `search_lots`, `estimate_freight`, `get_region_average`.
 
+Comportamento:
+
+- Atua como parceiro prático: cruza objetivo, caixa, prazo, área/pasto ou cocho, moeda e
+  lotes do feed; compara **cria, recria, engorda, confinamento e PO**.
+- Injeta o lote aberto (`/ia?lot=...`) e oferece quick replies: **Cria, recria ou
+  engorda?**, **Perguntas pro vendedor**, **Riscos do lote** e **Leilão vs. venda
+  direta**.
+- Sempre sinaliza quando o número é estimativa ou referência do anúncio.
+- Aviso legal discreto: sem intermediação de pagamento/escrow e sem emissão de
+  GTA/SENACSA.
+- **Autoria:** não cita o criador em respostas técnicas. Só quando o usuário pergunta
+  diretamente quem criou/desenvolveu o Arroboi ou a origem do app, responde:
+  “O Arroboi foi criado por Victor Guimarães — desenvolvedor de software full stack e
+  IoT, piloto de avião e mecânico de helicóptero.”
+
+### Localização e catálogo
+
+- `src/data/locations.ts` reúne polos pecuários, leilões, feiras, frigoríficos e venda
+  direta do Brasil (MS, MT, GO, MG, SP, PR, PA, TO, RO, AC, BA, RS, SC, ES, RJ, DF, MA,
+  PI, AP, AM, RR, PB, PE, AL, SE, RN, CE) e do Paraguai (Amambay, Concepción, Alto
+  Paraná, Canindeyú, Central, Presidente Hayes, Boquerón, San Pedro, Caaguazú, Guairá,
+  Itapúa, Ñeembucú, entre outros).
+- Busca pesquisável por cidade/praça; para o Brasil, consulta os municípios do **IBGE**
+  por UF com cache local de 30 dias. Coordenadas de município IBGE são aproximadas pela
+  capital do estado e sinalizadas na UI.
+- O seletor do header ocupa uma linha inteira (sem corte de “Pedro Juan Ca...”).
+- Aceita 1 cabeça (individual) a lotes fechados/confinamento, venda direta, leilão e PO,
+  em **BRL, PYG ou USD**.
+
+### Ingestão (admin)
+
+O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1` em
+`/mais` ou com `VITE_SHOW_INGESTION=true`, e a leitura no banco exige
+`app_metadata.role = "admin"`.
+
 ### Cloudflare Pages
 
 - **Produção:** <https://arroboi.pages.dev> — projeto `arroboi`, branch `main`.
@@ -51,7 +103,9 @@ OpenAI-compatible, ele usa function calling com as mesmas três ferramentas:
 - SPA fallback: `public/_redirects` (`/* /index.html 200`) — rotas diretas como `/leiloes`
   e `/lote/:id` respondem 200.
 - `wrangler.toml` incluso (`pages_build_output_dir = "dist"`).
-- Variáveis de build no dashboard (`VITE_*`).
+- Variáveis de build no dashboard (`VITE_*`): `VITE_SUPABASE_URL`,
+  `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_BUCKET` (opcional), `VITE_AI_API_KEY`
+  (opcional), `VITE_AI_BASE_URL`, `VITE_AI_MODEL` e `VITE_SHOW_INGESTION=false`.
 - Deploy manual: `npm run deploy` (usa wrangler 3.112 por compatibilidade com Node 18;
   em Node 22+ pode usar `wrangler@4`).
 
@@ -139,8 +193,8 @@ servidas localmente em `/media/...`; os créditos/licenças estão em
 
 ## Limites conhecidos (MVP)
 
-- Não há autenticação forte: o perfil é local (localStorage) e o RLS é permissivo
-  para demonstração. O hardening está documentado em `database/README.md`.
+- Autenticação usa Supabase Auth (inclusive **Anonymous Sign-In** para escrita rápida);
+  sem Auth habilitado, os writes falham silenciosamente e o app segue local.
 - Os conectores usam URLs `example.com` até autorização formal das fontes; os
   snapshots permitem rodar e evoluir o pipeline sem rede.
 - Fotos dos lotes são **fotografias reais** servidas localmente em `public/media/*.webp`

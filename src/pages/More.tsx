@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { LocationSheet } from '../components/LocationSheet';
 import { InstallSheet } from '../components/InstallSheet';
@@ -12,6 +12,7 @@ import { setTheme } from '../lib/actions';
 import { locationSummary } from '../lib/geo';
 import { formatDateTime, timeAgo } from '../lib/format';
 import { supabaseStatusLabel } from '../lib/supabase';
+import { store } from '../lib/store';
 import {
   AlertIcon,
   ChevronRightIcon,
@@ -30,9 +31,17 @@ import {
 
 export default function More() {
   const state = useAppState();
+  const routerLocation = useLocation();
   const [locationOpen, setLocationOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const { canInstall, installed } = useInstallPrompt();
+  const showIngestion =
+    new URLSearchParams(routerLocation.search).get('admin') === '1' ||
+    (import.meta.env.VITE_SHOW_INGESTION as string | undefined) === 'true';
+
+  useEffect(() => {
+    if (showIngestion) void store.loadIngestionRuns();
+  }, [showIngestion]);
 
   const myLots = state.lots.filter((lot) => lot.origin === 'usuario');
   const saved = state.lots.filter((lot) => state.liked[lot.id]);
@@ -129,9 +138,9 @@ export default function More() {
             <ChevronRightIcon size={14} className="text-muted" />
           </button>
           <div className="mt-2 grid grid-cols-3 gap-1.5 text-[9px] text-muted">
-            <span className="rounded-lg border border-line px-1.5 py-1">Manual prioriza</span>
+            <span className="rounded-lg border border-line px-1.5 py-1">Cidade / IBGE</span>
             <span className="rounded-lg border border-line px-1.5 py-1">GPS sob demanda</span>
-            <span className="rounded-lg border border-line px-1.5 py-1">Fallback Campo Grande</span>
+            <span className="rounded-lg border border-line px-1.5 py-1">BR + PY</span>
           </div>
         </section>
 
@@ -165,54 +174,65 @@ export default function More() {
           <ChevronRightIcon size={14} className="text-muted" />
         </button>
 
-        <section className="card mt-3 p-3">
-          <div className="flex items-center justify-between">
-            <p className="text-[12px] font-semibold">Dados e ingestão</p>
-            <span className="rounded-full border border-line px-2 py-0.5 text-[9px] text-muted">
-              {supabaseStatusLabel()}
-            </span>
-          </div>
-          <p className="mt-1 flex items-center gap-1 text-[10px] text-muted">
-            <RefreshIcon size={11} />
-            {state.remote ? 'Lendo Supabase/Postgres' : 'Seed local (modo demo)'}
-          </p>
-          <ul className="mt-2 space-y-1.5">
-            {state.ingestionRuns.slice(0, 4).map((run) => (
-              <li key={run.id} className="rounded-lg border border-line px-2 py-1.5">
-                <div className="flex items-center justify-between gap-2 text-[10px]">
-                  <span className="truncate font-mono text-[9.5px]">{run.connector_name}</span>
-                  <span
-                    className={`rounded px-1 text-[8.5px] uppercase ${
-                      run.status === 'success'
-                        ? 'border border-line text-muted'
-                        : 'bg-invert text-ink-invert'
-                    }`}
-                  >
-                    {run.status === 'success'
-                      ? 'ok'
-                      : run.status === 'partial'
-                        ? 'parcial'
-                        : run.status === 'failed'
-                          ? 'falhou'
-                          : 'rodando'}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[9px] text-faint">
-                  {run.country_code} • {run.items_found} encontrados • +{run.items_inserted} novos •{' '}
-                  {run.items_updated} atualizados • {run.errors_count} erros
-                </p>
-                <p className="text-[8.5px] text-faint">
-                  {run.finished_at ? timeAgo(run.finished_at) : 'em execução'} •{' '}
-                  {formatDateTime(run.started_at)}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[9px] leading-relaxed text-faint">
-            Conectores BR/PY rodam via CLI, GitHub Actions ou Cron. Lotes sem localização mínima ou
-            com preço inválido são descartados.
-          </p>
-        </section>
+        {showIngestion ? (
+          <section className="card mt-3 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[12px] font-semibold">Painel de ingestão (admin)</p>
+              <span className="rounded-full border border-line px-2 py-0.5 text-[9px] text-muted">
+                {supabaseStatusLabel()}
+              </span>
+            </div>
+            <p className="mt-1 flex items-center gap-1 text-[10px] text-muted">
+              <RefreshIcon size={11} />
+              {state.remote ? 'Lendo Supabase/Postgres' : 'Sem conexão ao banco'}
+            </p>
+            <ul className="mt-2 space-y-1.5">
+              {state.ingestionRuns.slice(0, 4).map((run) => (
+                <li key={run.id} className="rounded-lg border border-line px-2 py-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                    <span className="truncate font-mono text-[9.5px]">{run.connector_name}</span>
+                    <span
+                      className={`rounded px-1 text-[8.5px] uppercase ${
+                        run.status === 'success'
+                          ? 'border border-line text-muted'
+                          : 'bg-invert text-ink-invert'
+                      }`}
+                    >
+                      {run.status === 'success'
+                        ? 'ok'
+                        : run.status === 'partial'
+                          ? 'parcial'
+                          : run.status === 'failed'
+                            ? 'falhou'
+                            : 'rodando'}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[9px] text-faint">
+                    {run.country_code} • {run.items_found} encontrados • +{run.items_inserted} novos •{' '}
+                    {run.items_updated} atualizados • {run.errors_count} erros
+                  </p>
+                  <p className="text-[8.5px] text-faint">
+                    {run.finished_at ? timeAgo(run.finished_at) : 'em execução'} •{' '}
+                    {formatDateTime(run.started_at)}
+                  </p>
+                </li>
+              ))}
+              {state.ingestionRuns.length === 0 ? (
+                <li className="rounded-lg border border-dashed border-line px-2 py-2 text-[9.5px] text-muted">
+                  Nenhuma execução visível. Este painel exige credencial de admin no Supabase.
+                </li>
+              ) : null}
+            </ul>
+            <p className="mt-2 text-[9px] leading-relaxed text-faint">
+              Diagnóstico interno. Não aparece no fluxo do usuário; habilite apenas com ?admin=1 ou
+              VITE_SHOW_INGESTION=true.
+            </p>
+          </section>
+        ) : null}
+
+        <p className="mt-3 pb-2 text-center text-[9px] text-faint">
+          Leilões e mercado de gado no Brasil e no Paraguai. Negociação direta entre as partes.
+        </p>
 
         <section className="card mt-3 p-3">
           <div className="flex items-center gap-2">
@@ -235,19 +255,15 @@ export default function More() {
           </div>
         </section>
 
-        <p className="mt-3 pb-2 text-center text-[9px] text-faint">
-          Feito para produtores do Brasil e do Paraguai. Dados de demonstração quando o Supabase não
-          está configurado.
+        <p className="pt-1 text-center text-[9.5px] tracking-wide text-faint">
+          Desenvolvido por Victor Guimarães
         </p>
-          <p className="pb-1 text-center text-[9.5px] tracking-wide text-faint">
-            Desenvolvido por Victor Guimarães
-          </p>
-          <p className="pb-2 text-center text-[9px] text-faint">
-            Fotos: Pexels e Wikimedia Commons (CC BY 2.0) —{' '}
-            <a
-              href="/media/credits.html"
-              target="_blank"
-              rel="noreferrer"
+        <p className="pb-2 text-center text-[9px] text-faint">
+          Fotos: Pexels e Wikimedia Commons (CC BY 2.0) —{' '}
+          <a
+            href="/media/credits.html"
+            target="_blank"
+            rel="noreferrer"
               className="underline decoration-line-strong underline-offset-2"
             >
               créditos

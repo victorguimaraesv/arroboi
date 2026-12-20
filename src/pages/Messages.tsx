@@ -201,7 +201,7 @@ export default function Messages() {
         ) : null}
 
         <div className="rounded-lg border border-line px-2 py-1.5 text-center text-[9px] text-faint">
-          Conversa de demonstração. Não compartilhe pagamentos por aqui.
+          Negociação direta com o vendedor. Não compartilhe pagamentos por aqui.
         </div>
 
         {messages.map((message) => {

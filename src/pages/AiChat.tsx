@@ -7,7 +7,7 @@ import { LocationSheet } from '../components/LocationSheet';
 import { useAppState } from '../hooks/useAppState';
 import { useSpeech } from '../hooks/useSpeech';
 import { useToast } from '../components/Toast';
-import { AI_EXAMPLE_PROMPT, AI_REMOTE_ENABLED, askArroboi, type AiTurn } from '../lib/ai';
+import { AI_EXAMPLE_PROMPT, askArroboi, type AiTurn } from '../lib/ai';
 import { setAiTurns, trackLead } from '../lib/actions';
 import { locationSummary, lotDistanceKm } from '../lib/geo';
 import { formatMoney } from '../lib/format';
@@ -18,6 +18,28 @@ const SUGGESTIONS = [
   { label: 'Novillos no PY', prompt: 'Mostre novillos no Paraguai até 400 km com frete' },
   { label: 'Média boi gordo MS', prompt: 'Preço médio de boi gordo em MS' },
   { label: 'Frete até PJC', prompt: 'Frete de Campo Grande até Pedro Juan Caballero' },
+];
+
+const QUICK_REPLIES = [
+  {
+    label: 'Cria, recria ou engorda?',
+    prompt:
+      'Com o lote aberto e minha praça, compare cria, recria, engorda e confinamento considerando caixa, prazo e área/pasto ou cocho.',
+  },
+  {
+    label: 'Perguntas pro vendedor',
+    prompt: 'Quais perguntas objetivas devo fazer ao vendedor deste lote antes de fechar?',
+  },
+  {
+    label: 'Riscos do lote',
+    prompt:
+      'Quais são os riscos deste lote? Separe sanidade/documentação, peso/idade, frete e liquidez.',
+  },
+  {
+    label: 'Leilão vs. venda direta',
+    prompt:
+      'Compare este lote em leilão vs. venda direta, com prós, contras e o que confirmar.',
+  },
 ];
 
 const uid = () => `turn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -44,7 +66,7 @@ export default function AiChat() {
   useEffect(() => {
     if (focusLot) {
       setInput(
-        `Analise o lote "${focusLot.title}" (${focusLot.city}/${focusLot.state}) e me diga frete e preço médio.`,
+        `Analise o lote "${focusLot.title}" (${focusLot.city}/${focusLot.state}): preço, frete, riscos e se faz sentido para recria ou engorda.`,
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,6 +95,7 @@ export default function AiChat() {
           lots: state.lots,
           priceHistory: state.priceHistory,
           history,
+          focusLot,
         });
         const assistantTurn: AiTurn = {
           id: uid(),
@@ -92,7 +115,7 @@ export default function AiChat() {
         setPending(false);
       }
     },
-    [state.aiTurns, state.location, state.lots, state.priceHistory, toast],
+    [state.aiTurns, state.location, state.lots, state.priceHistory, toast, focusLot],
   );
 
   useEffect(() => {
@@ -129,12 +152,19 @@ export default function AiChat() {
             </p>
           </div>
           <span className="ml-auto rounded-full border border-line px-2 py-1 text-[9px] text-muted">
-            {AI_REMOTE_ENABLED ? 'IA remota + tools' : 'motor local seguro'}
+            dados do feed
           </span>
         </div>
       </Header>
 
       <main className="flex-1 space-y-3 overflow-y-auto px-4 pb-3 pt-3">
+        {focusLot ? (
+          <div className="rounded-xl border border-line bg-surface px-3 py-2 text-[10.5px] text-muted">
+            <span className="font-semibold text-ink">Lote aberto:</span> {focusLot.title} •{' '}
+            {focusLot.city}/{focusLot.state} • {focusLot.quantity} cab.
+          </div>
+        ) : null}
+
         {turns.length === 0 ? (
           <div className="card p-3">
             <div className="flex items-center gap-2">
@@ -142,16 +172,13 @@ export default function AiChat() {
               <p className="text-[12.5px] font-semibold">Pergunte em texto ou áudio</p>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-              Busco lotes reais no Brasil e no Paraguai, estimo frete e mostro a média da praça. Uso
-              sua localização ativa por padrão; você pode pedir outro país, UF ou cidade.
+              Sou seu parceiro de decisão em pecuária BR/PY: cruzo objetivo, caixa, prazo, área ou
+              cocho, moeda e os lotes do feed para comparar cria, recria, engorda, confinamento e PO.
             </p>
-            {!AI_REMOTE_ENABLED ? (
-              <p className="mt-2 rounded-lg border border-line px-2 py-1.5 text-[10px] leading-relaxed text-muted">
-                Sem <code className="text-ink">VITE_AI_API_KEY</code>, respondo com o motor local
-                determinístico — sem inventar lotes, preços ou fretes. Configure a chave para usar o
-                modelo remoto com as mesmas ferramentas.
-              </p>
-            ) : null}
+            <p className="mt-1.5 text-[10px] leading-relaxed text-faint">
+              Sempre que um valor for estimativa ou referência do anúncio, eu aviso. Não fecho
+              negócio, não intermedio pagamento/escrow e não emito GTA/SENACSA.
+            </p>
           </div>
         ) : null}
 
@@ -167,9 +194,6 @@ export default function AiChat() {
                   <div className="flex items-center gap-1.5">
                     <AiBullIcon size={14} />
                     <span className="text-[10px] font-semibold">Assistente Arroboi IA</span>
-                    <span className="ml-auto text-[8.5px] uppercase tracking-wide text-faint">
-                      {turn.source === 'openai' ? 'remoto' : 'local'}
-                    </span>
                   </div>
                   <p className="mt-1.5 whitespace-pre-line text-[11.5px] leading-relaxed text-ink">
                     {turn.text}
@@ -244,7 +268,12 @@ export default function AiChat() {
 
       <div className="min-w-0 shrink-0 border-t border-line bg-app px-3 pb-2 pt-2">
         <div className="mb-1.5 flex w-full gap-1 overflow-x-auto no-scrollbar">
-          {SUGGESTIONS.map((suggestion) => (
+          {focusLot ? (
+            <span className="flex shrink-0 items-center px-1 text-[9px] uppercase tracking-wide text-faint">
+              Perguntas rápidas
+            </span>
+          ) : null}
+          {(focusLot ? QUICK_REPLIES : SUGGESTIONS).map((suggestion) => (
             <button
               key={suggestion.label}
               type="button"
@@ -290,8 +319,8 @@ export default function AiChat() {
           </button>
         </form>
         <p className="mt-1 text-center text-[8.5px] text-faint">
-          A IA não fecha negócio nem intermedeia pagamento. Confira GTA/laudos (BR) e guias/SENACSA
-          (PY) com o vendedor.
+          Estimativas e referências do anúncio não são garantia de preço. O Arroboi não intermedeia
+          pagamento/escrow nem emite GTA/laudos (BR) ou guias/SENACSA (PY).
         </p>
         {speech.error ? (
           <p className="mt-1 text-center text-[9px] text-muted">{speech.error}</p>

@@ -30,6 +30,15 @@ export const AI_REMOTE_ENABLED = Boolean(AI_KEY);
 export const AI_EXAMPLE_PROMPT =
   'Encontre lotes de bezerros Nelore até 150 km daqui com frete estimado.';
 
+export const CREATOR_ANSWER =
+  'O Arroboi foi criado por Victor Guimarães — desenvolvedor de software full stack e IoT, piloto de avião e mecânico de helicóptero.';
+
+const ASK_CREATOR =
+  /(quem (criou|desenvolveu|fez)|criador|desenvolvedor|origem do app|quem e o dono|victor guimaraes)/;
+
+const FOCUS_INTENT =
+  /(lote|risco|vendedor|perguntas|leilao|venda direta|cria|recria|engorda|confinamento|\bpo\b|analis|comparar|vale a pena)/;
+
 const CATEGORY_ALIASES: Record<string, LotCategory> = {
   bezerro: 'bezerro',
   bezerros: 'bezerro',
@@ -294,9 +303,16 @@ export function localAnswer(params: {
   location: LocationFilter;
   lots: Lot[];
   priceHistory: PricePoint[];
+  focusLot?: Lot;
 }): AiAnswer {
-  const { question, location, lots, priceHistory } = params;
+  const { question, location, lots, priceHistory, focusLot } = params;
   const q = normalizeText(question);
+  const focusActive = Boolean(focusLot && FOCUS_INTENT.test(q));
+
+  if (ASK_CREATOR.test(q)) {
+    return { text: CREATOR_ANSWER, toolCalls: [], lots: [], source: 'local' };
+  }
+
   const countryOverride = detectCountry(q);
   const stateHint = detectState(q);
   const category = detectCategory(q);
@@ -320,6 +336,9 @@ export function localAnswer(params: {
   };
 
   let found = searchLotsForAi(lots, location, searchArgs);
+  if (focusLot && focusActive) {
+    found = [focusLot, ...found.filter((lot) => lot.id !== focusLot.id)].slice(0, 5);
+  }
 
   if (weightRange) {
     const [min, max] = weightRange;
@@ -431,6 +450,63 @@ export function localAnswer(params: {
         countryOverride === 'PY' ? 'Paraguai' : 'Brasil'
       } conforme o seu pedido, mesmo com a praça ativa em ${location.label}.`,
     );
+  }
+
+  if (focusActive && focusLot) {
+    const distance = lotDistanceKm(focusLot, location);
+    const unit = focusLot.price_unit === 'arroba' ? '@' : 'cab.';
+    const priceText = `${formatMoney(focusLot.price, focusLot.currency)}/${unit}`;
+    parts.push(
+      `Lote aberto: ${focusLot.title} • ${focusLot.quantity} cab. • ${focusLot.avg_weight_kg} kg médios • ${focusLot.age_months} meses • ${priceText} (referência do anúncio) • ${Math.round(distance)} km da praça ativa.`,
+    );
+    if (/risco/.test(q)) {
+      parts.push(
+        [
+          'Riscos para checar neste lote:',
+          `• Sanidade/documentação: ${focusLot.health_notes || 'confirmar GTA/laudos (BR) ou guias/SENACSA (PY)'}.`,
+          `• Peso e idade: ${focusLot.avg_weight_kg} kg e ${focusLot.age_months} meses; confirme data de pesagem, uniformidade e carências.`,
+          `• Frete e acesso: ~${Math.round(distance)} km; estrada, fronteira e janela de embarque podem mudar o custo.`,
+          `• Liquidez: ${focusLot.quantity} cab. exigem comprador/estrutura; ${focusLot.source_type === 'leilao' ? 'no leilão, confirme comissão e condição de pagamento.' : 'na venda direta, combine sinal, prazo e retirada.'}`,
+          '• Preço: é referência do anúncio, não garantia; compare com a média da praça quando houver amostra.',
+        ].join('\n'),
+      );
+    }
+    if (/vendedor|perguntas/.test(q)) {
+      parts.push(
+        [
+          'Perguntas objetivas ao vendedor:',
+          '1. GTA/laudos (BR) ou guias/SENACSA (PY) estão em dia? Quais exames e datas?',
+          '2. Qual a última pesagem, data e critério (jejum)? Há variação de peso no lote?',
+          '3. Vacinas e carências estão registradas? Há histórico de doença no lote?',
+          '4. Frete/retirada, prazo de embarque e condição de pagamento?',
+          focusLot.source_type === 'leilao'
+            ? '5. No leilão: comissão, condição de pagamento e prazo de retirada?'
+            : '5. Na venda direta: sinal, contrato e responsabilidade documental?',
+        ].join('\n'),
+      );
+    }
+    if (/cria|recria|engorda|confinamento/.test(q)) {
+      parts.push(
+        [
+          'Como comparar cria, recria, engorda e confinamento (referências usuais, não garantia):',
+          `• Caixa por cabeça: este lote está em ${priceText}; confira o custo total com frete e documentação.`,
+          '• Prazo: cria é mais longa; recria busca ganho em pasto; engorda e confinamento giram mais rápido, com maior custo de dieta e capital de giro.',
+          '• Área/pasto x cocho: pasto reduz custo diário; cocho exige estrutura, nutrição e controle sanitário.',
+          '• PO: o retorno vem de genética/DEPs e registro, não só de peso; exige avaliação específica.',
+          'Diga seu caixa, prazo e área/pasto ou cocho que eu comparo com os lotes do feed.',
+        ].join('\n'),
+      );
+    }
+    if (/leilao|venda direta|direta/.test(q)) {
+      parts.push(
+        [
+          'Leilão x venda direta:',
+          `• Este lote está como ${focusLot.source_type === 'leilao' ? 'leilão' : 'venda direta'}.`,
+          '• Leilão: agenda, transparência de lances e competição; confirme comissão, pagamento e retirada.',
+          '• Venda direta: negociação, frete e prazo mais flexíveis; exige due diligence própria de documentos e sanidade.',
+        ].join('\n'),
+      );
+    }
   }
 
   parts.push(
@@ -600,6 +676,7 @@ export async function askArroboi(params: {
   lots: Lot[];
   priceHistory: PricePoint[];
   history: AiTurn[];
+  focusLot?: Lot;
 }): Promise<AiAnswer> {
   if (!AI_REMOTE_ENABLED) {
     return localAnswer(params);
@@ -608,7 +685,7 @@ export async function askArroboi(params: {
     const trace: AiToolTrace[] = [];
     const collected: Lot[] = [];
     const messages: ChatMessage[] = [
-      { role: 'system', content: systemPrompt(params.location) },
+      { role: 'system', content: systemPrompt(params.location, params.focusLot) },
       ...params.history.slice(-6).map<ChatMessage>((turn) => ({
         role: turn.role,
         content: turn.text,
@@ -687,16 +764,46 @@ export async function askArroboi(params: {
   }
 }
 
-function systemPrompt(location: LocationFilter): string {
+function systemPrompt(location: LocationFilter, focusLot?: Lot): string {
+  const focus = focusLot
+    ? {
+        id: focusLot.id,
+        title: focusLot.title,
+        breed: focusLot.breed,
+        sex: focusLot.sex,
+        quantity: focusLot.quantity,
+        avg_weight_kg: focusLot.avg_weight_kg,
+        age_months: focusLot.age_months,
+        price: focusLot.price,
+        currency: focusLot.currency,
+        price_unit: focusLot.price_unit,
+        source_type: focusLot.source_type,
+        city: focusLot.city,
+        state: focusLot.state,
+        country_code: focusLot.country_code,
+        health_notes: focusLot.health_notes,
+      }
+    : null;
+
   return [
-    'Você é o Assistente Arroboi IA, especialista em mercado de gado Brasil e Paraguai.',
+    'Você é o Assistente Arroboi IA, parceiro prático de pecuária Brasil/Paraguai.',
     'Regras:',
     `- Localização ativa do usuário: ${JSON.stringify(location)}. Respeite-a por padrão.`,
     '- Só altere país/estado/cidade quando o usuário pedir explicitamente (ex.: "novillos no Paraguai").',
     '- Use SEMPRE as ferramentas antes de citar lotes, fretes ou médias. Nunca invente lotes, preços, distâncias ou números.',
+    '- Cruze objetivo, caixa, prazo, área/pasto ou cocho, moeda e lotes do feed; compare cria, recria, engorda, confinamento e PO.',
+    '- Quando faltar um dado essencial (caixa, prazo, área/cocho, objetivo), faça uma pergunta objetiva antes de recomendar.',
+    '- Deixe claro quando um número é estimativa ou referência do anúncio; não trate como garantia de preço.',
     '- Cite preço na moeda original do lote (BRL/USD/PYG) e informe distância em km quando disponível.',
-    '- O Arroboi não intermedeia pagamento, documentação sanitária (GTA/laudos no BR, guias/SENACSA no PY) nem frete: tudo é fechado entre as partes ou com a leiloeira oficial.',
-    '- Responda em português do Brasil, curto e objetivo, no máximo 6 linhas, usando bullets quando listar lotes.',
+    '- O Arroboi não intermedeia pagamento, escrow, documentação sanitária (GTA/laudos no BR, guias/SENACSA no PY) nem frete: tudo é fechado entre as partes ou com a leiloeira oficial.',
+    focus
+      ? `- Lote aberto pelo usuário (use este contexto quando ele pedir análise, riscos, perguntas ao vendedor, leilão x direta ou decisão cria/recria/engorda): ${JSON.stringify(
+          focus,
+        )}`
+      : '- Nenhum lote aberto no momento.',
+    '- NUNCA mencione o criador do app em respostas técnicas ou comparações.',
+    `- Apenas se o usuário perguntar diretamente quem criou/desenvolveu o Arroboi ou a origem do app, responda exatamente: "${CREATOR_ANSWER}"`,
+    '- Responda em português do Brasil, curto e objetivo, no máximo 8 linhas, usando bullets quando listar lotes ou riscos.',
   ].join('\n');
 }
 

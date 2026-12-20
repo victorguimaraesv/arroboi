@@ -63,8 +63,7 @@ export default function Alerts() {
 
       <main className="scroll-area px-4">
         <p className="mt-2 text-[10.5px] leading-relaxed text-muted">
-          Alertas são regras de busca salvas. Sem Supabase conectado não enviamos push fictício: você
-          vê os alertas aqui e no feed.
+          Alertas são regras de busca salvas. Você vê os alertas aqui e pode aplicá-los ao feed.
         </p>
 
         <ul className="mt-3 space-y-2">

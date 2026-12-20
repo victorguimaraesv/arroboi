@@ -4,8 +4,7 @@ import { store } from '../lib/store';
 
 /**
  * Contagem de pessoas online via Supabase Realtime Presence.
- * Sem Supabase conectado retornamos `null` — a UI mostra "Modo demo"
- * em vez de inventar um número de produção.
+ * Sem conexão retornamos `null` e a UI simplesmente não exibe o contador.
  */
 export function useOnlinePresence() {
   const [onlineCount, setOnlineCount] = useState<number | null>(null);
@@ -49,5 +48,5 @@ export function useOnlinePresence() {
     };
   }, []);
 
-  return { onlineCount, connected, mode: connected ? ('realtime' as const) : ('demo' as const) };
+  return { onlineCount, connected };
 }

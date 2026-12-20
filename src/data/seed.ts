@@ -18,7 +18,7 @@ const iso = (offsetMs: number) => new Date(now() - offsetMs).toISOString();
 
 export const ME_PROFILE: Profile = {
   id: 'p_me',
-  name: 'Você • conta demo',
+  name: 'Você',
   type: 'produtor',
   country_code: 'BR',
   state: 'MS',
@@ -26,7 +26,7 @@ export const ME_PROFILE: Profile = {
   farm_name: 'Fazenda Demo',
   whatsapp: '5567999990000',
   avatar_seed: 'me',
-  bio: 'Conta de demonstração do Arroboi. Edite seus dados em Mais → Meu perfil.',
+  bio: 'Perfil de produtor no Arroboi. Edite seus dados em Mais → Meu perfil.',
   is_verified: false,
   created_at: iso(120 * DAY),
 };

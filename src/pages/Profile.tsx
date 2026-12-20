@@ -65,7 +65,6 @@ export default function ProfilePage() {
           <ChevronLeftIcon size={16} />
         </button>
         <h1 className="text-[13.5px] font-semibold">Meu perfil</h1>
-        <span className="ml-auto text-[9px] text-faint">conta demo local</span>
       </header>
 
       <main className="scroll-area px-4">
