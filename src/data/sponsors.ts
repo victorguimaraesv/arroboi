@@ -19,7 +19,10 @@ export interface SponsorCreative {
   category: SponsorCategory;
   countryCode: CountryCode | 'ALL';
   monogram: string;
-  visual: 'iron_leather' | 'house';
+  visual: 'photo_color' | 'house';
+  image?: string;
+  imageAlt?: string;
+  accent?: string;
   badge?: string;
   note?: string;
   isFictional?: boolean;
@@ -51,15 +54,18 @@ export const FAZENDA_GUIMARAES: SponsorCreative = {
   advertiser: 'Fazenda Guimarães',
   title: 'Fazenda Guimarães',
   description:
-    'Nelore PO, matrizes e lida de verdade. Um exemplo fictício de como a sua marca ocupa o feed com a estética P&B do Arroboi.',
+    'Nelore PO, matrizes e lida de verdade. Um exemplo fictício de como a sua marca ocupa o feed com foto real e legenda de marca.',
   cta: 'Quero um banner assim',
   href: '/comercial?plano=feed_inline&exemplo=fazenda-guimaraes',
   category: 'fazenda',
   countryCode: 'BR',
   monogram: 'FG',
-  visual: 'iron_leather',
+  visual: 'photo_color',
+  image: '/media/nelore-touro-01.webp',
+  imageAlt: 'Touro Nelore em pasto, fotografia colorida',
+  accent: '#d6a84f',
   badge: 'EXEMPLO / FICTÍCIO',
-  note: 'Criação fictícia para demonstrar formato, não é anúncio de venda.',
+  note: 'Simulação — não é anúncio de venda.',
   isFictional: true,
 };
 
@@ -141,7 +147,7 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
   {
     id: 'feed_inline',
     name: 'Banner no feed',
-    description: 'Criativo P&B entre lotes, com limite de 1 a cada 6 anúncios.',
+    description: 'Criativo com foto real e legenda entre lotes, com limite de 1 a cada 6 anúncios.',
     priceLabel: 'Sob consulta',
   },
   {

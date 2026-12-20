@@ -87,8 +87,9 @@ export default function Commercial() {
           <p className="text-[10px] uppercase tracking-[0.16em] text-faint">Mídia kit</p>
           <h1 className="text-[18px] font-bold tracking-tight">Anuncie no Arroboi</h1>
           <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-            Slots P&amp;B para leiloeiras, confinamentos, frete e nutrição mineral. O feed aceita
-            no máximo 1 banner a cada 6 lotes e o usuário pode ocultar anúncios nesta sessão.
+            Slots de marca para leiloeiras, confinamentos, frete e nutrição mineral. O feed
+            aceita no máximo 1 banner a cada 6 lotes e o usuário pode ocultar anúncios nesta
+            sessão.
           </p>
         </div>
 

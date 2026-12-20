@@ -4,8 +4,9 @@ Marketplace binacional **Brasil + Paraguai** de pecuária: “OLX do gado” + a
 leilões, com chat por lote, curtidas/comentários, perfil, alertas, publicidade e destaque
 em pré-venda, e **Assistente Arroboi IA** com ferramentas reais.
 
-- **Frontend/PWA:** React 18 + TypeScript + Vite + Tailwind, 100% monocromático P&B,
-  modo escuro (padrão) e claro, layout mobile-first contido em moldura de 430 px.
+- **Frontend/PWA:** React 18 + TypeScript + Vite + Tailwind, identidade monocromática P&B
+  no app e criativo publicitário colorido, modo escuro (padrão) e claro, layout mobile-first
+  contido em moldura de 430 px.
 - **Genética:** touros, matrizes e sêmen (doses, doador, sexado/convencional, botijão) além
   do gado de corte, com filtros e campos próprios.
 - **Feed dinâmico:** filtros combináveis (categoria, modalidade, faixa de preço, praça/raio) e
@@ -123,11 +124,12 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 ### Monetização, publicidade e destaque
 
 - `src/data/sponsors.ts` centraliza os criativos e planos. Slots: `feed_inline`,
-  `lot_detail_banner`, `auction_header` e `commercial_card`, com estética P&B e
-  `data-sponsor-slot` para QA.
+  `lot_detail_banner`, `auction_header` e `commercial_card`, com estética de marca e
+  `data-sponsor-slot` para QA; o criativo de exemplo usa foto real colorida.
 - O feed mostra no máximo **1 banner a cada 6 lotes** (posições 6, 12, 18...), com opção
   de **ocultar anúncios nesta sessão**. O banner de exemplo **Fazenda Guimarães** usa
-  monograma FG, couro/algodão escovado em alto contraste e badge **EXEMPLO / FICTÍCIO**.
+  foto real colorida, gradiente escuro apenas na base/legenda, monograma **FG** dourado e
+  badge **EXEMPLO / FICTÍCIO** bem visível.
 - Cards “Sua empresa aqui” para leiloeiras, confinamentos, frete e nutrição mineral levam
   ao **mídia kit** em `/comercial`, com formatos e formulário de interesse.
 - No fluxo de **Anunciar** e no **Perfil** do anunciante há **Destaque Avulso** (ativa o
@@ -215,7 +217,7 @@ arroboi/
 | Chat por lote com respostas rápidas, bloqueio e denúncia | `pages/Messages.tsx` |
 | Anúncio grátis (1 a 1000+ cabeças) + destaque/assinatura em pré-venda | `pages/CreateLot.tsx`, `BoostPlans` |
 | Views deduplicadas por sessão/dia | `increment_lot_view` (RPC) |
-| Monetização (slots P&B, banners, leads e destaque) | `data/sponsors.ts`, `SponsorSlot`, `BoostPlans` |
+| Monetização (slots de marca, banners, leads e destaque) | `data/sponsors.ts`, `SponsorSlot`, `BoostPlans` |
 | Mídia kit e pré-venda de assinatura | `pages/Commercial.tsx`, `/comercial` |
 | Ingestão agendada | `ingestion/`, `.github/workflows/ingest.yml` |
 

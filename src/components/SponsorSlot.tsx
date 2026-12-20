@@ -83,7 +83,7 @@ export function SponsorSlot({
   if (compact || slot === 'commercial_card') {
     return (
       <aside
-        className={`card flex h-full flex-col p-3 ${isExample ? 'sponsor-iron text-white' : ''}`}
+        className="card flex h-full flex-col p-3"
         aria-label={`Publicidade: ${creative.title}`}
         data-sponsor-slot={slot}
       >
@@ -128,7 +128,7 @@ export function SponsorSlot({
       <div className="flex items-center gap-1.5 border-b border-line px-3 py-1.5">
         <span className="text-[8.5px] uppercase tracking-[0.16em] text-faint">Publicidade</span>
         {creative.badge ? (
-          <span className="rounded border border-line-strong px-1 py-0.5 text-[8px] font-semibold uppercase tracking-wide">
+          <span className="rounded-md border border-[#d6a84f] bg-[#d6a84f] px-2 py-1 text-[9.5px] font-bold uppercase tracking-[0.08em] text-black shadow-sm">
             {creative.badge}
           </span>
         ) : null}
@@ -140,9 +140,9 @@ export function SponsorSlot({
           Ocultar nesta sessão
         </button>
       </div>
-      <SponsorLink creative={creative} onClick={handleClick} className="block p-2.5">
-        {creative.visual === 'iron_leather' ? (
-          <IronLeatherCreative creative={creative} />
+      <SponsorLink creative={creative} onClick={handleClick} className="block">
+        {creative.visual === 'photo_color' ? (
+          <ColorPhotoCreative creative={creative} />
         ) : (
           <HouseCreative creative={creative} />
         )}
@@ -151,38 +151,52 @@ export function SponsorSlot({
   );
 }
 
-function IronLeatherCreative({ creative }: { creative: SponsorCreative }) {
+function ColorPhotoCreative({ creative }: { creative: SponsorCreative }) {
+  const accent = creative.accent ?? '#d6a84f';
   return (
-    <div className="sponsor-iron sponsor-brushed relative overflow-hidden rounded-xl border border-white/25 p-3 text-white">
-      <div className="relative flex items-center gap-3">
-        <span className="sponsor-monogram flex h-12 w-12 shrink-0 items-center justify-center text-[15px] font-bold tracking-tight text-white">
-          {creative.monogram}
-        </span>
-        <div className="min-w-0">
-          <p className="text-[8px] uppercase tracking-[0.2em] text-white/55">
-            {CATEGORY_LABEL[creative.category]} • couro &amp; algodão
-          </p>
-          <p className="mt-0.5 truncate text-[15px] font-semibold tracking-tight">
-            {creative.title}
-          </p>
-          {creative.advertiser !== creative.title ? (
-            <p className="mt-0.5 text-[9px] uppercase tracking-[0.14em] text-white/65">
-              {creative.advertiser}
+    <div className="relative min-h-[188px] overflow-hidden bg-[#171717]">
+      <img
+        src={creative.image ?? '/media/nelore-touro-01.webp'}
+        alt={creative.imageAlt ?? creative.title}
+        loading="eager"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="absolute inset-x-0 bottom-0 h-[72%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
+      <div className="relative flex min-h-[188px] flex-col justify-end p-3 text-white">
+        <div className="flex items-center gap-2.5">
+          <span
+            className="sponsor-monogram flex h-11 w-11 shrink-0 items-center justify-center bg-black/45 text-[15px] font-bold tracking-tight"
+            style={{ borderColor: accent, color: accent }}
+          >
+            {creative.monogram}
+          </span>
+          <div className="min-w-0">
+            <p
+              className="text-[8px] font-semibold uppercase tracking-[0.18em]"
+              style={{ color: accent }}
+            >
+              {CATEGORY_LABEL[creative.category]} • Nelore PO
             </p>
-          ) : null}
+            <p className="mt-0.5 truncate text-[15px] font-semibold tracking-tight">
+              {creative.title}
+            </p>
+          </div>
         </div>
-      </div>
-      <p className="relative mt-2 text-[10px] leading-relaxed text-white/75">
-        {creative.description}
-      </p>
-      <div className="relative mt-2 flex items-center justify-between gap-2">
-        <span className="text-[8px] uppercase tracking-[0.14em] text-white/50">
-          {creative.note ?? 'Marca em destaque'}
-        </span>
-        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-white/40 px-2 py-1 text-[9.5px] font-semibold text-white">
-          {creative.cta}
-          <ChevronRightIcon size={10} />
-        </span>
+        <p className="mt-2 line-clamp-2 text-[10px] leading-relaxed text-white/85">
+          {creative.description}
+        </p>
+        <div className="mt-2 flex items-end justify-between gap-2">
+          <p className="max-w-[55%] text-[8px] uppercase leading-relaxed tracking-[0.12em] text-white/65">
+            {creative.note ?? 'Simulação de anúncio'}
+          </p>
+          <span
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border bg-black/35 px-2.5 py-1.5 text-[9.5px] font-semibold text-white"
+            style={{ borderColor: accent }}
+          >
+            {creative.cta}
+            <ChevronRightIcon size={10} />
+          </span>
+        </div>
       </div>
     </div>
   );
