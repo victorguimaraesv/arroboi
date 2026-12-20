@@ -6,10 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "prebuild": "npm run brand",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit --pretty false",
     "preview": "vite preview --host 0.0.0.0",
-    "icons": "node scripts/generate-icons.mjs",
+    "brand": "node scripts/build-brand-assets.mjs",
     "ingest": "npm --prefix ingestion run ingest",
     "seed:sql": "tsx scripts/build-seed-sql.ts",
     "deploy": "npm run build && npx --yes wrangler@3.112.0 pages deploy dist --project-name=arroboi --branch=main --commit-dirty=true"

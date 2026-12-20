@@ -58,9 +58,9 @@ OpenAI-compatible, ele usa function calling com as mesmas três ferramentas:
 ### PWA
 
 `manifest.webmanifest` + `service-worker.js` (shell em cache + fallback offline
-honesto), ícones do Nelore no @ (192/512/maskable/apple-touch/favicon), botão
-**Instalar App** em Mais/Configurações e guia iOS (Compartilhar → Adicionar à Tela
-de Início).
+honesto), assets de marca gerados a partir do PNG oficial (192/512/maskable/apple-touch/favicon),
+botão **Instalar App** em Mais/Configurações e guia iOS (Compartilhar → Adicionar à
+Tela de Início).
 
 ### Splash screen e créditos
 
@@ -71,9 +71,17 @@ de Início).
   trocar de aba/rota, mas aparece ao abrir o PWA em uma nova sessão. Respeita
   `prefers-reduced-motion`.
 - O crédito também aparece no rodapé do feed e em **Mais / Configurações**.
-- **Asset do logo:** a splash carrega `/brand/arroboi-logo.png`. Para usar o arquivo
-  original do logo (PNG 1024×1024), basta **substituir esse arquivo mantendo o nome** —
-  splash, preload e cache do service worker já apontam para ele, sem mudar código.
+- **Marca oficial (bitmap, sem SVG):** o símbolo é exatamente o PNG enviado pelo autor:
+  - `brand/arroboi-logo-source.png` — arquivo original 1024×1024
+    (sha256 `973fedae…86783c5`), preservado sem edição.
+  - `public/brand/arroboi-logo-dark.png` / `arroboi-logo-light.png` — mesma arte do
+    arquivo oficial; só a matte branca externa virou transparência e a versão clara é o
+    negativo de luminância (nenhum traço redesenhado ou distorcido).
+  - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`,
+    `favicon.png` e `favicon.ico` são derivados por `npm run brand` (roda no `prebuild`).
+  - Header, splash e Mais renderizam `<img src="/brand/arroboi-logo-{dark|light}.png">`;
+    não existe componente/SVG do logo no código.
+  - Para trocar a arte: substitua `arroboi-logo-source.png` e rode `npm run brand`.
 
 ## Mapa do projeto
 
@@ -87,8 +95,8 @@ arroboi/
 │   └── hooks/        useOnlinePresence (Supabase), useSpeech, useInstallPrompt
 ├── database/         schema.sql, seed.sql (gerado), README
 ├── ingestion/        conectores BR/PY, normalizers, dedupe, scheduler, seeds, CLI
-├── public/           manifest, service-worker, ícones, mídia SVG grayscale
-├── scripts/          generate-icons, generate-media, build-seed-sql
+├── public/           manifest, service-worker, brand (PNG oficial + derivados), mídia SVG
+├── scripts/          build-brand-assets, generate-media, build-seed-sql
 └── .github/workflows/ingest.yml
 ```
 

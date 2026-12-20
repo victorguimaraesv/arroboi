@@ -15,11 +15,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Arroboi" />
-    <link rel="icon" type="image/svg+xml" href="/icons/arroboi-mark.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preload" as="image" href="/brand/arroboi-logo.png" />
     <style>
       html {
         background: #0a0a0a;
@@ -37,6 +36,12 @@
           if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', theme === 'light' ? '#FAFAFA' : '#0A0A0A');
+          // Pré-carrega exatamente a variante oficial usada no tema atual (sem inverter via CSS).
+          var logo = document.createElement('link');
+          logo.rel = 'preload';
+          logo.as = 'image';
+          logo.href = theme === 'light' ? '/brand/arroboi-logo-light.png' : '/brand/arroboi-logo-dark.png';
+          document.head.appendChild(logo);
         } catch (error) {
           /* mantém o padrão escuro */
         }
@@ -47,7 +52,7 @@
       property="og:description"
       content="Lotes de gado do Brasil e do Paraguai no mesmo lugar. Leilões ao vivo, venda direta, chat por lote e assistente de IA."
     />
-    <meta property="og:image" content="/icons/icon-512.png" />
+    <meta property="og:image" content="https://arroboi.pages.dev/brand/icon-512.png" />
     <meta property="og:type" content="website" />
   </head>
   <body>

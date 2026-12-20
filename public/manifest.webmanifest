@@ -14,19 +14,19 @@
   "categories": ["business", "shopping", "productivity"],
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "/brand/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/brand/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/maskable-512.png",
+      "src": "/brand/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -37,19 +37,19 @@
       "name": "Anunciar meu gado",
       "short_name": "Anunciar",
       "url": "/anunciar",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "Leilões ao vivo",
       "short_name": "Leilões",
       "url": "/leiloes",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "Assistente Arroboi IA",
       "short_name": "IA",
       "url": "/ia",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

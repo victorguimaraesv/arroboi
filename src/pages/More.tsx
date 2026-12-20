@@ -5,7 +5,7 @@ import { LocationSheet } from '../components/LocationSheet';
 import { InstallSheet } from '../components/InstallSheet';
 import { LegalNotice } from '../components/LegalNotice';
 import { Avatar } from '../components/PriceSparkline';
-import { NeloreMark } from '../components/Brand';
+import { BrandMark } from '../components/Brand';
 import { useAppState } from '../hooks/useAppState';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { setTheme } from '../lib/actions';
@@ -216,7 +216,7 @@ export default function More() {
 
         <section className="card mt-3 p-3">
           <div className="flex items-center gap-2">
-            <NeloreMark size={26} />
+            <BrandMark size={26} />
             <div>
               <p className="text-[12px] font-semibold">Arroboi v1.0 (MVP)</p>
               <p className="text-[9.5px] text-muted">Leilões &amp; Mercado de Gado • BR/PY</p>

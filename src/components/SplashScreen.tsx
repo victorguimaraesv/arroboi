@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { BRAND_LOGO } from './Brand';
+import { useAppState } from '../hooks/useAppState';
 
 const SPLASH_KEY = 'arroboi.splash.v1';
 const HOLD_MS = 1350;
@@ -22,9 +24,10 @@ function shouldShowSplash(): boolean {
 }
 
 export function SplashScreen() {
+  const { theme } = useAppState();
   const [visible, setVisible] = useState(shouldShowSplash);
   const [fading, setFading] = useState(false);
-  const [src, setSrc] = useState('/brand/arroboi-logo.png');
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -63,12 +66,13 @@ export function SplashScreen() {
       }}
     >
       <img
-        src={src}
+        src={failed ? '/brand/icon-512.png' : BRAND_LOGO[theme]}
         alt="Arroboi — Nelore no @"
-        width={168}
-        height={168}
-        className="h-[168px] w-[168px] rounded-[32px] border border-line shadow-float"
-        onError={() => setSrc('/icons/icon-512.png')}
+        width={112}
+        height={112}
+        draggable={false}
+        className="h-28 w-28 select-none object-contain"
+        onError={() => setFailed(true)}
       />
 
       <p className="mt-7 max-w-[300px] text-center text-[14px] font-medium leading-relaxed text-ink">

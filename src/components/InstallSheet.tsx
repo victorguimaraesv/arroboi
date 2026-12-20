@@ -28,7 +28,7 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
     >
       <div className="space-y-3">
         <div className="flex items-center gap-3 rounded-xl border border-line p-3">
-          <img src="/icons/icon-192.png" alt="Ícone do Arroboi" className="h-12 w-12 rounded-xl" />
+          <img src="/brand/icon-192.png" alt="Ícone do Arroboi" className="h-12 w-12 rounded-xl" />
           <div>
             <p className="text-[12.5px] font-semibold">Arroboi</p>
             <p className="text-[10.5px] text-muted">Leilões &amp; Mercado de Gado</p>
