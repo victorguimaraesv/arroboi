@@ -4,9 +4,9 @@
  */
 import { File as NodeFile } from 'node:buffer';
 
-const globalScope = globalThis as typeof globalThis & { File?: typeof NodeFile };
+const globalScope = globalThis as typeof globalThis & { File?: typeof globalThis.File };
 if (typeof globalScope.File === 'undefined') {
-  globalScope.File = NodeFile;
+  globalScope.File = NodeFile as unknown as typeof globalThis.File;
 }
 
 export {};

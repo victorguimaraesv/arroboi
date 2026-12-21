@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-20T12:00:00.000Z",
+  "policy": {
+    "respect_robots_txt": true,
+    "terms_review_required": true,
+    "user_agent": "ArroboiBot/1.0 (+https://arroboi.pages.dev/robots)",
+    "offline_snapshots": true
+  },
+  "sources": [
+    {
+      "id": "programa-leiloes",
+      "name": "Programa Leilões",
+      "country": "BR",
+      "regions": ["MS", "MT", "GO"],
+      "kind": "html",
+      "url": "https://programa-leiloes.example.com.br/agenda",
+      "seed": "br/programa-leiloes.html",
+      "enabled": true
+    },
+    {
+      "id": "leiloeira-vale-parana",
+      "name": "Leiloeira Vale do Paraná",
+      "country": "BR",
+      "regions": ["MS", "PR"],
+      "kind": "html",
+      "url": "https://leiloeira-vale-parana.example.com.br/lotes",
+      "seed": "br/leiloeira-vale-parana.html",
+      "enabled": true
+    },
+    {
+      "id": "portal-pecuaria-br",
+      "name": "Portal Pecuária",
+      "country": "BR",
+      "regions": ["BR"],
+      "kind": "json",
+      "url": "https://portal-pecuaria.example.com.br/api/v1/animais?pais=BR",
+      "seed": "br/portal-pecuaria.json",
+      "enabled": true
+    },
+    {
+      "id": "regional-br-norte-mg-ne",
+      "name": "Portal Regional MG/Norte/Nordeste",
+      "country": "BR",
+      "regions": ["MG", "PA", "BA", "TO", "RO", "AC"],
+      "kind": "json",
+      "url": "https://regional.example.com.br/api/v1/lotes?uf=MG,PA,BA,TO",
+      "seed": "br/regional-portal.json",
+      "env_url": "ARROBOI_REGIONAL_SOURCE_URL",
+      "enabled": true
+    },
+    {
+      "id": "consignataria-del-este",
+      "name": "Consignataria del Este",
+      "country": "PY",
+      "regions": ["Alto Paraná", "Canindeyú"],
+      "kind": "html",
+      "url": "https://consignataria-del-este.example.com.py/remates",
+      "seed": "py/consignataria-del-este.html",
+      "enabled": true
+    },
+    {
+      "id": "ganadera-concepcion",
+      "name": "Ganadera Concepción",
+      "country": "PY",
+      "regions": ["Concepción", "Amambay"],
+      "kind": "json",
+      "url": "https://ganadera-concepcion.example.com.py/api/lotes",
+      "seed": "py/ganadera-concepcion.json",
+      "enabled": true
+    },
+    {
+      "id": "feria-concepcion",
+      "name": "Feria de Concepción",
+      "country": "PY",
+      "regions": ["Concepción"],
+      "kind": "html",
+      "url": "https://feria-concepcion.example.com.py/ferias",
+      "seed": "py/feria-concepcion.html",
+      "enabled": true
+    }
+  ]
+}

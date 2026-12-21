@@ -73,7 +73,7 @@ export default function More() {
     },
     {
       to: '/noticias',
-      label: 'Notícias da pecuária',
+      label: 'Notícias do Agro',
       hint: 'mercado e genética',
       Icon: InfoIcon,
     },

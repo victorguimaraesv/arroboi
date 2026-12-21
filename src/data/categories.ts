@@ -9,7 +9,7 @@ import type {
 export interface CategoryOption {
   key: LotCategory;
   label: string;
-  group: 'corte' | 'genetica';
+  group: 'corte' | 'genetica' | 'leite';
   genetic?: GeneticType;
 }
 
@@ -26,6 +26,7 @@ export const CATEGORY_OPTIONS: CategoryOption[] = [
   { key: 'touro', label: 'Touros', group: 'genetica', genetic: 'touro' },
   { key: 'matriz', label: 'Matrizes', group: 'genetica', genetic: 'matriz' },
   { key: 'semen', label: 'Sêmen', group: 'genetica', genetic: 'semen' },
+  { key: 'leite', label: 'Leite', group: 'leite' },
 ];
 
 export const CATEGORY_LABEL: Record<LotCategory, string> = CATEGORY_OPTIONS.reduce(

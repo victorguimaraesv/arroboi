@@ -15,6 +15,7 @@ export type QuickFilterKey =
   | 'matrizes'
   | 'semen'
   | 'genetica'
+  | 'leite'
   | 'pequenos';
 
 export const QUICK_FILTERS: { key: QuickFilterKey; label: string; countLabel?: string }[] = [
@@ -30,6 +31,7 @@ export const QUICK_FILTERS: { key: QuickFilterKey; label: string; countLabel?: s
   { key: 'matrizes', label: 'Matrizes' },
   { key: 'semen', label: 'Sêmen' },
   { key: 'genetica', label: 'Genética' },
+  { key: 'leite', label: 'Leite' },
   { key: 'pequenos', label: 'Pequenos Lotes' },
 ];
 
@@ -57,6 +59,8 @@ export function matchesQuickFilter(lot: Lot, key: QuickFilterKey): boolean {
       return lot.category === 'semen';
     case 'genetica':
       return GENETIC_CATEGORIES.has(lot.category);
+    case 'leite':
+      return lot.category === 'leite';
     case 'pequenos':
       return lot.category === 'pequeno_lote' || lot.quantity <= 35;
     default:

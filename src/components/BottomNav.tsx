@@ -10,6 +10,13 @@ const TABS = [
   { to: '/mais', label: 'Mais', Icon: MenuIcon, end: false },
 ];
 
+function scrollHomeToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.querySelectorAll<HTMLElement>('.scroll-area, main').forEach((element) => {
+    element.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
 export function BottomNav() {
   return (
     <nav
@@ -22,6 +29,7 @@ export function BottomNav() {
             <NavLink
               to={to}
               end={end}
+              onClick={to === '/' ? scrollHomeToTop : undefined}
               className={({ isActive }) =>
                 `flex flex-col items-center gap-1 rounded-xl py-1 transition-colors ${
                   isActive ? 'text-ink' : 'text-faint'

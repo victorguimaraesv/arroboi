@@ -1,3 +1,33 @@
+import sourcesFile from '../sources.json';
+
+export interface SourceDefinition {
+  id: string;
+  name: string;
+  country: 'BR' | 'PY';
+  regions: string[];
+  kind: 'html' | 'json' | 'spa';
+  url: string;
+  seed: string;
+  env_url?: string;
+  enabled: boolean;
+}
+
+export const SOURCE_CATALOG = sourcesFile as {
+  version: number;
+  policy: { respect_robots_txt: boolean; terms_review_required: boolean; user_agent: string; offline_snapshots: boolean };
+  sources: SourceDefinition[];
+};
+
+export function configuredSources(): SourceDefinition[] {
+  return SOURCE_CATALOG.sources
+    .filter((source) => source.enabled)
+    .map((source) =>
+      source.env_url && process.env[source.env_url]
+        ? { ...source, url: process.env[source.env_url] as string }
+        : source,
+    );
+}
+
 export const CURRENCY_TO_BRL = {
   BRL: Number(process.env.ARROBOI_BRL_RATE ?? 1),
   USD: Number(process.env.ARROBOI_USD_RATE ?? 5.45),

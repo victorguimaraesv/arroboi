@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BOOST_PLANS, type BoostPlan } from '../data/sponsors';
-import { boostLot, trackLead } from '../lib/actions';
-import { useToast } from './Toast';
-import { CheckIcon, TagIcon } from './Icons';
+import { BOOST_PLANS, type PricePlan } from '../data/sponsors';
+import { PixCheckoutSheet } from './PixCheckoutSheet';
+import { ChevronRightIcon, TagIcon } from './Icons';
+
+const VISIBLE_PLANS = BOOST_PLANS.filter((plan) =>
+  ['anuncio_comum', 'destaque_lote', 'comprador_7', 'comprador_15'].includes(plan.id),
+);
 
 /**
- * Planos de visibilidade do anúncio. O Destaque Avulso ativa o selo localmente
- * nesta pré-venda; a assinatura apenas registra interesse, sem checkout nem
- * cobrança/escrow dentro do Arroboi.
+ * Planos de visibilidade do anúncio. Os planos pagos abrem Pix; no sandbox o
+ * usuário simula a aprovação e a ativação local é registrada no sino.
  */
 export function BoostPlans({
   lotId,
@@ -19,69 +21,51 @@ export function BoostPlans({
   onBoost?: () => void;
   className?: string;
 }) {
-  const toast = useToast();
-  const [interested, setInterested] = useState<string | null>(null);
-
-  const handle = (plan: BoostPlan) => {
-    trackLead('boost_interest', { lotId: lotId ?? null });
-    if (plan.mode === 'local_boost' && lotId) {
-      boostLot(lotId, 7);
-      toast.show('Destaque ativado por 7 dias. Pré-venda sem cobrança no app.');
-      onBoost?.();
-      return;
-    }
-    setInterested(plan.id);
-    toast.show('Interesse na assinatura registrado. Nenhuma cobrança foi feita.');
-  };
+  const [checkoutPlan, setCheckoutPlan] = useState<PricePlan | null>(null);
+  const plans = lotId ? VISIBLE_PLANS.filter((plan) => plan.mode === 'pix') : VISIBLE_PLANS;
 
   return (
     <div className={`space-y-2 ${className}`}>
-      {BOOST_PLANS.map((plan) => {
-        const localWithoutLot = plan.mode === 'local_boost' && !lotId;
-        const done = interested === plan.id;
-        return (
-          <div key={plan.id} className="rounded-xl border border-line bg-surface p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[11.5px] font-semibold">{plan.name}</p>
-                <p className="mt-0.5 text-[9.5px] text-muted">
-                  {plan.priceLabel} • {plan.cadence}
-                </p>
-              </div>
-              <span className="rounded border border-line px-1.5 py-0.5 text-[8px] uppercase tracking-wide text-muted">
-                {plan.mode === 'interest' ? 'pré-venda' : 'destaque'}
-              </span>
+      {plans.map((plan) => (
+        <div key={plan.id} className="rounded-xl border border-line bg-surface p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[11.5px] font-semibold">{plan.name}</p>
+              <p className="mt-0.5 text-[9.5px] text-muted">
+                {plan.priceLabel} • {plan.cadence}
+              </p>
             </div>
-            <p className="mt-1.5 text-[10px] leading-relaxed text-muted">{plan.summary}</p>
-            {localWithoutLot ? (
-              <Link to="/anunciar" className="btn-secondary mt-2 w-full text-[10.5px]">
-                <TagIcon size={12} /> Publicar anúncio para destacar
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handle(plan)}
-                disabled={done}
-                className={`mt-2 w-full text-[10.5px] ${done ? 'btn-secondary' : 'btn-primary'}`}
-              >
-                {done ? (
-                  <>
-                    <CheckIcon size={12} /> Interesse registrado
-                  </>
-                ) : (
-                  <>
-                    <TagIcon size={12} /> {plan.cta}
-                  </>
-                )}
-              </button>
-            )}
+            <span className="rounded border border-line px-1.5 py-0.5 text-[8px] uppercase tracking-wide text-muted">
+              {plan.mode === 'free' ? 'grátis' : 'Pix'}
+            </span>
           </div>
-        );
-      })}
+          <p className="mt-1.5 text-[10px] leading-relaxed text-muted">{plan.summary}</p>
+          {plan.mode === 'free' ? (
+            <Link to="/anunciar" className="btn-secondary mt-2 w-full text-[10.5px]">
+              <TagIcon size={12} /> {plan.cta}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCheckoutPlan(plan)}
+              className="btn-primary mt-2 w-full text-[10.5px]"
+            >
+              <TagIcon size={12} /> {plan.cta} <ChevronRightIcon size={10} />
+            </button>
+          )}
+        </div>
+      ))}
       <p className="px-1 text-[9px] leading-relaxed text-faint">
-        Pré-venda de visibilidade. O Arroboi não intermedeia pagamento de lotes, escrow, GTA ou
-        SENACSA; a ativação local não gera cobrança.
+        Planos pagos via Pix com liberação automática via webhook; sem credenciais Mercado Pago, o
+        checkout abre em modo sandbox/simulação, sem cobrança.
       </p>
+      <PixCheckoutSheet
+        open={Boolean(checkoutPlan)}
+        onClose={() => setCheckoutPlan(null)}
+        plan={checkoutPlan}
+        lotId={lotId}
+        onActivated={onBoost}
+      />
     </div>
   );
 }

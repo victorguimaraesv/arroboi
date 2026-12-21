@@ -35,7 +35,7 @@ create table if not exists public.lots (
   category text not null check (category in (
     'bezerro', 'desmama', 'boi_gordo', 'novilho', 'novilha',
     'vaca_invernada', 'touro_po', 'touro', 'matriz', 'semen',
-    'confinamento', 'pequeno_lote'
+    'leite', 'confinamento', 'pequeno_lote'
   )),
   category_label text not null,
   breed text not null default 'Nelore',
@@ -229,6 +229,39 @@ create table if not exists public.alerts (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.notifications (
+  id text primary key default gen_random_uuid()::text,
+  profile_id text not null,
+  title text not null,
+  body text not null default '',
+  kind text not null default 'system' check (kind in ('auction', 'price', 'message', 'system')),
+  lot_id text references public.lots (id) on delete set null,
+  read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_profile_idx on public.notifications (profile_id, created_at desc);
+
+create table if not exists public.pix_charges (
+  id text primary key,
+  profile_id text not null,
+  plan_id text not null,
+  lot_id text references public.lots (id) on delete set null,
+  amount_brl numeric(14, 2) not null check (amount_brl > 0),
+  status text not null default 'pending' check (status in ('pending', 'paid', 'expired', 'failed')),
+  mode text not null default 'production' check (mode in ('production', 'sandbox')),
+  provider text not null default 'mercadopago',
+  provider_payment_id text,
+  qr_code text,
+  qr_code_base64 text,
+  ticket_url text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+
+create index if not exists pix_charges_profile_idx on public.pix_charges (profile_id, created_at desc);
+
 create table if not exists public.ingestion_runs (
   id text primary key default gen_random_uuid()::text,
   connector_name text not null,
@@ -250,18 +283,21 @@ create index if not exists ingestion_runs_started_idx on public.ingestion_runs (
 -- ---------------------------------------------------------------------------
 create table if not exists public.news (
   id text primary key,
+  slug text not null unique,
   title text not null,
   summary text not null,
-  theme text not null check (theme in ('mercado', 'genetica', 'sanidade', 'leiloes', 'pracas', 'clima')),
+  theme text not null check (theme in ('mercado', 'genetica', 'sanidade', 'leiloes', 'pracas', 'clima', 'leite', 'tecnologia')),
   country_code text not null default 'ALL' check (country_code in ('BR', 'PY', 'ALL')),
   source_name text not null,
   source_url text,
   published_at timestamptz not null default now(),
   reading_minutes integer not null default 2,
+  body text not null default '',
   is_demo boolean not null default true
 );
 
 create index if not exists news_published_idx on public.news (published_at desc);
+create index if not exists news_slug_idx on public.news (slug);
 
 -- ============================================================================
 -- FUNÇÕES E TRIGGERS
@@ -490,6 +526,8 @@ alter table public.price_history enable row level security;
 alter table public.ad_banners enable row level security;
 alter table public.lead_events enable row level security;
 alter table public.alerts enable row level security;
+alter table public.notifications enable row level security;
+alter table public.pix_charges enable row level security;
 alter table public.ingestion_runs enable row level security;
 alter table public.news enable row level security;
 
@@ -608,6 +646,19 @@ create policy alerts_insert on public.alerts for insert to authenticated
 create policy alerts_update on public.alerts for update to authenticated
   using (profile_id = auth.uid()::text) with check (profile_id = auth.uid()::text);
 create policy alerts_delete on public.alerts for delete to authenticated
+  using (profile_id = auth.uid()::text);
+
+-- Notificações do sino: cada usuário lê/edita as próprias; o backend grava via service_role.
+drop policy if exists notifications_read on public.notifications;
+drop policy if exists notifications_update on public.notifications;
+create policy notifications_read on public.notifications for select to authenticated
+  using (profile_id = auth.uid()::text);
+create policy notifications_update on public.notifications for update to authenticated
+  using (profile_id = auth.uid()::text) with check (profile_id = auth.uid()::text);
+
+-- Pix: o usuário só vê as próprias cobranças; criação/confirmação é do backend.
+drop policy if exists pix_charges_read on public.pix_charges;
+create policy pix_charges_read on public.pix_charges for select to authenticated
   using (profile_id = auth.uid()::text);
 
 -- Ingestão: diagnóstico apenas para admin.

@@ -1,6 +1,6 @@
 import './polyfills';
 import { CONNECTORS, findConnector } from './connectors';
-import { CONFIG, hasSupabase } from './config';
+import { CONFIG, configuredSources, hasSupabase } from './config';
 import { runIngestion } from './core/run';
 import { rootLogger } from './core/logger';
 
@@ -87,7 +87,7 @@ async function main(): Promise<void> {
   rootLogger.info(
     `modo=${CONFIG.offline ? 'offline (snapshots)' : 'online'} · dryRun=${
       options.dryRun ? 'sim' : 'não'
-    } · supabase=${hasSupabase() ? 'configurado' : 'ausente'} · conectores=${selected
+    } · supabase=${hasSupabase() ? 'configurado' : 'ausente'} · fontes=${configuredSources().length} · conectores=${selected
       .map((connector) => connector.name)
       .join(', ')}`,
   );

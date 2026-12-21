@@ -294,9 +294,10 @@ class ArroboiStore {
       let convsOk = true;
       let messagesOk = true;
       let alerts = this.state.alerts;
+      let notifications = this.state.notifications;
 
       if (authId) {
-        const [likesRes, convsRes, alertsRes] = await Promise.all([
+        const [likesRes, convsRes, alertsRes, notificationsRes] = await Promise.all([
           client.from('lot_likes').select('lot_id').eq('profile_id', authId),
           client
             .from('conversations')
@@ -310,9 +311,18 @@ class ArroboiStore {
             .eq('profile_id', authId)
             .order('created_at', { ascending: false })
             .limit(100),
+          client
+            .from('notifications')
+            .select('*')
+            .eq('profile_id', authId)
+            .order('created_at', { ascending: false })
+            .limit(100),
         ]);
         if (!alertsRes.error) {
           alerts = (alertsRes.data as unknown as Alert[] | null) ?? [];
+        }
+        if (!notificationsRes.error) {
+          notifications = (notificationsRes.data as unknown as AppNotification[] | null) ?? [];
         }
         convsOk = !convsRes.error;
         liked = ((likesRes.data as { lot_id?: string }[] | null) ?? []).reduce<
@@ -369,6 +379,7 @@ class ArroboiStore {
           liked,
           comments: groupedComments,
           alerts,
+          notifications,
           conversations: convsOk ? conversations : this.state.conversations,
           messages: messagesOk ? groupedMessages : this.state.messages,
           banners: bannersRes.error

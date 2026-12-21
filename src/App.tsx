@@ -15,6 +15,7 @@ import ProfilePage from './pages/Profile';
 import Saved from './pages/Saved';
 import Alerts from './pages/Alerts';
 import News from './pages/News';
+import NewsArticle from './pages/NewsArticle';
 import Commercial from './pages/Commercial';
 import { useAppState } from './hooks/useAppState';
 import { store } from './lib/store';
@@ -88,6 +89,7 @@ function Shell() {
           <Route path="/salvos" element={<Saved />} />
           <Route path="/alertas" element={<Alerts />} />
           <Route path="/noticias" element={<News />} />
+          <Route path="/noticias/:slug" element={<NewsArticle />} />
           <Route path="/comercial" element={<Commercial />} />
           <Route
             path="*"

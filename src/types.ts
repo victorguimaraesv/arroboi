@@ -16,6 +16,7 @@ export type LotCategory =
   | 'touro'
   | 'matriz'
   | 'semen'
+  | 'leite'
   | 'confinamento'
   | 'pequeno_lote';
 
@@ -260,10 +261,13 @@ export type NewsTheme =
   | 'sanidade'
   | 'leiloes'
   | 'pracas'
-  | 'clima';
+  | 'clima'
+  | 'leite'
+  | 'tecnologia';
 
 export interface NewsItem {
   id: string;
+  slug: string;
   title: string;
   summary: string;
   theme: NewsTheme;
@@ -272,6 +276,7 @@ export interface NewsItem {
   source_url?: string;
   published_at: string;
   reading_minutes: number;
+  body: string[];
   is_demo: boolean;
 }
 

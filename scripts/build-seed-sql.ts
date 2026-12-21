@@ -212,15 +212,15 @@ on conflict (id) do nothing;
 
 chunks.push('-- Notícias da pecuária (conteúdo local/demo)');
 chunks.push(
-  `insert into public.news (id, title, summary, theme, country_code, source_name, source_url, published_at, reading_minutes, is_demo)
+  `insert into public.news (id, slug, title, summary, theme, country_code, source_name, source_url, published_at, reading_minutes, body, is_demo)
 values
 ${NEWS.map(
   (item) =>
-    `  (${q(item.id)}, ${text(item.title)}, ${text(item.summary)}, ${q(item.theme)}, ${q(
-      item.country_code,
-    )}, ${text(item.source_name)}, ${q(item.source_url)}, ${ts(item.published_at)}, ${n(
-      item.reading_minutes,
-    )}, ${b(item.is_demo)})`,
+    `  (${q(item.id)}, ${q(item.slug)}, ${text(item.title)}, ${text(item.summary)}, ${q(
+      item.theme,
+    )}, ${q(item.country_code)}, ${text(item.source_name)}, ${q(item.source_url)}, ${ts(
+      item.published_at,
+    )}, ${n(item.reading_minutes)}, ${text(item.body.join('\n\n'))}, ${b(item.is_demo)})`,
 ).join(',\n')}
 on conflict (id) do nothing;
 `,

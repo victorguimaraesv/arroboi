@@ -5,10 +5,12 @@ import { useAppState } from '../hooks/useAppState';
 import { useToast } from '../components/Toast';
 import { Avatar } from '../components/PriceSparkline';
 import { LegalNotice } from '../components/LegalNotice';
-import { setLotActive, boostLot, trackLead, updateProfile } from '../lib/actions';
+import { setLotActive, updateProfile } from '../lib/actions';
 import { statesFor } from '../lib/geo';
 import { formatMoney } from '../lib/format';
 import { BoostPlans } from '../components/BoostPlans';
+import { PixCheckoutSheet } from '../components/PixCheckoutSheet';
+import { PRICING_PLANS, type PricePlan } from '../data/sponsors';
 import { ChevronLeftIcon, ChevronRightIcon, HeartIcon, TagIcon } from '../components/Icons';
 
 const TYPES: ProfileType[] = ['produtor', 'comprador', 'corretor', 'leiloeira'];
@@ -26,6 +28,8 @@ export default function ProfilePage() {
   const [farm, setFarm] = useState(state.me.farm_name ?? '');
   const [whatsapp, setWhatsapp] = useState(state.me.whatsapp ?? '');
   const [bio, setBio] = useState(state.me.bio ?? '');
+  const [checkoutPlan, setCheckoutPlan] = useState<PricePlan | null>(null);
+  const [checkoutLotId, setCheckoutLotId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (window.location.hash === '#anuncios') {
@@ -211,13 +215,14 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => {
-                      boostLot(lot.id, 7);
-                      trackLead('boost_interest', { lotId: lot.id });
-                      toast.show('Destaque ativado por 7 dias. Pré-venda sem cobrança.');
+                      setCheckoutLotId(lot.id);
+                      setCheckoutPlan(
+                        PRICING_PLANS.find((plan) => plan.id === 'destaque_lote') ?? null,
+                      );
                     }}
                     className="rounded-lg border border-line-strong px-2 py-1 text-[9px] font-semibold"
                   >
-                    {lot.is_featured ? 'Renovar +7d' : 'Destacar 7d'}
+                    {lot.is_featured ? 'Renovar +15d' : 'Destacar 15d'}
                   </button>
                 </div>
               </li>
@@ -280,6 +285,15 @@ export default function ProfilePage() {
           <LegalNotice variant="footer" />
         </div>
       </main>
+      <PixCheckoutSheet
+        open={Boolean(checkoutPlan)}
+        onClose={() => {
+          setCheckoutPlan(null);
+          setCheckoutLotId(undefined);
+        }}
+        plan={checkoutPlan}
+        lotId={checkoutLotId}
+      />
     </>
   );
 }

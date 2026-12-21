@@ -8,8 +8,8 @@ export function NewsStrip() {
     <section className="card mt-3 p-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-[12px] font-semibold">Notícias da pecuária</p>
-          <p className="text-[9px] text-faint">Mercado, genética, sanidade e leilões</p>
+          <p className="text-[12px] font-semibold">Notícias do Agro</p>
+          <p className="text-[9px] text-faint">Mercado, genética, leite e tecnologia</p>
         </div>
         <Link to="/noticias" className="text-[10px] font-medium underline underline-offset-2">
           Ver todas
@@ -19,7 +19,7 @@ export function NewsStrip() {
         {items.map((item) => (
           <Link
             key={item.id}
-            to={`/noticias?tema=${item.theme}`}
+            to={`/noticias/${item.slug}`}
             className="rounded-xl border border-line bg-surface-2 px-2.5 py-2"
           >
             <p className="text-[10.5px] font-semibold leading-snug">{item.title}</p>

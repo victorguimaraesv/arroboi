@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CountryCode, LotCategory, SourceType } from '../types';
 import { Header } from '../components/Header';
@@ -8,6 +8,7 @@ import { useToast } from '../components/Toast';
 import { MediaImage } from '../components/MediaImage';
 import { BoostPlans } from '../components/BoostPlans';
 import { createLot } from '../lib/actions';
+import { fileToDataUrl, MAX_LOT_PHOTO_BYTES, uploadLotPhoto } from '../lib/storage';
 import { PLACES, statesFor } from '../lib/geo';
 import {
   CATEGORY_OPTIONS,
@@ -17,17 +18,7 @@ import {
 import { CheckIcon } from '../components/Icons';
 
 const CATEGORIES = CATEGORY_OPTIONS;
-const BREEDS = ['Nelore', 'Brangus', 'Braford', 'Brahman', 'Anelorado', 'Cruzado'];
-const MEDIA = [
-  '/media/nelore-bezerros-01.webp',
-  '/media/nelore-lote-01.webp',
-  '/media/bezerros-01.webp',
-  '/media/nelore-vacas-02.webp',
-  '/media/nelore-touro-01.webp',
-  '/media/touros-brahman-01.webp',
-  '/media/confinamento-01.webp',
-  '/media/novilhas-angus-01.webp',
-];
+const BREEDS = ['Nelore', 'Girolando', 'Gir', 'Brangus', 'Braford', 'Brahman', 'Anelorado', 'Cruzado'];
 
 export default function CreateLot() {
   const state = useAppState();
@@ -53,7 +44,9 @@ export default function CreateLot() {
   const [farm, setFarm] = useState(state.me.farm_name ?? '');
   const [whatsapp, setWhatsapp] = useState(state.me.whatsapp ?? '');
   const [sourceType, setSourceType] = useState<SourceType>('venda_direta');
-  const [media, setMedia] = useState(MEDIA[0]);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [healthNotes, setHealthNotes] = useState('GTA emitida, exames negativos, vacinação em dia.');
   const [error, setError] = useState<string | null>(null);
   const [registration, setRegistration] = useState('');
@@ -64,6 +57,30 @@ export default function CreateLot() {
   const [semenBull, setSemenBull] = useState('');
   const [semenType, setSemenType] = useState<'convencional' | 'sexado'>('convencional');
   const [semenShipping, setSemenShipping] = useState(true);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+
+  const acceptPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Escolha um arquivo de imagem (JPG, PNG, WebP).');
+      return;
+    }
+    if (file.size > MAX_LOT_PHOTO_BYTES) {
+      setError('A foto deve ter no máximo 8 MB.');
+      return;
+    }
+    setError(null);
+    setPhotoFile(file);
+    setPhotoPreview(await fileToDataUrl(file));
+  };
+
+  const clearPhoto = () => {
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    if (cameraRef.current) cameraRef.current.value = '';
+    if (galleryRef.current) galleryRef.current.value = '';
+  };
 
   const isSemen = category === 'semen';
   const isMatriz = category === 'matriz';
@@ -86,9 +103,13 @@ export default function CreateLot() {
   );
   const categoryLabel = CATEGORIES.find((item) => item.key === category)?.label ?? 'Lote';
 
-  const submit = () => {
+  const submit = async () => {
     if (title.trim().length < 8) {
       setError('Dê um título claro com pelo menos 8 caracteres.');
+      return;
+    }
+    if (!photoFile || !photoPreview) {
+      setError('Adicione uma foto do lote pela galeria ou câmera. Não usamos foto de estoque.');
       return;
     }
     if (!Number.isFinite(quantity) || quantity < 1 || quantity > 1000) {
@@ -116,38 +137,46 @@ export default function CreateLot() {
       return;
     }
     setError(null);
-    const lot = createLot({
-      title,
-      description,
-      category,
-      categoryLabel,
-      breed,
-      sex,
-      quantity,
-      avgWeightKg: isSemen ? 1 : weight,
-      ageMonths: isSemen ? 1 : age,
-      price,
-      currency,
-      priceUnit,
-      countryCode: country,
-      state: uf,
-      city,
-      farmName: farm,
-      whatsapp,
-      sourceType,
-      mediaUrl: media,
-      healthNotes,
-      geneticType: isTouro ? 'touro' : isMatriz ? 'matriz' : isSemen ? 'semen' : undefined,
-      registration: isTouro ? registration.trim() || undefined : undefined,
-      reproductiveStatus: isMatriz ? reproductiveStatus : undefined,
-      dgNote: isMatriz ? dgNote.trim() || undefined : undefined,
-      semenBull: isSemen ? semenBull.trim() : undefined,
-      semenType: isSemen ? semenType : undefined,
-      semenDoses: isSemen ? quantity : undefined,
-      semenShipping: isSemen ? semenShipping : undefined,
-    });
-    setCreatedId(lot.id);
-    toast.show('Anúncio publicado. Grátis, sem comissão sobre a venda.');
+    setPhotoBusy(true);
+    try {
+      const mediaUrl = await uploadLotPhoto(photoFile);
+      const lot = createLot({
+        title,
+        description,
+        category,
+        categoryLabel,
+        breed,
+        sex,
+        quantity,
+        avgWeightKg: isSemen ? 1 : weight,
+        ageMonths: isSemen ? 1 : age,
+        price,
+        currency,
+        priceUnit,
+        countryCode: country,
+        state: uf,
+        city,
+        farmName: farm,
+        whatsapp,
+        sourceType,
+        mediaUrl,
+        healthNotes,
+        geneticType: isTouro ? 'touro' : isMatriz ? 'matriz' : isSemen ? 'semen' : undefined,
+        registration: isTouro ? registration.trim() || undefined : undefined,
+        reproductiveStatus: isMatriz ? reproductiveStatus : undefined,
+        dgNote: isMatriz ? dgNote.trim() || undefined : undefined,
+        semenBull: isSemen ? semenBull.trim() : undefined,
+        semenType: isSemen ? semenType : undefined,
+        semenDoses: isSemen ? quantity : undefined,
+        semenShipping: isSemen ? semenShipping : undefined,
+      });
+      setCreatedId(lot.id);
+      toast.show('Anúncio publicado. Grátis, sem comissão sobre a venda.');
+    } catch {
+      setError('Não foi possível processar a foto. Tente outra imagem.');
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   if (createdId) {
@@ -173,14 +202,14 @@ export default function CreateLot() {
             >
               Ver meu anúncio
             </button>
-            <div className="mt-4 text-left">
-              <p className="text-[11px] font-semibold">Destaque seu anúncio</p>
-              <p className="mt-0.5 text-[9.5px] leading-relaxed text-muted">
-                Opcional. O selo DESTAQUE sobe o lote no feed; a assinatura é pré-venda e não
-                cobra nada dentro do app.
-              </p>
-              <BoostPlans lotId={createdId} className="mt-2" />
-            </div>
+        <div className="mt-4 text-left">
+          <p className="text-[11px] font-semibold">Destaque seu anúncio</p>
+          <p className="mt-0.5 text-[9.5px] leading-relaxed text-muted">
+            Opcional. O selo DESTAQUE sobe o lote no feed. Pagamento por Pix com liberação
+            automática; sem credenciais, o checkout abre em sandbox e não cobra nada.
+          </p>
+          <BoostPlans lotId={createdId} className="mt-2" />
+        </div>
             <button
               type="button"
               onClick={() => {
@@ -538,27 +567,65 @@ export default function CreateLot() {
         </section>
 
         <section className="card mt-3 space-y-2.5 p-3">
-          <Field label="Foto do lote">
-            <div className="grid grid-cols-3 gap-1.5">
-              {MEDIA.map((url) => (
+          <Field label="Foto do lote (obrigatória)">
+            <input
+              ref={galleryRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => void acceptPhoto(event.target.files?.[0])}
+            />
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(event) => void acceptPhoto(event.target.files?.[0])}
+            />
+            {photoPreview ? (
+              <div className="relative overflow-hidden rounded-xl border border-line">
+                <MediaImage
+                  src={photoPreview}
+                  alt="Prévia da foto do lote"
+                  className="aspect-[4/3] w-full object-cover"
+                />
                 <button
-                  key={url}
                   type="button"
-                  onClick={() => setMedia(url)}
-                  className={`overflow-hidden rounded-lg border ${
-                    media === url ? 'border-ink' : 'border-line'
-                  }`}
-                  aria-pressed={media === url}
+                  onClick={clearPhoto}
+                  className="absolute right-2 top-2 rounded-full border border-white/60 bg-black/60 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur"
                 >
-                  <MediaImage
-                    src={url}
-                    alt="Mídia do lote"
-                    loading="lazy"
-                    className="aspect-[4/3] w-full object-cover"
-                  />
+                  Remover
                 </button>
-              ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-line-strong px-3 py-5 text-center">
+                <p className="text-[11px] font-semibold">Adicione uma foto real do lote</p>
+                <p className="mt-1 text-[9.5px] leading-relaxed text-muted">
+                  Não usamos foto de estoque. Tire na hora ou escolha da galeria.
+                </p>
+              </div>
+            )}
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => galleryRef.current?.click()}
+                className="btn-secondary text-[10.5px]"
+              >
+                Escolher da galeria
+              </button>
+              <button
+                type="button"
+                onClick={() => cameraRef.current?.click()}
+                className="btn-secondary text-[10.5px]"
+              >
+                Tirar foto na hora
+              </button>
             </div>
+            <p className="mt-1 text-[8.5px] leading-relaxed text-faint">
+              JPG, PNG ou WebP até 8 MB. Com Supabase conectado, o arquivo vai para o bucket
+              lot-media; no modo local, fica como prévia neste dispositivo.
+            </p>
           </Field>
 
           <Field label="Sanidade / documentação">
@@ -588,8 +655,13 @@ export default function CreateLot() {
           </p>
         ) : null}
 
-        <button type="button" onClick={submit} className="btn-primary mt-3 w-full py-3 text-[13px]">
-          Publicar grátis
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={photoBusy}
+          className="btn-primary mt-3 w-full py-3 text-[13px] disabled:opacity-60"
+        >
+          {photoBusy ? 'Enviando foto…' : 'Publicar grátis'}
         </button>
 
         <p className="mt-2 px-1 text-[10px] leading-relaxed text-faint">

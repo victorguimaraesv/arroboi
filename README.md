@@ -1,8 +1,8 @@
 # Arroboi — Leilões & Mercado de Gado (MVP)
 
 Marketplace binacional **Brasil + Paraguai** de pecuária: “OLX do gado” + agregador de
-leilões, com chat por lote, curtidas/comentários, perfil, alertas, publicidade e destaque
-em pré-venda, e **Assistente Arroboi IA** com ferramentas reais.
+leilões, com chat por lote, curtidas/comentários, perfil, alertas, publicidade, kits,
+checkout Pix e destaque de anúncios, além do **Assistente Arroboi IA** com ferramentas reais.
 
 - **Frontend/PWA:** React 18 + TypeScript + Vite + Tailwind, identidade monocromática P&B
   no app e criativo publicitário colorido, modo escuro (padrão) e claro, layout mobile-first
@@ -11,8 +11,9 @@ em pré-venda, e **Assistente Arroboi IA** com ferramentas reais.
   do gado de corte, com filtros e campos próprios.
 - **Feed dinâmico:** filtros combináveis (categoria, modalidade, faixa de preço, praça/raio) e
   ordenação por recentes, valor, views ou engajamento; blocos de genética e notícias.
-- **Notícias da pecuária:** mercado, genética, sanidade, leilões, praças e clima, com filtro
-  por tema. O conteúdo local é sinalizado como demonstrativo até ligar uma fonte real.
+- **Notícias do Agro:** mercado, genética, leite, tecnologia, sanidade, leilões, praças e
+  clima, com filtros BR/PY e leitura completa em `/noticias/:slug`; curadoria local
+  sinalizada como demonstrativa até ligar uma fonte editorial real.
 - **Leilão ao vivo:** transmissão oficial quando configurada; sem URL válida, o app mostra
   fallback honesto e contato da leiloeira (nunca link `#` ou `example.com`).
 - **WhatsApp direto:** botão contextual no card/detalhe com lote, categoria/genética, praça,
@@ -38,8 +39,8 @@ npm run build      # dist/ (Cloudflare Pages)
 npm run typecheck
 ```
 
-Sem `.env`, o app abre com o catálogo local (22 lotes binacionais, incluindo touros,
-matrizes e sêmen, notícias demonstrativas, conversas e histórico) para desenvolvimento
+Sem `.env`, o app abre com o catálogo local (26 lotes binacionais, incluindo touros,
+matrizes, sêmen e leite, notícias demonstrativas, conversas e histórico) para desenvolvimento
 offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
 
 ### Supabase (Ao Vivo)
@@ -53,6 +54,12 @@ offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
    - opcional: `VITE_SUPABASE_BUCKET=lot-media`
 4. `npm run build`. O app passa a ler/escrever no Postgres; falhas de rede caem no
    fallback local sem expor badge de demo.
+5. Pix/mercado: publique `supabase/functions/pix-checkout` e `pix-webhook` e configure
+   `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` e
+   `SUPABASE_SERVICE_ROLE_KEY` nos secrets das funções. O webhook deve apontar para
+   `.../functions/v1/pix-webhook`.
+6. E-mail comercial opcional: publique `commercial-inquiry` e configure `RESEND_API_KEY`,
+   `COMMERCIAL_EMAIL_TO` e `COMMERCIAL_EMAIL_FROM`; sem isso, o app usa `mailto:`.
 
 **RLS:** leitura pública só da vitrine (`lots.is_active`, comentários visíveis, banners,
 preços); escrita, favoritos, alertas, perfil e chat exigem `auth.uid()`; diagnóstico de
@@ -117,13 +124,13 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
   de preço (≈BRL) e ordenação (recentes, menor/maior valor, views, engajamento). A praça/raio
   continua no seletor de localização.
 - O feed intercala lotes, slot de **publicidade** (no máximo 1 a cada 6 lotes), bloco de
-  **Notícias da pecuária** e uma faixa de **Genética em destaque**.
-- `/noticias` tem filtro por tema (mercado, genética, sanidade, leilões, praças, clima) e
-  aviso explícito de **conteúdo demonstrativo** até conectar uma fonte editorial real.
+  **Notícias do Agro** e uma faixa de **Genética em destaque**.
+- `/noticias` tem filtros de país (Todos/BR/PY), temas (incluindo **Leite** e **Tecnologia**)
+  e leitura completa em `/noticias/:slug`, com fonte, data, tempo e link externo quando houver.
 
 ### Monetização, publicidade e destaque
 
-- `src/data/sponsors.ts` centraliza os criativos e planos. Slots: `feed_inline`,
+- `src/data/sponsors.ts` centraliza os criativos e a tabela de preços. Slots: `feed_inline`,
   `lot_detail_banner`, `auction_header` e `commercial_card`, com estética de marca e
   `data-sponsor-slot` para QA; o criativo de exemplo usa arte SVG própria.
 - O feed mostra no máximo **1 banner a cada 6 lotes** (posições 6, 12, 18...), com opção
@@ -131,11 +138,34 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
   arte SVG 16:6 dedicada, com brasão **FG** e louros, verde-campo/dourado/creme e badge
   **EXEMPLO / FICTÍCIO** bem visível; nenhuma foto de lote é reutilizada.
 - Cards “Sua empresa aqui” para leiloeiras, confinamentos, frete e nutrição mineral levam
-  ao **mídia kit** em `/comercial`, com formatos e formulário de interesse.
-- No fluxo de **Anunciar** e no **Perfil** do anunciante há **Destaque Avulso** (ativa o
-  selo DESTAQUE por 7 dias localmente) e **Assinatura Destaque no Topo** (pré-venda:
-  registra interesse, sem checkout/cobrança). O Arroboi não cobra escrow nem intermedeia
-  pagamento de lote, GTA ou SENACSA.
+  ao **mídia kit** em `/comercial`, com tabela de preços e contato direto por
+  **WhatsApp 5567998303131** e **arroboi.brasil@gmail.com** (mailto + Edge Function
+  opcional).
+- Tabela: Anúncio Comum **grátis**; Destaque de Lote **R$ 59/15 dias**; Comprador
+  **R$ 39/7 dias** e **R$ 69/15 dias**; Kits **R$ 149/dia**, **R$ 490/semana**,
+  **R$ 1.290/mês**, **R$ 11.900/ano**; Master **R$ 3.900/mês** ou **R$ 39.000/ano**.
+- **Pix:** `supabase/functions/pix-checkout` cria a cobrança no Mercado Pago e
+  `pix-webhook` confirma `approved`, ativa o destaque no lote e grava notificação no sino.
+  Sem `MERCADO_PAGO_ACCESS_TOKEN`/Supabase, a UI declara **sandbox/simulação** e permite
+  testar a ativação sem cobrança. O Arroboi não usa escrow nem intermedeia pagamento de lote.
+
+### Fotos do anúncio
+
+- O fluxo **Anunciar** não pré-seleciona foto de estoque. Exige foto real da galeria
+  (`accept="image/*"`) ou câmera (`capture="environment"`), com preview, remoção e limite
+  de 8 MB.
+- Com Supabase, a imagem é enviada para o bucket `lot-media` na pasta do `auth.uid()`;
+  sem credenciais, fica como data URL local para o anúncio funcionar offline.
+
+### Notícias e ingestão
+
+- O seed local e `database/seed.sql` têm **8 pautas completas** (BR/PY, mercado, genética,
+  leite, tecnologia, sanidade e bem-estar), com `body`, `slug` e fonte.
+- A ingestão roda com `ARROBOI_OFFLINE=1` sobre snapshots; `ingestion/sources.json` lista
+  fontes BR/PY (incluindo MG, Norte, Nordeste e Paraguai), respeita `robots.txt`/termos,
+  normaliza moeda/praça, deduplica por `source_hash` e grava `ingestion_runs`.
+- Novas fontes podem entrar por JSON (`ingestion/sources.json`) ou por variável de ambiente
+  (`ARROBOI_REGIONAL_SOURCE_URL`), sem quebrar a execução offline.
 
 ### Leilão ao vivo e WhatsApp
 
@@ -215,10 +245,10 @@ arroboi/
 | IA com override explícito de país/UF/cidade | `lib/ai.ts`, `pages/AiChat.tsx` |
 | Curtir/comentar com contadores reais e anti-spam | `lib/actions.ts`, `CommentsSheet` |
 | Chat por lote com respostas rápidas, bloqueio e denúncia | `pages/Messages.tsx` |
-| Anúncio grátis (1 a 1000+ cabeças) + destaque/assinatura em pré-venda | `pages/CreateLot.tsx`, `BoostPlans` |
+| Anúncio grátis (1 a 1000+ cabeças) + destaque/comprador via Pix | `pages/CreateLot.tsx`, `BoostPlans` |
 | Views deduplicadas por sessão/dia | `increment_lot_view` (RPC) |
 | Monetização (slots de marca, banners, leads e destaque) | `data/sponsors.ts`, `SponsorSlot`, `BoostPlans` |
-| Mídia kit e pré-venda de assinatura | `pages/Commercial.tsx`, `/comercial` |
+| Mídia kit, tabela de preços e checkout Pix | `pages/Commercial.tsx`, `PixCheckoutSheet`, `/comercial` |
 | Ingestão agendada | `ingestion/`, `.github/workflows/ingest.yml` |
 
 ## Scripts úteis
@@ -238,11 +268,11 @@ servidas localmente em `/media/...`; os créditos/licenças estão em
 - `npm run typecheck` (frontend) e `tsc --noEmit` (ingestion) sem erros.
 - `npm run build` gerando `dist/`.
 - QA automatizado headless (Chromium): feed, curtir, comentar, trocar praça para PY,
-  detalhe do lote, modal de lance, IA com ferramentas, tema claro, publicar anúncio,
-  chat com resposta rápida, filtro de leilões, genética/notícias e monetização — sem
-  erros de console. Execução final: **36/36 OK** (8 monetização + 11 genética + 17
-  refatoração).
-- Ingestão offline: 6 conectores, 14 lotes válidos, 4 descartes por regra de qualidade
+  detalhe do lote, modal de lance, IA com ferramentas, tema claro, publicar anúncio com
+  foto, chat, filtros, notícias completas, Pix sandbox, comercial e cobertura MG/Norte/
+  Nordeste/PY — sem erros de console. Execução final: **44/44 OK** (9 comercial/Pix/foto
+  + 7 notícias/cobertura/scroll + 11 genética + 17 refatoração).
+- Ingestão offline: 7 conectores, 18 lotes válidos, 4 descartes por regra de qualidade
   e log JSON por execução.
 
 ## Limites conhecidos (MVP)

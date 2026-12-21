@@ -1,5 +1,6 @@
 import type {
   Alert,
+  AppNotification,
   Conversation,
   CountryCode,
   LeadEventType,
@@ -169,7 +170,7 @@ export function createLot(input: NewLotInput): Lot {
     farm_name: input.farmName || me.farm_name,
     source_type: input.sourceType,
     origin: 'usuario',
-    media_urls: [input.mediaUrl || '/media/fallback-gado.webp'],
+    media_urls: input.mediaUrl ? [input.mediaUrl] : [],
     video_url: input.videoUrl,
     health_notes: input.healthNotes,
     is_featured: false,
@@ -547,6 +548,36 @@ export function removeAlert(alertId: string): void {
   if (supabase) {
     void runRemote(async (client) => {
       await client.from('alerts').delete().eq('id', alertId);
+    });
+  }
+}
+
+export function addNotification(
+  title: string,
+  body: string,
+  kind: AppNotification['kind'] = 'system',
+  lotId?: string,
+): void {
+  const notification: AppNotification = {
+    id: uid('notification'),
+    title,
+    body,
+    kind,
+    lot_id: lotId,
+    created_at: nowIso(),
+    read: false,
+  };
+  store.setState({ notifications: [notification, ...store.state.notifications] });
+  if (supabase) {
+    void runRemote(async (client, uidValue) => {
+      await client.from('notifications').insert({
+        id: notification.id,
+        profile_id: uidValue,
+        title,
+        body,
+        kind,
+        lot_id: lotId ?? null,
+      });
     });
   }
 }
