@@ -19,7 +19,7 @@ export interface SponsorCreative {
   category: SponsorCategory;
   countryCode: CountryCode | 'ALL';
   monogram: string;
-  visual: 'photo_color' | 'house';
+  visual: 'brand_banner' | 'house';
   image?: string;
   imageAlt?: string;
   accent?: string;
@@ -54,15 +54,15 @@ export const FAZENDA_GUIMARAES: SponsorCreative = {
   advertiser: 'Fazenda Guimarães',
   title: 'Fazenda Guimarães',
   description:
-    'Nelore PO, matrizes e lida de verdade. Um exemplo fictício de como a sua marca ocupa o feed com foto real e legenda de marca.',
+    'Nelore PO, matrizes e lida de verdade. Uma marca de exemplo com brasão próprio, sem foto de lote e com leitura limpa no mobile.',
   cta: 'Quero um banner assim',
   href: '/comercial?plano=feed_inline&exemplo=fazenda-guimaraes',
   category: 'fazenda',
   countryCode: 'BR',
   monogram: 'FG',
-  visual: 'photo_color',
-  image: '/media/nelore-touro-01.webp',
-  imageAlt: 'Touro Nelore em pasto, fotografia colorida',
+  visual: 'brand_banner',
+  image: '/media/banner-fazenda-guimaraes.svg',
+  imageAlt: 'Banner ilustrado da Fazenda Guimarães, com brasão FG, louros e tipografia em verde, dourado e creme',
   accent: '#d6a84f',
   badge: 'EXEMPLO / FICTÍCIO',
   note: 'Simulação — não é anúncio de venda.',

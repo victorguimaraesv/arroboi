@@ -125,11 +125,11 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 
 - `src/data/sponsors.ts` centraliza os criativos e planos. Slots: `feed_inline`,
   `lot_detail_banner`, `auction_header` e `commercial_card`, com estética de marca e
-  `data-sponsor-slot` para QA; o criativo de exemplo usa foto real colorida.
+  `data-sponsor-slot` para QA; o criativo de exemplo usa arte SVG própria.
 - O feed mostra no máximo **1 banner a cada 6 lotes** (posições 6, 12, 18...), com opção
-  de **ocultar anúncios nesta sessão**. O banner de exemplo **Fazenda Guimarães** usa
-  foto real colorida, gradiente escuro apenas na base/legenda, monograma **FG** dourado e
-  badge **EXEMPLO / FICTÍCIO** bem visível.
+  de **ocultar anúncios nesta sessão**. O banner de exemplo **Fazenda Guimarães** usa uma
+  arte SVG 16:6 dedicada, com brasão **FG** e louros, verde-campo/dourado/creme e badge
+  **EXEMPLO / FICTÍCIO** bem visível; nenhuma foto de lote é reutilizada.
 - Cards “Sua empresa aqui” para leiloeiras, confinamentos, frete e nutrição mineral levam
   ao **mídia kit** em `/comercial`, com formatos e formulário de interesse.
 - No fluxo de **Anunciar** e no **Perfil** do anunciante há **Destaque Avulso** (ativa o

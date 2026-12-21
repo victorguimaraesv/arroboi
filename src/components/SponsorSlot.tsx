@@ -141,63 +141,38 @@ export function SponsorSlot({
         </button>
       </div>
       <SponsorLink creative={creative} onClick={handleClick} className="block">
-        {creative.visual === 'photo_color' ? (
-          <ColorPhotoCreative creative={creative} />
+        {creative.visual === 'brand_banner' ? (
+          <BrandBannerCreative creative={creative} />
         ) : (
           <HouseCreative creative={creative} />
         )}
       </SponsorLink>
+      {creative.visual === 'brand_banner' ? (
+        <div className="flex items-center justify-end border-t border-line px-3 py-1.5">
+          <SponsorLink
+            creative={creative}
+            onClick={handleClick}
+            className="inline-flex items-center gap-0.5 text-[9.5px] font-semibold underline-offset-2 hover:underline"
+          >
+            {creative.cta} <ChevronRightIcon size={10} />
+          </SponsorLink>
+        </div>
+      ) : null}
     </aside>
   );
 }
 
-function ColorPhotoCreative({ creative }: { creative: SponsorCreative }) {
-  const accent = creative.accent ?? '#d6a84f';
+function BrandBannerCreative({ creative }: { creative: SponsorCreative }) {
   return (
-    <div className="relative min-h-[188px] overflow-hidden bg-[#171717]">
+    <div className="aspect-[16/6] w-full overflow-hidden bg-[#0f2418]">
       <img
-        src={creative.image ?? '/media/nelore-touro-01.webp'}
-        alt={creative.imageAlt ?? creative.title}
+        src={creative.image ?? '/media/banner-fazenda-guimaraes.svg'}
+        alt={creative.imageAlt ?? 'Banner da Fazenda Guimarães'}
+        width={960}
+        height={360}
         loading="eager"
-        className="absolute inset-0 h-full w-full object-cover"
+        className="block h-full w-full object-cover"
       />
-      <div className="absolute inset-x-0 bottom-0 h-[72%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
-      <div className="relative flex min-h-[188px] flex-col justify-end p-3 text-white">
-        <div className="flex items-center gap-2.5">
-          <span
-            className="sponsor-monogram flex h-11 w-11 shrink-0 items-center justify-center bg-black/45 text-[15px] font-bold tracking-tight"
-            style={{ borderColor: accent, color: accent }}
-          >
-            {creative.monogram}
-          </span>
-          <div className="min-w-0">
-            <p
-              className="text-[8px] font-semibold uppercase tracking-[0.18em]"
-              style={{ color: accent }}
-            >
-              {CATEGORY_LABEL[creative.category]} • Nelore PO
-            </p>
-            <p className="mt-0.5 truncate text-[15px] font-semibold tracking-tight">
-              {creative.title}
-            </p>
-          </div>
-        </div>
-        <p className="mt-2 line-clamp-2 text-[10px] leading-relaxed text-white/85">
-          {creative.description}
-        </p>
-        <div className="mt-2 flex items-end justify-between gap-2">
-          <p className="max-w-[55%] text-[8px] uppercase leading-relaxed tracking-[0.12em] text-white/65">
-            {creative.note ?? 'Simulação de anúncio'}
-          </p>
-          <span
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border bg-black/35 px-2.5 py-1.5 text-[9.5px] font-semibold text-white"
-            style={{ borderColor: accent }}
-          >
-            {creative.cta}
-            <ChevronRightIcon size={10} />
-          </span>
-        </div>
-      </div>
     </div>
   );
 }
