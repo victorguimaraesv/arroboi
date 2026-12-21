@@ -69,7 +69,9 @@ O schema aplica:
   histórico de preços.
 - **Escrita autenticada (`auth.uid()`):** anúncios (`owner_profile_id`), perfil
   (`id`), favoritos (`profile_id`), comentários (`author_id`), alertas (`profile_id`),
-  leads (`profile_id`) e chat (`buyer_id`/`participant_id` + `sender_id`).
+  leads (`profile_id`), notificações (`profile_id`) e chat (`buyer_id`/`participant_id` + `sender_id`).
+- **Pix:** `pix_charges` só é lida pelo próprio perfil; criação/confirmação é feita pelas
+  Edge Functions com `service_role` e webhook Mercado Pago.
 - **Admin:** `ingestion_runs` e leitura de `lead_events` exigem
   `app_metadata.role = "admin"` (função `public.is_admin()`).
 - **Ingestão:** usa `service_role` no job/CLI, nunca a anon key no navegador.
