@@ -16,7 +16,7 @@ import { formatDateTime, timeAgo } from '../lib/format';
 import { supabaseStatusLabel } from '../lib/supabase';
 import { store } from '../lib/store';
 import { supportWhatsAppUrl } from '../lib/whatsapp';
-import { OFFICIAL_EMAIL, officialMailtoUrl } from '../lib/commercial';
+import { OFFICIAL_EMAIL, OFFICIAL_WHATSAPP_MASKED, officialMailtoUrl } from '../lib/commercial';
 import {
   AlertIcon,
   ChevronRightIcon,
@@ -195,7 +195,7 @@ export default function More() {
             <span className="flex-1">
               <span className="block text-[12px] font-semibold">WhatsApp oficial</span>
               <span className="block text-[10px] text-muted">
-                (67) 99830-3131 • anúncio, leilão ou destaque
+                {OFFICIAL_WHATSAPP_MASKED} • canal oficial • anúncio, leilão ou destaque
               </span>
             </span>
             <ChevronRightIcon size={14} className="text-muted" />
@@ -227,7 +227,7 @@ export default function More() {
               },
               {
                 q: 'Como destaco um anúncio?',
-                a: 'Fale com a equipe no WhatsApp (67) 99830-3131 ou em arroboi.brasil@gmail.com. O destaque é combinado direto, sem cobrança no app.',
+                a: 'Fale com a equipe no WhatsApp oficial (canal direto no app) ou em arroboi.brasil@gmail.com. O destaque é combinado direto, sem cobrança no app.',
               },
               {
                 q: 'O que acontece com leilão encerrado?',

@@ -46,7 +46,6 @@ export default function NewsArticle() {
           <p className="mt-2 text-[9.5px] text-faint">
             {item.source_name} • {formatDateTime(item.published_at)} • {item.reading_minutes} min de
             leitura
-            {item.is_demo ? ' • conteúdo demonstrativo' : ''}
           </p>
 
           <div className="mt-4 space-y-3">
@@ -71,7 +70,7 @@ export default function NewsArticle() {
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-surface-2 p-2.5 text-[9.5px] leading-relaxed text-muted">
             <InfoIcon size={12} className="mt-0.5 shrink-0" />
             <span>
-              Conteúdo de curadoria local e demonstração editorial. Confirme números, condições
+              Curadoria Arroboi com base em fontes públicas do setor. Confirme números, condições
               sanitárias e documentos diretamente na fonte e com o vendedor/leiloeira.
             </span>
           </div>

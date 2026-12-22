@@ -7,6 +7,7 @@ import { Avatar } from '../components/PriceSparkline';
 import { LegalNotice } from '../components/LegalNotice';
 import { MediaImage } from '../components/MediaImage';
 import { ConnectionsSheet } from '../components/ConnectionsSheet';
+import { ImageCropSheet, type CropKind } from '../components/ImageCropSheet';
 import {
   deleteLot,
   deletePost,
@@ -96,6 +97,7 @@ export default function ProfilePage() {
   const [whatsappError, setWhatsappError] = useState('');
   const [busy, setBusy] = useState(false);
   const [connectionsOpen, setConnectionsOpen] = useState(false);
+  const [crop, setCrop] = useState<{ file: File; kind: CropKind } | null>(null);
   const avatarInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
@@ -134,13 +136,36 @@ export default function ProfilePage() {
       toast.show('Escolha uma imagem JPG/PNG/WebP de até 8 MB.');
       return;
     }
+    // Avatar e capa passam pelo editor de enquadramento antes do upload.
+    if (target === 'avatar' || target === 'cover') {
+      setCrop({ file, kind: target });
+      return;
+    }
     setBusy(true);
     try {
-      const url = await uploadImage(file, target === 'gallery' ? 'gallery' : 'perfil', 1400);
-      if (target === 'avatar') setAvatarUrl(url);
-      else if (target === 'cover') setCoverUrl(url);
-      else setPhotos((current) => [...current, url].slice(0, 12));
+      const url = await uploadImage(file, 'gallery', 1400);
+      setPhotos((current) => [...current, url].slice(0, 12));
       toast.show('Imagem comprimida e anexada. Salve o perfil para aplicar.');
+    } catch {
+      toast.show('Não foi possível processar a imagem.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Recebe o recorte já enquadrado pelo `ImageCropSheet`. */
+  const applyCrop = async (blob: Blob) => {
+    const kind = crop?.kind ?? 'avatar';
+    setCrop(null);
+    setBusy(true);
+    try {
+      const named = new File([blob], kind === 'avatar' ? 'avatar.jpg' : 'capa.jpg', {
+        type: 'image/jpeg',
+      });
+      const url = await uploadImage(named, 'perfil', kind === 'avatar' ? 800 : 1600);
+      if (kind === 'avatar') setAvatarUrl(url);
+      else setCoverUrl(url);
+      toast.show('Enquadramento aplicado. Salve o perfil para publicar.');
     } catch {
       toast.show('Não foi possível processar a imagem.');
     } finally {
@@ -1127,6 +1152,13 @@ export default function ProfilePage() {
         connected={connectedProfiles}
         suggestions={suggestions}
         onToast={(message) => toast.show(message)}
+      />
+      <ImageCropSheet
+        open={Boolean(crop)}
+        file={crop?.file ?? null}
+        kind={crop?.kind ?? 'avatar'}
+        onCancel={() => setCrop(null)}
+        onConfirm={(blob) => void applyCrop(blob)}
       />
     </>
   );

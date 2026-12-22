@@ -85,9 +85,9 @@ export function BrandLockup({ subtitle = 'Leilões & Mercado de Gado' }: { subti
   return (
     <div className="flex shrink-0 items-center gap-2">
       <BrandMark size={40} />
-      <div className="leading-none">
+      <div className="min-w-0 leading-none">
         <div className="text-[19px] font-bold tracking-tight">Arroboi</div>
-        <div className="mt-1 whitespace-nowrap text-[9px] tracking-wide text-muted">{subtitle}</div>
+        <div className="mt-1 truncate text-[9px] tracking-wide text-muted">{subtitle}</div>
       </div>
     </div>
   );

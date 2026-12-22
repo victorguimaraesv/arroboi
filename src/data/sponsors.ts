@@ -104,8 +104,8 @@ export function houseSlotForSegment(segment?: string | null): SponsorCreative | 
   );
 }
 
-/** Selo do banner master: deixa explícito que é vitrine/exemplo, não case real. */
-export const MASTER_BADGE = 'Patrocinador Master · Exemplo';
+/** Selo do banner master: identifica a vitrine comercial sem rótulo de demonstração. */
+export const MASTER_BADGE = 'Patrocinador Master';
 
 export interface MasterCreative {
   id: string;
@@ -123,9 +123,9 @@ export interface MasterCreative {
 }
 
 /**
- * Exemplos rotativos do banner de Patrocinador Master. Tudo é simulação de
- * vitrine (selo "EXEMPLO"); nada é vendido dentro do app — o CTA leva ao contato
- * oficial em `/comercial?intent=patrocinio`.
+ * Criativos rotativos do banner de Patrocinador Master. São peças de vitrine do
+ * próprio Arroboi; nada é vendido dentro do app — o CTA leva ao contato oficial
+ * em `/comercial?intent=patrocinio`.
  */
 export const MASTER_CREATIVES: MasterCreative[] = [
   {

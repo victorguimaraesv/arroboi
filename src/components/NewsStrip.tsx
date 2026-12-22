@@ -56,7 +56,7 @@ export function NewsStrip() {
         ))}
       </div>
       <p className="mt-2 text-[8.5px] text-faint">
-        Curadoria local até conectar uma fonte editorial real.
+        Curadoria Arroboi com base em fontes públicas do setor.
       </p>
     </section>
   );

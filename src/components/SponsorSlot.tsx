@@ -73,7 +73,7 @@ function SponsorLink({
 }
 
 /**
- * Banner de Patrocinador Master (vitrine/exemplo).
+ * Banner de Patrocinador Master (vitrine comercial do Arroboi).
  * Contraste invertido por tema via tokens `--ad-*`: no claro a superfície é
  * escura (#111214/#181A1F); no escuro ela vira clara (#F4F5F7/#FFFFFF).
  */
@@ -98,9 +98,9 @@ export function MasterSponsorBanner({ className = '' }: { className?: string }) 
   return (
     <aside
       className={`ad-master overflow-hidden rounded-2xl border ${className}`}
-      aria-label={`Patrocinador Master (exemplo): ${title}`}
+      aria-label={`Patrocinador Master: ${title}`}
       data-ad-surface="master"
-      data-master-example={example.id}
+      data-master-creative={example.id}
     >
       <div className="flex items-center justify-between gap-2 border-b border-ad-line px-3 py-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-ad-chip-line bg-ad-chip px-2 py-0.5 text-[7.5px] font-bold uppercase tracking-[0.14em] text-ad-chip-ink">
@@ -118,7 +118,7 @@ export function MasterSponsorBanner({ className = '' }: { className?: string }) 
           <BrandMark size={44} tone="inverse" className="mt-0.5" />
           <div className="min-w-0 flex-1">
             <p className="text-[7.5px] font-semibold uppercase tracking-[0.18em] text-ad-muted">
-              {eyebrow} • Exemplo
+              {eyebrow}
             </p>
             <p className="truncate text-[15px] font-bold leading-tight text-ad-ink">{title}</p>
             <p className="mt-1 text-[10.5px] font-medium leading-snug text-ad-ink">
@@ -150,7 +150,7 @@ export function MasterSponsorBanner({ className = '' }: { className?: string }) 
 
         <div
           role="tablist"
-          aria-label="Exemplos de patrocínio master"
+          aria-label="Criativos do patrocínio master"
           className="mt-2 flex flex-wrap gap-1"
         >
           {MASTER_CREATIVES.map((item, position) => {

@@ -325,7 +325,7 @@ export function localAnswer(params: {
     const themed = news.slice(0, 4);
     if (!themed.length) {
       return {
-        text: 'Ainda não tenho notícias conectadas a uma fonte real. O bloco de Notícias do app está com conteúdo local demonstrativo.',
+        text: 'Ainda não tenho notícias conectadas a uma fonte externa em tempo real. O bloco de Notícias do app usa a curadoria local do Arroboi.',
         toolCalls: [],
         lots: [],
         news: [],
@@ -334,7 +334,7 @@ export function localAnswer(params: {
     }
     return {
       text: [
-        'Notícias da pecuária (conteúdo local demonstrativo até conectar a fonte real):',
+        'Notícias da pecuária (curadoria local do Arroboi):',
         ...themed.map((item) => `• ${item.title} — ${item.summary}`),
         'Abra a aba Notícias para filtrar por mercado, genética, sanidade, leilões, praças e clima.',
       ].join('\n'),
@@ -629,7 +629,7 @@ const TOOL_SCHEMAS = [
     function: {
       name: 'search_news',
       description:
-        'Busca notícias locais da pecuária (mercado, genética, sanidade, leilões, praças, clima). O conteúdo é demonstrativo até conectar fonte real; avise isso.',
+        'Busca notícias locais da pecuária (mercado, genética, sanidade, leilões, praças, clima). O conteúdo é curadoria local do Arroboi; avise a origem.',
       parameters: {
         type: 'object',
         properties: {
@@ -748,7 +748,6 @@ function runTool(
       country_code: item.country_code,
       source_name: item.source_name,
       published_at: item.published_at,
-      is_demo: item.is_demo,
     }));
   }
   return { error: `ferramenta desconhecida: ${name}` };
@@ -890,7 +889,7 @@ function systemPrompt(location: LocationFilter, focusLot?: Lot, newsCount = 0): 
     '- Use SEMPRE as ferramentas antes de citar lotes, fretes ou médias. Nunca invente lotes, preços, distâncias ou números.',
     '- Cruze objetivo, caixa, prazo, área/pasto ou cocho, moeda e lotes do feed; compare cria, recria, engorda, confinamento e PO.',
     '- Reconheça touro, matriz (vazia/prenhe/parida) e sêmen (doses, doador, sexado/convencional) como categorias próprias.',
-    `- Existem ${newsCount} notícias locais no app; se o usuário perguntar por notícias/mercado/sanidade, use search_news e avise que o conteúdo é demonstrativo até conectar a fonte real.`,
+    `- Existem ${newsCount} notícias locais no app; se o usuário perguntar por notícias/mercado/sanidade, use search_news e avise que é curadoria local do Arroboi.`,
     '- Quando faltar um dado essencial (caixa, prazo, área/cocho, objetivo), faça uma pergunta objetiva antes de recomendar.',
     '- Deixe claro quando um número é estimativa ou referência do anúncio; não trate como garantia de preço.',
     '- Cite preço na moeda original do lote (BRL/USD/PYG) e informe distância em km quando disponível.',

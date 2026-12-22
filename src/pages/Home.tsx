@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { Lot } from '../types';
+import { Link, useNavigate } from 'react-router-dom';
+import type { Lot, SellerPost } from '../types';
 import { Header } from '../components/Header';
 import { SearchBar } from '../components/SearchBar';
 import { AssistantCard } from '../components/AssistantCard';
 import { QuickFilters, matchesQuickFilter, type QuickFilterKey } from '../components/QuickFilters';
 import { LotCard } from '../components/LotCard';
 import { PostCard } from '../components/PostCard';
+import { PostDetailSheet } from '../components/PostDetailSheet';
+import { useToast } from '../components/Toast';
 import { FeedAnnounceCard } from '../components/FeedAnnounceCard';
 import { PriceBoard } from '../components/PriceBoard';
 import { NewsStrip } from '../components/NewsStrip';
@@ -89,10 +91,12 @@ function GeneticStrip({
 export default function Home() {
   const state = useAppState();
   const navigate = useNavigate();
+  const toast = useToast();
   const [locationOpen, setLocationOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState<QuickFilterKey>('all');
   const [commentLot, setCommentLot] = useState<Lot | null>(null);
+  const [selectedPost, setSelectedPost] = useState<SellerPost | null>(null);
   const [filters, setFilters] = useState<FeedFilterState>(DEFAULT_FEED_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
   const [listening, setListening] = useState(false);
@@ -156,13 +160,23 @@ export default function Home() {
 
   /**
    * Ordem do feed: lote → lote → CTA de anunciar → lotes → cotações → genética
-   * → lotes → notícias. Com feed curto, os blocos entram no fim do fluxo para
-   * não desaparecerem.
+   * → lotes → notícias → lote → comunicados → restante. Com feed curto, os
+   * blocos entram no fim do fluxo para não desaparecerem.
    */
   const blocks = useMemo(
-    () => buildFeedBlocks(feed, { genetic: geneticLots.length > 0 }),
-    [feed, geneticLots.length],
+    () =>
+      feed.length
+        ? buildFeedBlocks(feed, {
+            genetic: geneticLots.length > 0,
+            posts: comunicados.length > 0,
+          })
+        : [],
+    [feed, geneticLots.length, comunicados.length],
   );
+
+  // Só existe "sem lotes" quando há filtro ativo de verdade (não é estado preso).
+  const hasActiveFilters =
+    Boolean(query.trim()) || chip !== 'all' || activeFilterCount(filters) > 0;
 
   return (
     <>
@@ -244,6 +258,28 @@ export default function Home() {
                 />
               );
             }
+            if (block.kind === 'posts') {
+              return (
+                <section key={`posts-${index}`} aria-label="Comunicados e avisos">
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <p className="text-[9.5px] uppercase tracking-wider text-faint">
+                      Comunicados e avisos
+                    </p>
+                    <span className="text-[9px] text-faint">{comunicados.length}</span>
+                  </div>
+                  <div className="mt-1.5 space-y-1.5">
+                    {comunicados.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        compact
+                        onOpen={() => setSelectedPost(post)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            }
             return <NewsStrip key={`news-${index}`} />;
           })}
         </div>
@@ -252,38 +288,31 @@ export default function Home() {
           <div className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center">
             <p className="text-[12.5px] font-semibold">Nenhum lote nesta combinação</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
-              Tente “Todos”, amplie o raio na praça ou peça ao Assistente Arroboi IA para buscar em
-              BR + PY.
+              {hasActiveFilters
+                ? 'Tente “Todos”, amplie o raio na praça ou peça ao Assistente Arroboi IA para buscar em BR + PY.'
+                : 'O catálogo está sincronizando. Publique um lote ou volte em instantes.'}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setChip('all');
-                setQuery('');
-              }}
-              className="btn-secondary mt-3 px-4 text-[11px]"
-            >
-              Limpar filtros
-            </button>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setChip('all');
+                  setQuery('');
+                  setFilters(DEFAULT_FEED_FILTERS);
+                }}
+                className="btn-secondary mt-3 px-4 text-[11px]"
+              >
+                Limpar filtros
+              </button>
+            ) : (
+              <Link to="/publicar" className="btn-primary mt-3 inline-flex px-4 text-[11px]">
+                Publicar meu gado
+              </Link>
+            )}
           </div>
         ) : null}
 
-        {/* Comunicados e avisos: posição secundária, cards compactos. */}
-        {comunicados.length ? (
-          <section className="mt-4" aria-label="Comunicados e avisos">
-            <div className="flex items-center justify-between gap-2 px-0.5">
-              <p className="text-[9.5px] uppercase tracking-wider text-faint">Comunicados e avisos</p>
-              <span className="text-[9px] text-faint">{comunicados.length}</span>
-            </div>
-            <div className="mt-1.5 space-y-1.5">
-              {comunicados.map((post) => (
-                <PostCard key={post.id} post={post} compact />
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        <CommercialSlots />
+        {feed.length ? <CommercialSlots /> : null}
 
         <div className="mt-4 space-y-2 pb-2">
           <p className="text-[9.5px] uppercase tracking-wider text-faint">
@@ -302,6 +331,11 @@ export default function Home() {
 
       <LocationSheet open={locationOpen} onClose={() => setLocationOpen(false)} />
       <CommentsSheet lot={commentLot} onClose={() => setCommentLot(null)} />
+      <PostDetailSheet
+        post={selectedPost}
+        onClose={() => setSelectedPost(null)}
+        onToast={(message) => toast.show(message)}
+      />
       <FeedFilterSheet
         open={filterOpen}
         onClose={() => setFilterOpen(false)}

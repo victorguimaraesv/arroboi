@@ -5,6 +5,11 @@
  */
 export const OFFICIAL_WHATSAPP = '5567998303131';
 export const OFFICIAL_WHATSAPP_LABEL = '(67) 99830-3131';
+/**
+ * Rótulo de exibição do canal oficial: a UI nunca imprime o número completo.
+ * O link/cópia continuam funcionando por baixo (helper `maskWhatsApp`).
+ */
+export const OFFICIAL_WHATSAPP_MASKED = '•••• 3131';
 export const OFFICIAL_EMAIL = 'arroboi.brasil@gmail.com';
 export const OFFICIAL_EMAIL_SUBJECT = 'Destaque / Patrocínio - Arroboi';
 

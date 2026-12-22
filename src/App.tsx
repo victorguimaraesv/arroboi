@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { ToastProvider } from './components/Toast';
+import { ToastProvider, useToast } from './components/Toast';
 import { BottomNav } from './components/BottomNav';
 import { AnnouncePill } from './components/AnnouncePill';
 import { SplashScreen } from './components/SplashScreen';
@@ -23,6 +23,7 @@ import Classifieds from './pages/Classifieds';
 import { useAppState } from './hooks/useAppState';
 import { store } from './lib/store';
 import { applyTheme, registerServiceWorker } from './lib/pwa';
+import { startReminderWatcher } from './lib/reminders';
 
 const PILL_HIDDEN = ['/ia', '/anunciar', '/publicar', '/mais', '/perfil', '/mensagens', '/salvos', '/alertas', '/noticias', '/comercial', '/grupos', '/classificados'];
 
@@ -59,6 +60,9 @@ function OfflineBanner() {
 function Shell() {
   const state = useAppState();
   const location = useLocation();
+  const toast = useToast();
+  const toastRef = useRef(toast.show);
+  toastRef.current = toast.show;
 
   useEffect(() => {
     const override = new URLSearchParams(location.search).get('theme');
@@ -68,6 +72,10 @@ function Shell() {
   useEffect(() => {
     void store.hydrate();
     registerServiceWorker();
+    // Lembretes vencidos avisam em qualquer rota (uma única instância global).
+    return startReminderWatcher((reminder) =>
+      toastRef.current(`Lembrete: ${reminder.title}`),
+    );
   }, []);
 
   const hidePill =

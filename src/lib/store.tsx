@@ -374,6 +374,9 @@ class ArroboiStore {
       const localUserLots = this.state.lots.filter(
         (lot) => lot.origin === 'usuario' && !remoteIds.has(lot.id),
       );
+      // O feed nunca fica vazio quando o Supabase responde sem lotes (tabela
+      // vazia, RLS ou erro silencioso): os lotes curados continuam no ar.
+      const seedFallback = SEED_LOTS.filter((lot) => !remoteIds.has(lot.id));
 
       const remoteProfiles = (profilesRes.data as unknown as Profile[] | null) ?? [];
       let me = this.state.me;
@@ -538,7 +541,7 @@ class ArroboiStore {
 
       this.setState(
         {
-          lots: [...localUserLots, ...remoteLots],
+          lots: [...localUserLots, ...remoteLots, ...seedFallback],
           profiles,
           me,
           liked,
@@ -657,7 +660,9 @@ class ArroboiStore {
     const localUserLots = this.state.lots.filter(
       (lot) => lot.origin === 'usuario' && !remoteIds.has(lot.id),
     );
-    this.setState({ lots: [...localUserLots, ...remoteLots] }, false);
+    // Mesma regra do hydrate: resultado remoto vazio não apaga o catálogo curado.
+    const seedFallback = SEED_LOTS.filter((lot) => !remoteIds.has(lot.id));
+    this.setState({ lots: [...localUserLots, ...remoteLots, ...seedFallback] }, false);
   }
 }
 

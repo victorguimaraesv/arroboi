@@ -797,7 +797,7 @@ export const SEED_LOTS: Lot[] = [
     origin: 'anuncio_direto',
     media_urls: [...MEDIA.semenNelore],
     genetic_type: 'semen',
-    semen_bull: 'Nelore PO — Touro Doador Exemplo',
+    semen_bull: 'Nelore PO — Touro Doador',
     semen_type: 'sexado',
     semen_doses: 500,
     semen_shipping: true,
@@ -1046,7 +1046,7 @@ export const SEED_LOTS: Lot[] = [
     description:
       'Vacas Girolando em lactação no Chaco Central, com guias e SENACSA em ordem. Preço em USD e negociação direta com a estância.',
   }),
-  // ---- Exemplos de ciclo de vida: não aparecem no feed (arquivados) ----
+  // ---- Casos de ciclo de vida: não aparecem no feed (arquivados) ----
   baseLot({
     id: 'lot_br_leilao_encerrado',
     title: '90 Bezerros Nelore • Leilão encerrado',
@@ -1077,7 +1077,7 @@ export const SEED_LOTS: Lot[] = [
     owner_name: 'Fazenda Remate Antigo',
     created_at: daysAgo(14),
     description:
-      'Exemplo de leilão já encerrado: fica fora da agenda principal e só aparece no histórico de encerrados.',
+      'Leilão já encerrado: fica fora da agenda principal e só aparece no histórico de encerrados.',
   }),
   baseLot({
     id: 'lot_br_venda_vencida',
@@ -1106,6 +1106,6 @@ export const SEED_LOTS: Lot[] = [
     created_at: daysAgo(95),
     expires_at: daysAgo(35),
     description:
-      'Exemplo de venda direta com validade expirada: some do feed por padrão e fica no histórico do perfil.',
+      'Venda direta com validade expirada: some do feed por padrão e fica no histórico do perfil.',
   }),
 ];

@@ -23,8 +23,8 @@ const SOURCE = {
 };
 
 /**
- * Conteúdo local estruturado. `is_demo: true` é exibido na UI até existir
- * uma fonte editorial real conectada (RSS/API/WordPress etc.).
+ * Conteúdo local estruturado da curadoria Arroboi — a fonte editorial externa
+ * (RSS/API/WordPress) ainda não está conectada.
  */
 export const NEWS: NewsItem[] = [
   {
@@ -45,7 +45,6 @@ export const NEWS: NewsItem[] = [
       'A rastreabilidade também ganha peso comercial. Guias, SENACSA e histórico sanitário precisam estar organizados para não travar a janela de embarque. A digitalização não substitui a documentação oficial: ela organiza o que a fazenda já precisa cumprir.',
       'Para o produtor brasileiro que negocia com o Paraguai, a leitura é comparar custo de dieta, praça, câmbio e logística antes de olhar apenas o preço da arroba. A tecnologia só ajuda quando o dado é usado para corrigir o manejo — não para maquiar resultado.',
     ],
-    is_demo: true,
   },
   {
     id: 'news-py-cambio-fronteira',
@@ -65,7 +64,6 @@ export const NEWS: NewsItem[] = [
       'Do lado brasileiro, a comparação correta inclui GTA, exames, frete e eventual valor de reposição. Não existe “preço de fronteira” isolado do custo de colocar o animal na fazenda. O Arroboi não emite GTA nem SENACSA; a conferência é feita entre as partes e a leiloeira/consignatária.',
       'A recomendação prática é montar uma planilha simples por lote: moeda, câmbio, frete, documentação, prazo e condição sanitária. Com esses cinco campos, a comparação entre Pedro Juan Caballero, Ponta Porã, Dourados e Campo Grande fica mais honesta.',
     ],
-    is_demo: true,
   },
   {
     id: 'news-br-semen-alta',
@@ -85,7 +83,6 @@ export const NEWS: NewsItem[] = [
       'O mercado também se sofistica. Catálogos trazem DEPs, índices econômicos, avaliação genômica e informações de adaptação ao clima. A escolha passa a considerar o sistema de produção — cria, recria, engorda ou leite — em vez de olhar apenas o preço da dose.',
       'Para quem está começando, a recomendação é comprar de central registrada, conferir validade e cadeia de frio, e discutir o acasalamento com assistência técnica. O Arroboi mostra doador, tipo de sêmen e envio em botijão no anúncio; a decisão genética é do produtor e do seu técnico.',
     ],
-    is_demo: true,
   },
   {
     id: 'news-br-genomica-leite',
@@ -105,7 +102,6 @@ export const NEWS: NewsItem[] = [
       'O custo por avaliação cai quando o genótipo é incorporado à rotina do rebanho. O produtor consegue descartar candidatos com menor potencial e investir em fêmeas que combinam produção com longevidade. A genômica não substitui pesagem, controle leiteiro e escrituração: ela organiza a decisão.',
       'Para a fazenda de leite, o recado é prático: antes de comprar sêmen ou touro, olhe o índice da raça, a confiabilidade da avaliação e o ambiente em que a genética será usada. Genética cara sem manejo adequado não vira litros de leite.',
     ],
-    is_demo: true,
   },
   {
     id: 'news-br-geneplus-fiv',
@@ -125,7 +121,6 @@ export const NEWS: NewsItem[] = [
       'Marcadores moleculares e estudos de edição genética, incluindo abordagens com CRISPR, investigam características de adaptação térmica, eficiência e saúde. A aplicação comercial ainda é regulada e precisa de validação; o pecuarista deve separar pesquisa de promessa de catálogo.',
       'O caminho prático continua sendo medir o rebanho: pesagem, reprodução, sanidade e desempenho em pasto ou confinamento. A genética de ponta é uma alavanca, não um atalho para compensar manejo ruim.',
     ],
-    is_demo: true,
   },
   {
     id: 'news-br-bem-estar-embarque',
@@ -145,7 +140,6 @@ export const NEWS: NewsItem[] = [
       'A marcação a fogo é tema de debate. Alternativas como identificação eletrônica, brincos e ferros a frio reduzem dor e estresse, além de facilitar rastreabilidade. A escolha depende de exigência de mercado, legislação e custo de implantação.',
       'Para o comprador de lote, vale perguntar como foi o embarque e se há registro de hematomas. Boas práticas não são apenas bem-estar: são qualidade de carne, produtividade e reputação comercial.',
     ],
-    is_demo: true,
   },
   {
     id: 'news-br-boi-gordo-escala',
@@ -164,7 +158,6 @@ export const NEWS: NewsItem[] = [
       'No curto prazo, o produtor acompanha oferta de boi terminado, preço do bezerro de reposição e custo de alimentação. No médio prazo, a decisão é de planejamento: vender mais cedo, segurar o lote ou investir em terminação depende de fluxo de caixa e qualidade da pastagem.',
       'A leitura regional evita conclusão apressada. Uma praça com frigorífico próximo e estrada boa pode pagar menos por arroba e ainda ser mais rentável. O Arroboi reúne lotes e contatos, mas a negociação, o pagamento e a documentação são fechados diretamente entre as partes.',
     ],
-    is_demo: true,
   },
   {
     id: 'news-br-touros-deps-ceip',
@@ -184,6 +177,5 @@ export const NEWS: NewsItem[] = [
       'Leia o índice da raça e o objetivo do sistema. Para cria, fertilidade e facilidade de parto pesam mais; para engorda, ganho e acabamento ganham importância. Para leite, produção, persistência e saúde do úbere entram na conta. Comprar pelo maior número do catálogo é uma armadilha comum.',
       'No remate, pergunte pela avaliação genética, condições de pagamento, frete e garantia sanitária. O Arroboi mostra registro e informações do lote; a decisão zootécnica deve ser feita com o técnico e com os dados da sua fazenda.',
     ],
-    is_demo: true,
   },
 ];

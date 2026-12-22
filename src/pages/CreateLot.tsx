@@ -244,7 +244,7 @@ export default function CreateLot() {
       return;
     }
     if (whatsapp.trim() && !isValidWhatsApp(whatsapp)) {
-      setError('WhatsApp inválido. Use DDI + DDD + número (ex.: 5567998303131).');
+      setError('WhatsApp inválido. Use DDI + DDD + número, só dígitos.');
       return;
     }
     setError(null);
@@ -390,7 +390,7 @@ export default function CreateLot() {
               <TagIcon size={13} /> Quero destacar (WhatsApp)
             </a>
             <p className="mt-2 text-[9px] leading-relaxed text-faint">
-              Destaque é opcional e combinado direto com a equipe no WhatsApp (67) 99830-3131.
+              Destaque é opcional e combinado direto com a equipe no canal oficial do WhatsApp.
             </p>
             <button
               type="button"
@@ -911,7 +911,7 @@ export default function CreateLot() {
               value={whatsapp}
               onChange={(event) => setWhatsapp(event.target.value)}
               className="field"
-              placeholder="5567998303131"
+              placeholder="DDI + DDD + número"
               inputMode="tel"
             />
             <span className="mt-1 block text-[9px] leading-relaxed text-faint">

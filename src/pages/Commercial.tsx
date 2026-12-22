@@ -5,8 +5,8 @@ import { LegalNotice } from '../components/LegalNotice';
 import { useToast } from '../components/Toast';
 import {
   OFFICIAL_EMAIL,
-  OFFICIAL_WHATSAPP,
   OFFICIAL_WHATSAPP_LABEL,
+  OFFICIAL_WHATSAPP_MASKED,
   highlightMailtoUrl,
   highlightWhatsAppUrl,
   type ContactIntent,
@@ -109,7 +109,7 @@ export default function Commercial() {
             <div className="min-w-0 flex-1">
               <p className="text-[12px] font-semibold">WhatsApp oficial</p>
               <p className="text-[10.5px] text-muted">
-                {OFFICIAL_WHATSAPP_LABEL} • resposta em horário comercial
+                {OFFICIAL_WHATSAPP_MASKED} • canal oficial, resposta em horário comercial
               </p>
             </div>
           </div>
@@ -138,8 +138,8 @@ export default function Commercial() {
           <div className="mt-2 flex items-center gap-2 rounded-xl border border-line px-2.5 py-2">
             <InfoIcon size={13} className="shrink-0 text-muted" />
             <p className="text-[9.5px] leading-relaxed text-muted">
-              Link padronizado: <span className="font-mono">wa.me/{OFFICIAL_WHATSAPP}</span> — sem
-              espaços, traços ou parênteses.
+              O link do WhatsApp é gerado automaticamente pelo botão. O número não fica exposto na
+              tela — use <strong>Abrir WhatsApp</strong> ou <strong>Copiar número</strong>.
             </p>
           </div>
         </section>

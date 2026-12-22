@@ -3,15 +3,23 @@ import { Avatar } from './PriceSparkline';
 import { MediaImage } from './MediaImage';
 import { normalizeWhatsApp } from '../lib/whatsapp';
 import { timeAgo, countryLabel } from '../lib/format';
-import { WhatsAppIcon } from './Icons';
+import { ChevronRightIcon, WhatsAppIcon } from './Icons';
 import { trackLead } from '../lib/actions';
 
 /**
  * Aviso/comunicado do vendedor: não é lote, não tem preço e não entra em filtro
- * de categoria. No feed aparece em modo `compact` (posição secundária), sem
- * disputar espaço com os lotes.
+ * de categoria. No feed aparece em modo `compact` (posição secundária) e abre
+ * o detalhe com lembrete via `onOpen`.
  */
-export function PostCard({ post, compact = false }: { post: SellerPost; compact?: boolean }) {
+export function PostCard({
+  post,
+  compact = false,
+  onOpen,
+}: {
+  post: SellerPost;
+  compact?: boolean;
+  onOpen?: () => void;
+}) {
   const phone = normalizeWhatsApp(post.author_whatsapp);
   const hasPhone = Boolean(phone);
   const message = encodeURIComponent(
@@ -26,25 +34,33 @@ export function PostCard({ post, compact = false }: { post: SellerPost; compact?
         aria-label={`Comunicado de ${post.author_name}`}
       >
         <div className="flex items-start gap-2">
-          {media ? (
-            <MediaImage
-              src={media}
-              alt={post.title}
-              loading="lazy"
-              className="h-12 w-16 shrink-0 rounded-lg object-cover"
-            />
-          ) : (
-            <Avatar name={post.author_name} country={post.country_code} size={32} />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[9px] text-muted">
-              Comunicado • {post.author_name} • {timeAgo(post.created_at)}
-            </p>
-            <p className="truncate text-[11px] font-semibold leading-snug">{post.title}</p>
-            <p className="mt-0.5 line-clamp-2 text-[9.5px] leading-relaxed text-muted">
-              {post.body}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={onOpen}
+            className="flex min-w-0 flex-1 items-start gap-2 text-left"
+          >
+            {media ? (
+              <MediaImage
+                src={media}
+                alt={post.title}
+                loading="lazy"
+                className="h-12 w-16 shrink-0 rounded-lg object-cover"
+              />
+            ) : (
+              <Avatar name={post.author_name} country={post.country_code} size={32} />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[9px] text-muted">
+                Comunicado • {post.author_name} • {timeAgo(post.created_at)}
+              </span>
+              <span className="block truncate text-[11px] font-semibold leading-snug">
+                {post.title}
+              </span>
+              <span className="mt-0.5 line-clamp-2 block text-[9.5px] leading-relaxed text-muted">
+                {post.body}
+              </span>
+            </span>
+          </button>
           {hasPhone ? (
             <a
               href={`https://wa.me/${phone}?text=${message}`}
@@ -91,6 +107,15 @@ export function PostCard({ post, compact = false }: { post: SellerPost; compact?
       <div className="px-3 pt-2.5">
         <h3 className="text-[13.5px] font-semibold leading-snug">{post.title}</h3>
         <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-muted">{post.body}</p>
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="mt-1.5 inline-flex items-center gap-0.5 text-[10px] font-medium underline underline-offset-2"
+          >
+            Abrir comunicado <ChevronRightIcon size={11} />
+          </button>
+        ) : null}
       </div>
 
       <div className="px-3 pb-3 pt-2">

@@ -4,6 +4,7 @@ import { formatMoney, priceUnitLabel } from './format';
 import { trackLead } from './actions';
 import {
   OFFICIAL_WHATSAPP,
+  OFFICIAL_WHATSAPP_MASKED,
   formatWhatsApp,
   isValidWhatsApp,
   maskWhatsApp,
@@ -83,7 +84,8 @@ export function lotWhatsAppLabel(lot: Lot): string {
 }
 
 export function officialSupportLabel(): string {
-  return formatWhatsApp(OFFICIAL_WHATSAPP) || '(67) 99830-3131';
+  // Nunca imprime o número completo: só o canal oficial mascarado.
+  return maskWhatsApp(OFFICIAL_WHATSAPP) ?? OFFICIAL_WHATSAPP_MASKED;
 }
 
 export { officialWhatsAppUrl };

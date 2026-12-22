@@ -37,7 +37,7 @@ import {
   SEMEN_TYPE_LABEL,
 } from '../data/categories';
 import { isUsableWhatsApp, openLotWhatsApp } from '../lib/whatsapp';
-import { OFFICIAL_WHATSAPP_LABEL, quoteWhatsAppUrl } from '../lib/commercial';
+import { quoteWhatsAppUrl } from '../lib/commercial';
 import { eventLabel, isClosed, isExpired } from '../lib/lotStatus';
 import {
   ChevronLeftIcon,
@@ -364,7 +364,7 @@ export default function LotDetail() {
               }}
               className="col-span-2 flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl border border-line-strong px-3 text-[11.5px] font-semibold active:scale-[0.985]"
             >
-              <WhatsAppIcon size={14} /> Cotar no WhatsApp • {OFFICIAL_WHATSAPP_LABEL}
+              <WhatsAppIcon size={14} /> Cotar no WhatsApp oficial
             </a>
           </div>
           <div className="mt-2 flex items-center justify-between text-[10px] text-muted">

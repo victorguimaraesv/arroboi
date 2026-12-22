@@ -27,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="pointer-events-auto max-w-[360px] rounded-full border border-line-strong bg-invert px-4 py-2 text-center text-[12px] font-medium text-ink-invert shadow-float"
+            className="pointer-events-auto max-w-[calc(100vw-2rem)] rounded-full border border-line-strong bg-invert px-4 py-2 text-center text-[12px] font-medium text-ink-invert shadow-float"
           >
             {toast.message}
           </div>

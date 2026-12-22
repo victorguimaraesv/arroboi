@@ -78,6 +78,33 @@
     height: 100%;
   }
 
+  /* Nada de rolagem horizontal acidental no celular. */
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+  }
+
+  /* Evita o zoom automático do iOS ao tocar em botões/links (pinch continua). */
+  button,
+  a,
+  label,
+  input,
+  select,
+  textarea,
+  summary {
+    touch-action: manipulation;
+  }
+
   body {
     margin: 0;
     background: var(--outer);
@@ -193,10 +220,23 @@
   }
 
   .field {
-    @apply w-full rounded-xl border px-3 py-2.5 text-sm outline-none;
+    @apply w-full rounded-xl border px-3 py-2.5 text-[16px] outline-none;
     border-color: var(--border);
     background: var(--bg-surface-2);
     color: var(--text);
+  }
+
+  /*
+   * iOS dá zoom na página ao focar um campo com fonte < 16px. Em telas
+   * pequenas todo campo de digitação sobe para 16px (o resto da UI mantém a
+   * escala do design).
+   */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   .field::placeholder {

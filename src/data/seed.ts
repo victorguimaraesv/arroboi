@@ -295,7 +295,7 @@ export const SEED_BANNERS: AdBanner[] = [
     id: 'banner_house_parceria',
     title: 'Sua marca no feed do Arroboi',
     description:
-      'Patrocínio e destaque são combinados direto com a equipe, sem plano nem cobrança automática. Fale no WhatsApp (67) 99830-3131.',
+      'Patrocínio e destaque são combinados direto com a equipe, sem plano nem cobrança automática. Fale no WhatsApp oficial (•••• 3131).',
     cta: 'Falar sobre patrocínio',
     href: '/comercial',
     advertiser: 'Arroboi',

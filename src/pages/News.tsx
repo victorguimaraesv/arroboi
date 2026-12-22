@@ -106,8 +106,8 @@ export default function News() {
         <div className="mt-2 flex gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[9.5px] leading-relaxed text-muted">
           <InfoIcon size={12} className="mt-0.5 shrink-0" />
           <span>
-            Curadoria local demonstrativa até conectar uma fonte editorial real. Não é
-            recomendação de compra, venda ou investimento.
+            Curadoria Arroboi com base em fontes públicas do setor. Não é recomendação de compra,
+            venda ou investimento.
           </span>
         </div>
 
@@ -131,7 +131,6 @@ export default function News() {
                 <p className="mt-1.5 text-[8.5px] text-faint">
                   {item.source_name} • {formatDateTime(item.published_at)} • {item.reading_minutes}{' '}
                   min de leitura
-                  {item.is_demo ? ' • demo' : ''}
                 </p>
               </Link>
             </li>

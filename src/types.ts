@@ -406,7 +406,6 @@ export interface NewsItem {
   published_at: string;
   reading_minutes: number;
   body: string[];
-  is_demo: boolean;
 }
 
 export interface AiToolTrace {

@@ -230,7 +230,7 @@ export default function AiChat() {
                           <span className="rounded border border-line px-1 py-0.5 uppercase tracking-wide">
                             {NEWS_THEME_LABEL[item.theme]}
                           </span>
-                          <span>{item.is_demo ? 'conteúdo demo' : item.source_name}</span>
+                          <span>{item.source_name}</span>
                         </span>
                         <span className="mt-1 block text-[10.5px] font-semibold leading-snug">
                           {item.title}
