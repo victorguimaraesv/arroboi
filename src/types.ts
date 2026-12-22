@@ -14,6 +14,27 @@ export type SellerSpecialty =
   | 'confinamento'
   | 'frete';
 
+/**
+ * Atuação na cadeia pecuária (rede social profissional).
+ * O catálogo de rótulos fica em `data/professions.ts` — incluir uma categoria
+ * nova lá já libera a opção na UI sem mexer neste tipo em vários lugares.
+ */
+export type ProfessionId =
+  | 'produtor_rural'
+  | 'vendedor_assessor'
+  | 'leiloeiro'
+  | 'motorista_boiadeiro'
+  | 'transportador'
+  | 'peao_tratador'
+  | 'capataz_gerente'
+  | 'veterinario'
+  | 'zootecnista'
+  | 'agronomo'
+  | 'confinamento'
+  | 'nutricao_mineral'
+  | 'corretor_gado'
+  | 'servicos_maquinas';
+
 export type LotCategory =
   | 'bezerro'
   | 'desmama'
@@ -113,6 +134,13 @@ export interface Profile {
   avatar_url?: string;
   cover_url?: string;
   specialty?: SellerSpecialty;
+  /**
+   * Atuação na cadeia pecuária: `[principal, secundária?]`.
+   * Índice 0 é a atuação principal exibida no badge do perfil.
+   * Persistido localmente (localStorage) até existir coluna no Supabase —
+   * `specialty` continua sincronizado como valor equivalente do banco.
+   */
+  professions?: ProfessionId[];
   bio?: string;
   /** `@usuario` único (minúsculas, números, `.` e `_`). */
   handle?: string;

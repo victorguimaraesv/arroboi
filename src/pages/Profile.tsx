@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { CountryCode, ProfileType, SellerSpecialty } from '../types';
+import type { CountryCode, ProfessionId, ProfileType } from '../types';
 import { useAppState } from '../hooks/useAppState';
 import { useToast } from '../components/Toast';
 import { Avatar } from '../components/PriceSparkline';
@@ -23,16 +23,32 @@ import {
 import { statesFor } from '../lib/geo';
 import { formatMoney } from '../lib/format';
 import { MAX_LOT_PHOTO_BYTES, uploadImage } from '../lib/storage';
-import { isValidWhatsApp, normalizeWhatsApp } from '../lib/whatsapp';
-import { handleInUse, isValidHandle, normalizeHandle, normalizeInstagram, instagramUrl } from '../lib/community';
+import { isValidWhatsApp, maskWhatsApp, normalizeWhatsApp } from '../lib/whatsapp';
+import {
+  handleInUse,
+  instagramUrl,
+  isValidHandle,
+  normalizeHandle,
+  normalizeInstagram,
+} from '../lib/community';
 import { isFeaturedActive, lotStateLabel } from '../lib/lotStatus';
 import { highlightWhatsAppUrl } from '../lib/commercial';
+import {
+  DEFAULT_PROFESSION_ID,
+  PROFESSIONS,
+  PROFESSION_GROUPS,
+  normalizeProfessions,
+  professionById,
+  professionSpecialty,
+} from '../data/professions';
+import type { Profession } from '../data/professions';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   HeartIcon,
   ImageIcon,
   PlusIcon,
+  SendIcon,
   TagIcon,
   WhatsAppIcon,
   XIcon,
@@ -45,14 +61,12 @@ const TYPES: { key: ProfileType; label: string }[] = [
   { key: 'comprador', label: 'Comprador' },
 ];
 
-const SPECIALTIES: { key: SellerSpecialty; label: string }[] = [
-  { key: 'venda_gado', label: 'Venda de gado' },
-  { key: 'leiloes', label: 'Leilões' },
-  { key: 'genetica', label: 'Genética' },
-  { key: 'leite', label: 'Leite' },
-  { key: 'confinamento', label: 'Confinamento' },
-  { key: 'frete', label: 'Frete / logística' },
-];
+/** Catálogo agrupado para o seletor (optgroups). Fonte: data/professions.ts. */
+const PROFESSION_OPTIONS = PROFESSION_GROUPS.map((group) => ({
+  group,
+  items: PROFESSIONS.filter((profession) => profession.group === group.key),
+}));
+
 
 export default function ProfilePage() {
   const state = useAppState();
@@ -61,7 +75,10 @@ export default function ProfilePage() {
 
   const [name, setName] = useState(state.me.name);
   const [type, setType] = useState<ProfileType>(state.me.type);
-  const [specialty, setSpecialty] = useState<SellerSpecialty>(state.me.specialty ?? 'venda_gado');
+  const [professions, setProfessions] = useState<ProfessionId[]>(() => {
+    const saved = normalizeProfessions(state.me.professions);
+    return saved.length ? saved : [DEFAULT_PROFESSION_ID];
+  });
   const [country, setCountry] = useState<CountryCode>(state.me.country_code);
   const [uf, setUf] = useState(state.me.state);
   const [city, setCity] = useState(state.me.city);
@@ -91,13 +108,23 @@ export default function ProfilePage() {
   const connectionIds = myConnections();
   const connectedProfiles = state.profiles.filter((profile) => connectionIds.includes(profile.id));
   const suggestions = state.profiles.filter(
-    (profile) => profile.id !== state.me.id && !connectionIds.includes(profile.id) && Boolean(profile.handle),
+    (profile) =>
+      profile.id !== state.me.id && !connectionIds.includes(profile.id) && Boolean(profile.handle),
   );
   const joinedGroups = myGroups();
+  const unreadMessages = state.conversations.reduce(
+    (total, conversation) => total + conversation.unread,
+    0,
+  );
+
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   useEffect(() => {
-    if (window.location.hash === '#publicacoes' || window.location.hash === '#anuncios') {
-      document.getElementById('publicacoes')?.scrollIntoView({ behavior: 'smooth' });
+    const hash = window.location.hash.replace('#', '');
+    if (hash === 'publicacoes' || hash === 'anuncios') {
+      window.setTimeout(() => scrollToSection('publicacoes'), 80);
     }
   }, []);
 
@@ -121,11 +148,28 @@ export default function ProfilePage() {
     }
   };
 
-
   const handlePreview = normalizeHandle(handle);
   const handleValid = !handlePreview || isValidHandle(handlePreview);
   const handleTaken =
     Boolean(handlePreview) && handleInUse(handlePreview, state.profiles, state.me.id);
+
+  const primaryProfession = professions[0] ?? DEFAULT_PROFESSION_ID;
+  const secondaryProfession = professions[1] ?? '';
+
+  const setPrimaryProfession = (id: ProfessionId) => {
+    setProfessions((current) => {
+      const secondary = current[1] && current[1] !== id ? [current[1]] : [];
+      return [id, ...secondary];
+    });
+  };
+
+  const setSecondaryProfession = (id: ProfessionId | '') => {
+    setProfessions((current) => {
+      const primary = current[0] ?? DEFAULT_PROFESSION_ID;
+      if (!id || id === primary) return [primary];
+      return [primary, id];
+    });
+  };
 
   const save = () => {
     if (handlePreview && !handleValid) {
@@ -136,10 +180,14 @@ export default function ProfilePage() {
       toast.show(`@${handlePreview} já está em uso.`);
       return;
     }
+    const cleanProfessions = normalizeProfessions(professions);
     const result = saveAccount({
       name: name.trim(),
       type,
-      specialty,
+      professions: cleanProfessions,
+      // `specialty` é o campo que existe no Supabase: mantém o equivalente da
+      // atuação principal para os filtros do marketplace não ficarem vazios.
+      specialty: professionSpecialty(cleanProfessions) ?? state.me.specialty,
       country_code: country,
       state: uf,
       city: city.trim(),
@@ -176,7 +224,7 @@ export default function ProfilePage() {
       return;
     }
     if (!isValidWhatsApp(value)) {
-      setWhatsappError('Número inválido. Use DDI + DDD + número (ex.: 5567998303131).');
+      setWhatsappError('Número inválido. Use DDI + DDD + número (sem espaços).');
       return;
     }
     updateProfile({ whatsapp: normalizeWhatsApp(value) ?? undefined });
@@ -199,8 +247,17 @@ export default function ProfilePage() {
     setLinkDraft('');
   };
 
+  // Identidade: rótulos neutros quando a conta ainda não foi preenchida.
   const displayName = farm.trim() || name.trim() || 'Seu perfil';
-  const handleLabel = handlePreview ? `@${handlePreview}` : 'defina seu @usuario';
+  const handleLabel = handlePreview ? `@${handlePreview}` : 'Defina seu @usuario';
+  const professionBadges = professions
+    .map((id) => professionById(id))
+    .filter((profession): profession is Profession => Boolean(profession));
+  const placeLabel = city.trim()
+    ? `${city.trim()}/${uf}`
+    : (statesFor(country).find((option) => option.code === uf)?.name ?? 'Defina sua praça');
+  const whatsappMask = maskWhatsApp(state.me.whatsapp);
+  const whatsappUrl = state.me.whatsapp ? `https://wa.me/${state.me.whatsapp}` : null;
 
   return (
     <>
@@ -220,43 +277,158 @@ export default function ProfilePage() {
       </header>
 
       <main className="scroll-area px-4">
-        <section className="card mt-3 p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-[12.5px] font-semibold">{displayName}</p>
-              <p className="truncate text-[10px] text-muted">
-                {handleLabel}
-                {state.me.email ? ` • ${state.me.email}` : ''}
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full border border-line px-1.5 py-0.5 text-[8.5px] uppercase tracking-wide text-muted">
-              {state.me.is_verified ? 'verificado' : 'conta'}
-            </span>
+        {/* 1. Cabeçalho da rede profissional: identidade + conexões + DM no mesmo bloco. */}
+        <section className="card mt-3 overflow-hidden">
+          <div className="relative h-24 w-full bg-surface-2">
+            {coverUrl ? (
+              <img src={coverUrl} alt="Capa do perfil" className="h-full w-full object-cover" />
+            ) : (
+              <button
+                type="button"
+                onClick={() => coverInput.current?.click()}
+                className="flex h-full w-full flex-col items-center justify-center gap-1 text-[9.5px] text-faint"
+              >
+                <ImageIcon size={16} />
+                Capa opcional — toque para enviar
+              </button>
+            )}
+            {coverUrl ? (
+              <button
+                type="button"
+                onClick={() => coverInput.current?.click()}
+                className="absolute right-2 top-2 rounded-full border border-white/50 bg-black/55 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur"
+              >
+                Trocar capa
+              </button>
+            ) : null}
+            <input
+              ref={coverInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => void pickImage(event.target.files?.[0], 'cover')}
+            />
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-            <button
-              type="button"
-              onClick={() => setConnectionsOpen(true)}
-              className="rounded-xl border border-line px-2 py-1.5"
+
+          <div className="px-3 pb-2.5">
+            <div className="flex items-end gap-2">
+              <div className="-mt-7 rounded-full border-2 border-app bg-app">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt="Foto de perfil"
+                    className="h-[58px] w-[58px] rounded-full object-cover"
+                  />
+                ) : (
+                  <Avatar name={displayName} country={country} size={58} />
+                )}
+              </div>
+              <div className="min-w-0 flex-1 pb-0.5">
+                <p className="truncate text-[14px] font-semibold leading-tight">{displayName}</p>
+                <p className="truncate text-[10px] text-muted">
+                  {handleLabel} · {placeLabel} · {country}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => avatarInput.current?.click()}
+                className="shrink-0 rounded-lg border border-line px-2 py-1 text-[9px]"
+              >
+                Foto
+              </button>
+              <input
+                ref={avatarInput}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(event) => void pickImage(event.target.files?.[0], 'avatar')}
+              />
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-1">
+              {professionBadges.length ? (
+                professionBadges.map((profession, index) => (
+                  <span
+                    key={profession.id}
+                    className={
+                      index === 0
+                        ? 'inline-flex items-center rounded-full bg-invert px-2 py-[3px] text-[9px] font-semibold text-ink-invert'
+                        : 'inline-flex items-center rounded-full border border-line px-2 py-[3px] text-[9px] font-medium text-muted'
+                    }
+                  >
+                    {profession.short}
+                  </span>
+                ))
+              ) : (
+                <span className="text-[9.5px] text-faint">
+                  Defina sua atuação na pecuária abaixo.
+                </span>
+              )}
+              {state.me.is_verified ? (
+                <span className="inline-flex items-center rounded-full border border-line px-2 py-[3px] text-[8.5px] uppercase tracking-wide text-muted">
+                  verificado
+                </span>
+              ) : null}
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-4 divide-x divide-line rounded-xl border border-line">
+              <button
+                type="button"
+                onClick={() => setConnectionsOpen(true)}
+                className="px-1 py-2 text-center"
+              >
+                <span className="block text-[13px] font-semibold leading-tight">
+                  {connectedProfiles.length}
+                </span>
+                <span className="block text-[8.5px] text-muted">Conexões</span>
+              </button>
+              <Link to="/grupos" className="px-1 py-2 text-center">
+                <span className="block text-[13px] font-semibold leading-tight">
+                  {joinedGroups.length}
+                </span>
+                <span className="block text-[8.5px] text-muted">Grupos</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => scrollToSection('publicacoes')}
+                className="px-1 py-2 text-center"
+              >
+                <span className="block text-[13px] font-semibold leading-tight">
+                  {myLots.length + myPosts.length}
+                </span>
+                <span className="block text-[8.5px] text-muted">Anúncios</span>
+              </button>
+              <Link to="/mensagens" className="px-1 py-2 text-center">
+                <span className="flex items-center justify-center gap-1 text-[13px] font-semibold leading-tight">
+                  <SendIcon size={12} />
+                  {unreadMessages}
+                </span>
+                <span className="block text-[8.5px] text-muted">Mensagens</span>
+              </Link>
+            </div>
+
+            {/* Gancho discreto: classificados ainda não abrem para publicação. */}
+            <Link
+              to="/classificados"
+              className="mt-2 flex items-center gap-1.5 text-[9.5px] text-muted"
             >
-              <span className="block text-[13px] font-semibold">{connectedProfiles.length}</span>
-              <span className="block text-[9px] text-muted">Conexões</span>
-            </button>
-            <Link to="/grupos" className="rounded-xl border border-line px-2 py-1.5">
-              <span className="block text-[13px] font-semibold">{joinedGroups.length}</span>
-              <span className="block text-[9px] text-muted">Grupos</span>
-            </Link>
-            <Link to="/perfil#publicacoes" className="rounded-xl border border-line px-2 py-1.5">
-              <span className="block text-[13px] font-semibold">
-                {myLots.length + myPosts.length}
-              </span>
-              <span className="block text-[9px] text-muted">Anúncios</span>
+              <TagIcon size={11} />
+              <span className="font-medium">Classificados (em breve)</span>
+              <span className="min-w-0 truncate text-faint">· caminhões, vagas e emprego</span>
+              <ChevronRightIcon size={11} className="ml-auto shrink-0 text-faint" />
             </Link>
           </div>
         </section>
 
+        {/* 2. Acesso e conta: e-mail (Supabase Auth) + @usuario único. */}
         <section className="card mt-3 space-y-2 p-3">
-          <p className="text-[12px] font-semibold">Conta</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold">Acesso e conta</p>
+            <span className="rounded-full border border-line px-1.5 py-0.5 text-[8.5px] uppercase tracking-wide text-muted">
+              {state.me.email ? 'e-mail vinculado' : 'sessão local'}
+            </span>
+          </div>
+
           {!state.me.email ? (
             <>
               <label className="block">
@@ -267,11 +439,15 @@ export default function ProfilePage() {
                   className="field"
                   inputMode="email"
                   autoCapitalize="none"
-                  placeholder="voce@exemplo.com"
+                  placeholder="seu@email.com"
                   aria-label="E-mail da conta"
                 />
               </label>
-              <button type="button" onClick={() => void submitEmail()} className="btn-primary w-full text-[11.5px]">
+              <button
+                type="button"
+                onClick={() => void submitEmail()}
+                className="btn-primary w-full text-[11.5px]"
+              >
                 Entrar / criar conta
               </button>
               <p className="text-[9px] leading-relaxed text-faint">
@@ -319,96 +495,210 @@ export default function ProfilePage() {
                   ? `@${handlePreview} já está em uso.`
                   : `@${handlePreview} disponível.`}
             </p>
-          ) : null}
-        </section>
-        <section className="card mt-3 overflow-hidden">
-          <div className="relative h-24 w-full bg-surface-2">
-            {coverUrl ? (
-              <img src={coverUrl} alt="Capa do perfil" className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-[9.5px] text-faint">
-                Capa do perfil (opcional)
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => coverInput.current?.click()}
-              className="absolute right-2 top-2 rounded-full border border-white/50 bg-black/55 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur"
-            >
-              Trocar capa
-            </button>
-            <input
-              ref={coverInput}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(event) => void pickImage(event.target.files?.[0], 'cover')}
-            />
-          </div>
-          <div className="flex items-end gap-2 px-3 pb-3">
-            <div className="-mt-6 rounded-full border-2 border-app bg-app">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt="Foto de perfil"
-                  className="h-14 w-14 rounded-full object-cover"
-                />
-              ) : (
-                <Avatar name={displayName} country={country} size={56} />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold">{displayName}</p>
-              <p className="truncate text-[10px] text-muted">
-                {SPECIALTIES.find((item) => item.key === specialty)?.label} • {city}/{uf} • {country}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => avatarInput.current?.click()}
-              className="rounded-lg border border-line px-2 py-1 text-[9px]"
-            >
-              Foto
-            </button>
-            <input
-              ref={avatarInput}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(event) => void pickImage(event.target.files?.[0], 'avatar')}
-            />
-          </div>
-          {state.me.whatsapp ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-muted">
-                <WhatsAppIcon size={12} /> WhatsApp vinculado
-              </span>
-              <a
-                href={`https://wa.me/${state.me.whatsapp}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-full border border-line-strong px-2 text-[9.5px] font-semibold"
-              >
-                Abrir no WhatsApp <ChevronRightIcon size={11} />
-              </a>
-            </div>
           ) : (
-            <p className="border-t border-line px-3 py-2 text-[10px] text-faint">
-              Sem WhatsApp vinculado. Seus anúncios usam o chat do app.
+            <p className="text-[9.5px] text-faint">
+              Escolha o @usuario que aparece nas conexões, grupos e publicações.
             </p>
           )}
         </section>
 
+        {/* 3. Identidade profissional: capa/foto ficam no topo; aqui ficam os campos. */}
+        <section className="card mt-3 space-y-2.5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold">Identidade profissional</p>
+            <span className="text-[9px] text-faint">capa e foto no topo</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="label mb-1 block">Atuação principal</span>
+              <select
+                value={primaryProfession}
+                onChange={(event) => setPrimaryProfession(event.target.value as ProfessionId)}
+                className="field"
+                aria-label="Atuação principal na pecuária"
+              >
+                {PROFESSION_OPTIONS.map(({ group, items }) => (
+                  <optgroup key={group.key} label={group.label}>
+                    {items.map((profession) => (
+                      <option key={profession.id} value={profession.id}>
+                        {profession.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="label mb-1 block">Atuação secundária</span>
+              <select
+                value={secondaryProfession}
+                onChange={(event) =>
+                  setSecondaryProfession(event.target.value as ProfessionId | '')
+                }
+                className="field"
+                aria-label="Atuação secundária na pecuária"
+              >
+                <option value="">Nenhuma</option>
+                {PROFESSION_OPTIONS.map(({ group, items }) => (
+                  <optgroup key={group.key} label={group.label}>
+                    {items
+                      .filter((profession) => profession.id !== primaryProfession)
+                      .map((profession) => (
+                        <option key={profession.id} value={profession.id}>
+                          {profession.label}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="text-[9px] leading-relaxed text-faint">
+            A principal vira o badge do perfil; a secundária aparece ao lado, em contorno. Dá para
+            trocar quando a atuação mudar.
+          </p>
+
+          <label className="block">
+            <span className="label mb-1 block">Nome / razão social</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="field"
+              placeholder="Seu nome ou o nome da fazenda"
+            />
+          </label>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="label mb-1 block">Tipo de conta</span>
+              <select
+                value={type}
+                onChange={(event) => setType(event.target.value as ProfileType)}
+                className="field"
+                aria-label="Tipo de conta no marketplace"
+              >
+                {TYPES.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="label mb-1 block">Fazenda / leiloeira</span>
+              <input
+                value={farm}
+                onChange={(event) => setFarm(event.target.value)}
+                className="field"
+                placeholder="Aparece no feed"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="label mb-1 block">País</span>
+              <select
+                value={country}
+                onChange={(event) => {
+                  const value = event.target.value as CountryCode;
+                  setCountry(value);
+                  setUf(statesFor(value)[0]?.code ?? '');
+                }}
+                className="field"
+              >
+                <option value="BR">Brasil</option>
+                <option value="PY">Paraguai</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="label mb-1 block">Estado / Depto</span>
+              <select value={uf} onChange={(event) => setUf(event.target.value)} className="field">
+                {statesFor(country).map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="label mb-1 block">Cidade</span>
+            <input value={city} onChange={(event) => setCity(event.target.value)} className="field" />
+          </label>
+
+          <label className="block">
+            <span className="label mb-1 block">Bio curta</span>
+            <textarea
+              value={bio}
+              onChange={(event) => setBio(event.target.value)}
+              rows={2}
+              maxLength={220}
+              className="field resize-none"
+              placeholder="O que você faz, onde atua e como negocia"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy}
+            className="btn-primary w-full text-[12px] disabled:opacity-60"
+          >
+            {busy ? 'Processando imagem…' : 'Salvar perfil'}
+          </button>
+          <p className="text-[9px] leading-relaxed text-faint">
+            Salva conta, @usuario, atuações, capa, foto e galeria de uma vez.
+          </p>
+        </section>
+
+        {/* 4. WhatsApp: só o estado na tela — nunca o número completo. */}
         <section className="card mt-3 space-y-2 p-3" data-section="whatsapp">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[12px] font-semibold">WhatsApp</p>
-            <span className="rounded-full border border-line px-1.5 py-0.5 text-[8.5px] uppercase tracking-wide text-muted">
-              {state.me.whatsapp ? 'vinculado' : 'não vinculado'}
+            <p className="flex items-center gap-1.5 text-[12px] font-semibold">
+              <WhatsAppIcon size={13} /> WhatsApp vinculado
+            </p>
+            <span
+              className={
+                state.me.whatsapp
+                  ? 'rounded-full bg-invert px-1.5 py-0.5 text-[8.5px] font-semibold uppercase tracking-wide text-ink-invert'
+                  : 'rounded-full border border-line px-1.5 py-0.5 text-[8.5px] uppercase tracking-wide text-muted'
+              }
+            >
+              {state.me.whatsapp ? 'Vinculado' : 'Não vinculado'}
             </span>
           </div>
-          <p className="text-[9.5px] leading-relaxed text-faint">
-            O número nunca aparece na tela: fica só o status e o botão direto para o wa.me.
+
+          <p className="text-[9.5px] leading-relaxed text-muted">
+            {whatsappMask
+              ? `Vinculado ${whatsappMask} — só os últimos 4 dígitos aparecem na tela. O contato abre direto no WhatsApp.`
+              : state.me.whatsapp
+                ? 'Número vinculado. O contato abre direto no WhatsApp; o número não é exibido.'
+                : 'Nenhum número vinculado. Sem WhatsApp, seus anúncios usam o chat do app.'}
           </p>
+
+          {whatsappUrl ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line-strong px-2.5 text-[9.5px] font-semibold"
+              >
+                Abrir no WhatsApp <ChevronRightIcon size={11} />
+              </a>
+              <button
+                type="button"
+                onClick={removeWhatsapp}
+                className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line px-2.5 text-[9.5px] text-muted"
+              >
+                <XIcon size={11} /> Remover
+              </button>
+            </div>
+          ) : null}
+
           <div className="flex items-center gap-1.5">
             <input
               value={whatsappDraft}
@@ -416,26 +706,21 @@ export default function ProfilePage() {
               className="field flex-1"
               inputMode="tel"
               autoComplete="off"
-              placeholder={state.me.whatsapp ? 'Número vinculado — digite para trocar' : 'DDI + DDD + número'}
-              aria-label="WhatsApp (não exibido)"
+              placeholder={state.me.whatsapp ? 'Novo número para trocar' : 'DDI + DDD + número'}
+              aria-label="WhatsApp (não exibido na tela)"
             />
-            <button type="button" onClick={saveWhatsapp} className="btn-primary min-h-11 px-3 text-[10.5px]">
+            <button
+              type="button"
+              onClick={saveWhatsapp}
+              className="btn-primary min-h-11 px-3 text-[10.5px]"
+            >
               {state.me.whatsapp ? 'Trocar' : 'Vincular'}
             </button>
           </div>
           {whatsappError ? <p className="text-[9.5px] text-muted">{whatsappError}</p> : null}
-          {state.me.whatsapp ? (
-            <button
-              type="button"
-              onClick={removeWhatsapp}
-              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line px-2 text-[9px] text-muted"
-            >
-              <XIcon size={11} /> Remover WhatsApp
-            </button>
-          ) : null}
         </section>
 
-        <section className="card mt-3 space-y-2.5 p-3">
+        {/* 5. Redes e links. */}
         <section className="card mt-3 space-y-2 p-3">
           <p className="text-[12px] font-semibold">Redes e links</p>
           <label className="block">
@@ -496,6 +781,7 @@ export default function ProfilePage() {
           ) : null}
         </section>
 
+
         <section className="card mt-3 space-y-2 p-3" data-section="gallery">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[12px] font-semibold">Galeria de animais</p>
@@ -543,115 +829,6 @@ export default function ProfilePage() {
           </p>
         </section>
 
-
-          <div className="flex items-center justify-between">
-            <p className="text-[12px] font-semibold">Dados do vendedor</p>
-            <span className="rounded border border-line px-1.5 py-0.5 text-[8.5px] uppercase text-muted">
-              {state.me.is_verified ? 'verificado' : 'não verificado'}
-            </span>
-          </div>
-
-          <label className="block">
-            <span className="label mb-1 block">Nome de exibição</span>
-            <input value={name} onChange={(event) => setName(event.target.value)} className="field" />
-          </label>
-
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="label mb-1 block">Tipo de conta</span>
-              <select
-                value={type}
-                onChange={(event) => setType(event.target.value as ProfileType)}
-                className="field"
-              >
-                {TYPES.map((option) => (
-                  <option key={option.key} value={option.key}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="label mb-1 block">Especialidade</span>
-              <select
-                value={specialty}
-                onChange={(event) => setSpecialty(event.target.value as SellerSpecialty)}
-                className="field"
-              >
-                {SPECIALTIES.map((option) => (
-                  <option key={option.key} value={option.key}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="label mb-1 block">Fazenda / leiloeira (aparece no feed)</span>
-            <input
-              value={farm}
-              onChange={(event) => setFarm(event.target.value)}
-              className="field"
-              placeholder="Ex.: Fazenda Boa Vista"
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="label mb-1 block">País</span>
-              <select
-                value={country}
-                onChange={(event) => {
-                  const value = event.target.value as CountryCode;
-                  setCountry(value);
-                  setUf(statesFor(value)[0]?.code ?? '');
-                }}
-                className="field"
-              >
-                <option value="BR">Brasil</option>
-                <option value="PY">Paraguai</option>
-              </select>
-            </label>
-            <label className="block">
-              <span className="label mb-1 block">Estado / Depto</span>
-              <select value={uf} onChange={(event) => setUf(event.target.value)} className="field">
-                {statesFor(country).map((option) => (
-                  <option key={option.code} value={option.code}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="label mb-1 block">Cidade</span>
-            <input value={city} onChange={(event) => setCity(event.target.value)} className="field" />
-          </label>
-
-          <label className="block">
-            <span className="label mb-1 block">Bio curta</span>
-            <textarea
-              value={bio}
-              onChange={(event) => setBio(event.target.value)}
-              rows={2}
-              maxLength={220}
-              className="field resize-none"
-              placeholder="O que você vende, onde e como negocia"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={save}
-            disabled={busy}
-            className="btn-primary w-full text-[12px] disabled:opacity-60"
-          >
-            {busy ? 'Processando imagem…' : 'Salvar perfil'}
-          </button>
-        </section>
-
         <section className="card mt-3 p-3" data-section="community">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -687,7 +864,11 @@ export default function ProfilePage() {
             ))}
             {joinedGroups.length === 0 ? (
               <li className="rounded-xl border border-dashed border-line px-3 py-2 text-[10px] text-muted">
-                Você ainda não entrou em nenhum grupo. Explore em <Link to="/grupos" className="underline underline-offset-2">/grupos</Link>.
+                Você ainda não entrou em nenhum grupo. Explore em{' '}
+                <Link to="/grupos" className="underline underline-offset-2">
+                  /grupos
+                </Link>
+                .
               </li>
             ) : null}
           </ul>
@@ -806,7 +987,13 @@ export default function ProfilePage() {
               );
             })}
           </ul>
+          {myLots.length === 0 ? (
+            <p className="mt-2 rounded-xl border border-dashed border-line px-3 py-2 text-[10px] text-muted">
+              Nenhum anúncio publicado. Comece por uma venda direta ou um leilão.
+            </p>
+          ) : null}
         </section>
+
 
         <section className="card mt-3 p-3">
           <p className="text-[12px] font-semibold">Comunicados</p>
@@ -944,3 +1131,4 @@ export default function ProfilePage() {
     </>
   );
 }
+

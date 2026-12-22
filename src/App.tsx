@@ -19,11 +19,12 @@ import NewsArticle from './pages/NewsArticle';
 import Commercial from './pages/Commercial';
 import Groups from './pages/Groups';
 import GroupDetail from './pages/GroupDetail';
+import Classifieds from './pages/Classifieds';
 import { useAppState } from './hooks/useAppState';
 import { store } from './lib/store';
 import { applyTheme, registerServiceWorker } from './lib/pwa';
 
-const PILL_HIDDEN = ['/ia', '/anunciar', '/publicar', '/mais', '/perfil', '/mensagens', '/salvos', '/alertas', '/noticias', '/comercial', '/grupos'];
+const PILL_HIDDEN = ['/ia', '/anunciar', '/publicar', '/mais', '/perfil', '/mensagens', '/salvos', '/alertas', '/noticias', '/comercial', '/grupos', '/classificados'];
 
 function ScrollReset() {
   const location = useLocation();
@@ -95,6 +96,7 @@ function Shell() {
           <Route path="/noticias/:slug" element={<NewsArticle />} />
           <Route path="/grupos" element={<Groups />} />
           <Route path="/grupos/:id" element={<GroupDetail />} />
+          <Route path="/classificados" element={<Classifieds />} />
           <Route path="/comercial" element={<Commercial />} />
           <Route path="/planos" element={<Navigate to="/comercial" replace />} />
           <Route path="/midia-kit" element={<Navigate to="/comercial" replace />} />

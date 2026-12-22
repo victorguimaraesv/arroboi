@@ -73,6 +73,17 @@ export function formatWhatsApp(input?: string | null): string {
   return parts.country === 'BR' ? parts.pretty : `+${parts.e164}`;
 }
 
+/**
+ * Versão mascarada para telas de conta: `•••• 3131`.
+ * A UI do perfil nunca imprime o número completo — só o estado e os 4 últimos
+ * dígitos (o link `wa.me` continua funcionando por baixo).
+ */
+export function maskWhatsApp(input?: string | null): string | null {
+  const digits = normalizeWhatsApp(input) ?? KEEP(input);
+  if (!digits) return null;
+  return `•••• ${digits.slice(-4)}`;
+}
+
 export function officialWhatsAppUrl(
   message = 'Olá! Vim pelo Arroboi e quero falar com a equipe.',
 ): string {

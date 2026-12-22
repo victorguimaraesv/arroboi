@@ -375,7 +375,14 @@ class ArroboiStore {
       if (authId) {
         const remoteMe = remoteProfiles.find((profile) => profile.id === authId);
         if (remoteMe) {
-          me = remoteMe;
+          // `professions` ainda não existe no Supabase (só `specialty`): mantém a
+          // escolha local em vez de apagar as atuações a cada hidratação.
+          me = {
+            ...remoteMe,
+            professions: remoteMe.professions?.length
+              ? remoteMe.professions
+              : this.state.me.professions,
+          };
         } else {
           me = { ...this.state.me, id: authId };
           void client

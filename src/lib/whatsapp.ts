@@ -6,11 +6,12 @@ import {
   OFFICIAL_WHATSAPP,
   formatWhatsApp,
   isValidWhatsApp,
+  maskWhatsApp,
   normalizeWhatsApp,
   officialWhatsAppUrl,
 } from './commercial';
 
-export { formatWhatsApp, isValidWhatsApp, normalizeWhatsApp };
+export { formatWhatsApp, isValidWhatsApp, maskWhatsApp, normalizeWhatsApp };
 
 /** Aceita apenas números normalizáveis para 55…/595…; nunca monta link quebrado. */
 export function isUsableWhatsApp(phone?: string): boolean {
