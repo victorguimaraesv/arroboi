@@ -18,9 +18,10 @@ const MEDIA_CACHE = 'arroboi-media-v1';
 const LEGACY_PREFIXES = ['arroboi-v'];
 
 const SHELL_ASSETS = [
-  // `/` não entra: o shell é sempre `/index.html`, atualizado a cada navegação
-  // (network-first). Manter as duas entradas só duplicava o cache.
-  '/index.html',
+  // `/` é o shell canônico servido pelo Pages (`/index.html` responde 308 → `/`).
+  // Precachear `/index.html` podia falhar no `addAll` e deixar o app sem shell
+  // offline — em rede instável a navegação caía no aviso offline (pisca-pisca).
+  '/',
   '/manifest.webmanifest',
   '/brand/arroboi-mark-dark.png',
   '/brand/arroboi-mark-light.png',
@@ -116,13 +117,13 @@ self.addEventListener('fetch', (event) => {
           const copy = response.clone();
           caches
             .open(SHELL_CACHE)
-            .then((cache) => cache.put('/index.html', copy))
+            .then((cache) => cache.put('/', copy))
             .catch(() => undefined);
           return response;
         })
         .catch(() =>
           caches
-            .match('/index.html')
+            .match('/')
             .then((cached) => cached || new Response(OFFLINE_HTML, {
               headers: { 'Content-Type': 'text/html; charset=utf-8' },
             })),
