@@ -7,28 +7,56 @@ export function applyTheme(theme: ThemeMode): void {
   if (meta) meta.setAttribute('content', theme === 'dark' ? '#0A0A0A' : '#FAFAFA');
 }
 
+/** Registro único por carregamento (StrictMode/remontagem não duplica listeners). */
+let registered = false;
+const RELOAD_ONCE_KEY = 'arroboi.sw.reloaded';
+
 export function registerServiceWorker(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   if (import.meta.env.DEV) return;
+  if (registered) return;
+  registered = true;
 
   /**
-   * Um deploy novo assume o controle na hora (`skipWaiting` + `clients.claim`
-   * no service worker). Recarregar uma única vez evita a aba instalada ficar
-   * presa no bundle antigo — era o caso da tela com "Fazenda Demo" e
-   * "voce@exemplo.com" depois da correção já publicada.
+   * O deploy novo assume o controle na hora (`skipWaiting` + `clients.claim`).
+   *
+   * Recarregar no `controllerchange` **enquanto a tela está visível** causava o
+   * "pisca" relatado no celular (app -> reload -> splash -> app). Agora:
+   *  - primeira instalação não recarrega nada;
+   *  - no máximo **um** reload por sessão (flag em `sessionStorage`);
+   *  - o reload só acontece quando o app já está em segundo plano, então o
+   *    usuário nunca vê a tela piscar.
    */
   const hadController = Boolean(navigator.serviceWorker.controller);
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    reloading = true;
+  const reloadWhenHidden = () => {
+    if (document.visibilityState !== 'hidden') return;
+    document.removeEventListener('visibilitychange', reloadWhenHidden);
     window.location.reload();
+  };
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    try {
+      if (window.sessionStorage.getItem(RELOAD_ONCE_KEY) === '1') return;
+      window.sessionStorage.setItem(RELOAD_ONCE_KEY, '1');
+    } catch {
+      return; // storage indisponível: não recarrega (evita qualquer loop)
+    }
+    if (document.visibilityState === 'hidden') {
+      window.location.reload();
+      return;
+    }
+    document.addEventListener('visibilitychange', reloadWhenHidden);
   });
 
   const register = () => {
-    navigator.serviceWorker.register('/service-worker.js').catch(() => {
-      /* SW falhou: app segue funcionando online */
-    });
+    navigator.serviceWorker
+      .register('/service-worker.js')
+      // Checa atualização já no boot; a troca é aplicada sem reload visível.
+      .then((registration) => registration.update().catch(() => undefined))
+      .catch(() => {
+        /* SW falhou: app segue funcionando online */
+      });
   };
 
   // Se o load já aconteceu (navegação rápida/reload), registra imediatamente.
@@ -40,3 +68,4 @@ export function isOnline(): boolean {
   if (typeof navigator === 'undefined') return true;
   return navigator.onLine;
 }
+

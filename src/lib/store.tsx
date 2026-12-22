@@ -34,7 +34,12 @@ import {
   SEED_PROFILES,
 } from '../data/seed';
 import { DEFAULT_LOCATION } from './geo';
-import { sanitizeLegacyProfile } from './profile';
+import {
+  hasIdentity,
+  mergeProfiles,
+  profileNeedsSync,
+  sanitizeLegacyProfile,
+} from './profile';
 import { authUid, isSupabaseConfigured, supabase } from './supabase';
 import { isLotVisible, parseDate } from './lotStatus';
 import { normalizeWhatsApp } from './commercial';
@@ -345,7 +350,21 @@ class ArroboiStore {
     }
   }
 
-  async hydrate(): Promise<void> {
+  /**
+   * Hidratação single-flight: chamadas repetidas (StrictMode, remontagem do
+   * shell, retry) reaproveitam a mesma execução — dois `setState` concorrentes
+   * com respostas diferentes eram a outra metade do "pisca-pisca".
+   */
+  private hydratePromise: Promise<void> | null = null;
+  /** Upsert de consolidação do perfil: no máximo uma vez por sessão. */
+  private profileSynced = false;
+
+  hydrate(): Promise<void> {
+    if (!this.hydratePromise) this.hydratePromise = this.runHydrate();
+    return this.hydratePromise;
+  }
+
+  private async runHydrate(): Promise<void> {
     if (!supabase) {
       this.setState({ hydrated: true, remote: false, authUserId: null }, false);
       return;
@@ -384,24 +403,41 @@ class ArroboiStore {
         const remoteMe = remoteProfiles.find((profile) => profile.id === authId);
         if (remoteMe) {
           // `professions` ainda não existe no Supabase (só `specialty`): mantém a
-          // escolha local em vez de apagar as atuações a cada hidratação.
-          // O perfil remoto também passa pela limpeza de identidade de demo:
-          // versões antigas gravavam "Fazenda Demo" em `profiles` via upsert.
-          me = sanitizeLegacyProfile({
+          // escolha local. O registro remoto também passa pela limpeza de demo
+          // (versões antigas gravavam "Fazenda Demo" via upsert) e é mesclado com
+          // o local para um registro vazio não apagar nome/foto/capa na tela.
+          const cleanRemote = sanitizeLegacyProfile({
             ...remoteMe,
             professions: remoteMe.professions?.length
               ? remoteMe.professions
               : this.state.me.professions,
           });
+          me = mergeProfiles(this.state.me, cleanRemote);
+          if (!this.profileSynced && profileNeedsSync(cleanRemote, me)) {
+            // Remoto incompleto: reenvia o consolidado uma única vez por sessão
+            // (sem repetir escrita a cada boot e sem bloquear a renderização).
+            this.profileSynced = true;
+            void client
+              .from('profiles')
+              .upsert(profileToRow(me), { onConflict: 'id' })
+              .then(
+                () => undefined,
+                () => undefined,
+              );
+          }
         } else {
           me = { ...this.state.me, id: authId };
-          void client
-            .from('profiles')
-            .upsert(profileToRow(me), { onConflict: 'id' })
-            .then(
-              () => undefined,
-              () => undefined,
-            );
+          // Só cria linha quando existe identidade de verdade: evita gravar um
+          // perfil em branco que voltaria no próximo hydrate.
+          if (hasIdentity(me)) {
+            void client
+              .from('profiles')
+              .upsert(profileToRow(me), { onConflict: 'id' })
+              .then(
+                () => undefined,
+                () => undefined,
+              );
+          }
           remoteProfiles.push(me);
         }
       }
@@ -416,11 +452,12 @@ class ArroboiStore {
         {},
       );
 
-      let liked: Record<string, boolean> = {};
       let conversations: Conversation[] = [];
       let groupedMessages: Record<string, Message[]> = {};
       let convsOk = true;
       let messagesOk = true;
+      let likesOk = true;
+      let liked: Record<string, boolean> = this.state.liked;
       let alerts = this.state.alerts;
       let notifications = this.state.notifications;
 
@@ -456,12 +493,17 @@ class ArroboiStore {
           );
         }
         convsOk = !convsRes.error;
-        liked = ((likesRes.data as { lot_id?: string }[] | null) ?? []).reduce<
-          Record<string, boolean>
-        >((acc, row) => {
-          if (row.lot_id) acc[row.lot_id] = true;
-          return acc;
-        }, {});
+        likesOk = !likesRes.error;
+        // Likes só são substituídos quando a consulta deu certo: uma falha de
+        // rede não pode apagar os corações já marcados no aparelho.
+        liked = likesOk
+          ? ((likesRes.data as { lot_id?: string }[] | null) ?? []).reduce<
+              Record<string, boolean>
+            >((acc, row) => {
+              if (row.lot_id) acc[row.lot_id] = true;
+              return acc;
+            }, {})
+          : this.state.liked;
 
         const convRows = (convsRes.data as unknown as Record<string, unknown>[] | null) ?? [];
         conversations = convRows.map((row) => {
@@ -545,7 +587,9 @@ class ArroboiStore {
           profiles,
           me,
           liked,
-          comments: groupedComments,
+          // Comentários remotos só substituem os locais quando a consulta deu
+          // certo (falha de rede não pode sumir com a conversa do lote).
+          comments: commentsRes.error ? this.state.comments : groupedComments,
           alerts,
           notifications,
           connections,

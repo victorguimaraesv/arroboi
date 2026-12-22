@@ -18,7 +18,8 @@ const MEDIA_CACHE = 'arroboi-media-v1';
 const LEGACY_PREFIXES = ['arroboi-v'];
 
 const SHELL_ASSETS = [
-  '/',
+  // `/` não entra: o shell é sempre `/index.html`, atualizado a cada navegação
+  // (network-first). Manter as duas entradas só duplicava o cache.
   '/index.html',
   '/manifest.webmanifest',
   '/brand/arroboi-mark-dark.png',

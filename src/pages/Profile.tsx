@@ -123,6 +123,36 @@ export default function ProfilePage() {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  /**
+   * O formulário é montado com `useState(state.me...)`, mas a hidratação do
+   * Supabase pode terminar depois do primeiro render. Se isso acontecesse com o
+   * formulário vazio, um "Salvar" gravaria campos em branco por cima do perfil.
+   * Aqui completamos **apenas os campos vazios**, uma vez, sem sobrescrever
+   * nada que o usuário já tenha digitado.
+   */
+  const hydrationSynced = useRef(false);
+  useEffect(() => {
+    if (!state.hydrated || hydrationSynced.current) return;
+    hydrationSynced.current = true;
+    const remote = state.me;
+    if (!name && remote.name) setName(remote.name);
+    if (!farm && remote.farm_name) setFarm(remote.farm_name);
+    if (!handle && remote.handle) setHandle(remote.handle);
+    if (!email && remote.email) setEmail(remote.email);
+    if (!city && remote.city) setCity(remote.city);
+    if (!bio && remote.bio) setBio(remote.bio);
+    if (!avatarUrl && remote.avatar_url) setAvatarUrl(remote.avatar_url);
+    if (!coverUrl && remote.cover_url) setCoverUrl(remote.cover_url);
+    if (!instagram && remote.instagram) setInstagram(remote.instagram);
+    if (!photos.length && remote.photos?.length) setPhotos(remote.photos);
+    if (!links.length && remote.links?.length) setLinks(remote.links);
+    // `professions` só é preenchido se o usuário ainda não escolheu nada além do padrão.
+    if (professions.length <= 1 && professions[0] === DEFAULT_PROFESSION_ID && remote.professions?.length) {
+      setProfessions(remote.professions);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.hydrated]);
+
   useEffect(() => {
     const hash = window.location.hash.replace('#', '');
     if (hash === 'publicacoes' || hash === 'anuncios') {
