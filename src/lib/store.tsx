@@ -34,6 +34,7 @@ import {
   SEED_PROFILES,
 } from '../data/seed';
 import { DEFAULT_LOCATION } from './geo';
+import { sanitizeLegacyProfile } from './profile';
 import { authUid, isSupabaseConfigured, supabase } from './supabase';
 import { isLotVisible, parseDate } from './lotStatus';
 import { normalizeWhatsApp } from './commercial';
@@ -248,10 +249,14 @@ class ArroboiStore {
     const base = baseState();
     const userLots = persisted.userLots ?? [];
     const userPosts = persisted.userPosts ?? [];
+    // Quem usou as primeiras versões tem a identidade de demo gravada no
+    // localStorage ("Fazenda Demo", "conta demo") — limpa já na abertura.
+    const me = sanitizeLegacyProfile(persisted.me ?? base.me);
+    const storedProfiles = persisted.profiles ?? base.profiles;
     this.state = {
       ...base,
-      me: persisted.me ?? base.me,
-      profiles: persisted.profiles ?? base.profiles,
+      me,
+      profiles: storedProfiles.map((profile) => (profile.id === me.id ? me : profile)),
       liked: persisted.liked ?? {},
       comments: { ...base.comments, ...(persisted.comments ?? {}) },
       conversations: persisted.conversations ?? base.conversations,
@@ -377,12 +382,14 @@ class ArroboiStore {
         if (remoteMe) {
           // `professions` ainda não existe no Supabase (só `specialty`): mantém a
           // escolha local em vez de apagar as atuações a cada hidratação.
-          me = {
+          // O perfil remoto também passa pela limpeza de identidade de demo:
+          // versões antigas gravavam "Fazenda Demo" em `profiles` via upsert.
+          me = sanitizeLegacyProfile({
             ...remoteMe,
             professions: remoteMe.professions?.length
               ? remoteMe.professions
               : this.state.me.professions,
-          };
+          });
         } else {
           me = { ...this.state.me, id: authId };
           void client
