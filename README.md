@@ -1,29 +1,42 @@
 # Arroboi — Leilões & Mercado de Gado (MVP)
 
 Marketplace binacional **Brasil + Paraguai** de pecuária: “OLX do gado” + agregador de
-leilões, com chat por lote, curtidas/comentários, perfil, alertas, publicidade, kits,
-checkout Pix e destaque de anúncios, além do **Assistente Arroboi IA** com ferramentas reais.
+leilões, com chat por lote, curtidas/comentários, perfil do vendedor, alertas, publicações
+no feed e o **Assistente Arroboi IA** com ferramentas reais.
 
-- **Frontend/PWA:** React 18 + TypeScript + Vite + Tailwind, identidade monocromática P&B
-  no app e criativo publicitário colorido, modo escuro (padrão) e claro, layout mobile-first
-  contido em moldura de 430 px.
-- **Genética:** touros, matrizes e sêmen (doses, doador, sexado/convencional, botijão) além
-  do gado de corte, com filtros e campos próprios.
-- **Feed dinâmico:** filtros combináveis (categoria, modalidade, faixa de preço, praça/raio) e
-  ordenação por recentes, valor, views ou engajamento; blocos de genética e notícias.
+> **Fase 100% gratuita (21/12/2026):** publicar venda, leilão ou comunicado é gratuito.
+> Nada é vendido ou cobrado dentro do app: sem plano, sem assinatura, sem checkout e sem
+> tabela comercial. Destaque de
+> anúncio e patrocínio são combinados **direto com a equipe** no WhatsApp
+> **(67) 99830-3131** (`wa.me/5567998303131`) ou em **arroboi.brasil@gmail.com**.
+
+- **Frontend/PWA:** React 18 + TypeScript + Vite + Tailwind, identidade monocromática P&B,
+  **modo claro (padrão)** e escuro, alternância por ícone sol/lua no header (preferência
+  salva no `localStorage`), layout mobile-first contido em moldura de 430 px.
+
+- **Perfil do vendedor:** nome/fazenda, tipo, especialidade, cidade/UF, WhatsApp validado,
+  bio, avatar e capa; lista de publicações com editar, pausar/reativar, encerrar e excluir.
+- **Composer (`/publicar`):** três modos — **venda de gado**, **leilão** (data, leiloeira,
+  lote, transmissão, status) e **comunicado** (aviso/bastidor, opção de fixar no feed).
+  Tudo aparece na hora no feed e no perfil.
+- **Ciclo de vida:** leilões encerrados/vencidos saem do feed e da agenda principal (ficam
+  em **Encerrados**); vendas diretas valem 60 dias e podem ser encerradas manualmente.
+- **Genética:** touros, matrizes e sêmen (doses, doador, sexado/convencional, botijão).
+- **Feed dinâmico:** filtros combináveis (categoria, modalidade, faixa de preço, praça/raio),
+  ordenação por recentes/valor/views/engajamento, blocos de genética e notícias.
 - **Notícias do Agro:** mercado, genética, leite, tecnologia, sanidade, leilões, praças e
-  clima, com filtros BR/PY e leitura completa em `/noticias/:slug`; curadoria local
-  sinalizada como demonstrativa até ligar uma fonte editorial real.
+  clima, com filtros BR/PY e leitura completa em `/noticias/:slug`.
 - **Leilão ao vivo:** transmissão oficial quando configurada; sem URL válida, o app mostra
   fallback honesto e contato da leiloeira (nunca link `#` ou `example.com`).
-- **WhatsApp direto:** botão contextual no card/detalhe com lote, categoria/genética, praça,
-  preço e link do anúncio; `lead_events` não bloqueia a abertura.
+- **WhatsApp direto:** links normalizados para `55…`/`595…`; sem número válido o card usa
+  “Chat no app” em vez de link quebrado. Leads não bloqueiam a abertura.
+- **Notificações:** sino no header abre um bottom sheet em portal (fecha no X, no backdrop,
+  no Esc, no sino e ao trocar de aba), com scroll interno e ações “marcar todas como lidas”
+  e “limpar”.
+
 - **Banco/Backend:** Supabase (PostgreSQL, RLS, RPCs, Realtime Presence).
-- **Ingestão:** pipeline modular BR/PY com conectores HTML/JSON/SPA, normalização
-  PT/ES, dedupe e scheduler resiliente.
-- **Ao Vivo:** com `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, feed, leilões, alertas,
-  favoritos, perfil e chat leem/escrevem no Postgres e usam Realtime. Sem credencial, o app
-  segue em fallback local silencioso (sem badge “demo” e sem inventar números de produção).
+- **Ingestão:** pipeline modular BR/PY com conectores HTML/JSON/SPA, normalização PT/ES,
+  dedupe e scheduler resiliente.
 
 > **Transparência:** o Arroboi **não intermedeia pagamentos**, não é banco/escrow e
 > não é casa de leilão. Documentação sanitária/fiscal (GTA, exames e laudos no BR;
@@ -39,7 +52,7 @@ npm run build      # dist/ (Cloudflare Pages)
 npm run typecheck
 ```
 
-Sem `.env`, o app abre com o catálogo local (26 lotes binacionais, incluindo touros,
+Sem `.env`, o app abre com o catálogo local (28 lotes binacionais, incluindo touros,
 matrizes, sêmen e leite, notícias demonstrativas, conversas e histórico) para desenvolvimento
 offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
 
@@ -54,10 +67,8 @@ offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
    - opcional: `VITE_SUPABASE_BUCKET=lot-media`
 4. `npm run build`. O app passa a ler/escrever no Postgres; falhas de rede caem no
    fallback local sem expor badge de demo.
-5. Pix/mercado: publique `supabase/functions/pix-checkout` e `pix-webhook` e configure
-   `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` e
-   `SUPABASE_SERVICE_ROLE_KEY` nos secrets das funções. O webhook deve apontar para
-   `.../functions/v1/pix-webhook`.
+5. **Sem funções de cobrança.** A fase 100% gratuita removeu `pix-checkout`/`pix-webhook`
+   e a tabela `pix_charges`. Destaque e patrocínio são combinados por WhatsApp/e-mail.
 6. E-mail comercial opcional: publique `commercial-inquiry` e configure `RESEND_API_KEY`,
    `COMMERCIAL_EMAIL_TO` e `COMMERCIAL_EMAIL_FROM`; sem isso, o app usa `mailto:`.
 
@@ -128,34 +139,49 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 - `/noticias` tem filtros de país (Todos/BR/PY), temas (incluindo **Leite** e **Tecnologia**)
   e leitura completa em `/noticias/:slug`, com fonte, data, tempo e link externo quando houver.
 
-### Monetização, publicidade e destaque
+### Destaque, patrocínio e contato
 
-- `src/data/sponsors.ts` centraliza os criativos e a tabela de preços. Slots: `feed_inline`,
-  `lot_detail_banner`, `auction_header` e `commercial_card`, com estética de marca e
-  `data-sponsor-slot` para QA; o criativo de exemplo usa arte SVG própria.
-- O feed mostra no máximo **1 banner a cada 6 lotes** (posições 6, 12, 18...), com opção
-  de **ocultar anúncios nesta sessão**. O banner de exemplo **Fazenda Guimarães** usa uma
-  arte SVG 16:6 dedicada, com brasão **FG** e louros, verde-campo/dourado/creme e badge
-  **EXEMPLO / FICTÍCIO** bem visível; nenhuma foto de lote é reutilizada.
-- Cards “Sua empresa aqui” para leiloeiras, confinamentos, frete e nutrição mineral levam
-  ao **mídia kit** em `/comercial`, com tabela de preços e contato direto por
-  **WhatsApp 5567998303131** e **arroboi.brasil@gmail.com** (mailto + Edge Function
-  opcional).
-- Tabela: Anúncio Comum **grátis**; Destaque de Lote **R$ 59/15 dias**; Comprador
-  **R$ 39/7 dias** e **R$ 69/15 dias**; Kits **R$ 149/dia**, **R$ 490/semana**,
-  **R$ 1.290/mês**, **R$ 11.900/ano**; Master **R$ 3.900/mês** ou **R$ 39.000/ano**.
-- **Pix:** `supabase/functions/pix-checkout` cria a cobrança no Mercado Pago e
-  `pix-webhook` confirma `approved`, ativa o destaque no lote e grava notificação no sino.
-  Sem `MERCADO_PAGO_ACCESS_TOKEN`/Supabase, a UI declara **sandbox/simulação** e permite
-  testar a ativação sem cobrança. O Arroboi não usa escrow nem intermedeia pagamento de lote.
+- `src/data/sponsors.ts` guarda apenas os **espaços de casa** (`feed_inline`,
+  `lot_detail_banner`, `auction_header`, `commercial_card`), com `data-sponsor-slot` para QA.
+  Não há criativo fictício, preço, plano nem tabela comercial.
+- O feed mostra no máximo **1 chamada a cada 6 lotes** (posições 6, 12, 18...), com opção de
+  **ocultar nesta sessão**. Cada card leva a `/comercial` ou direto ao WhatsApp oficial.
+- **Contato oficial:** WhatsApp `5567998303131` → `(67) 99830-3131`, e
+  `arroboi.brasil@gmail.com` (mailto com assunto `Destaque / Patrocínio - Arroboi`).
+  A mensagem sai contextual: anúncio (título/ID), praça, nome/fazenda e segmento.
+- **Publicação gratuita:** não há cobrança para venda, leilão ou comunicado. O destaque é
+  opcional e combinado direto com a equipe — sem checkout dentro do app.
+- Edge Function opcional `commercial-inquiry` envia o mesmo conteúdo por e-mail (Resend).
 
 ### Fotos do anúncio
 
-- O fluxo **Anunciar** não pré-seleciona foto de estoque. Exige foto real da galeria
+- O composer **não pré-seleciona foto de estoque**. Exige foto real da galeria
   (`accept="image/*"`) ou câmera (`capture="environment"`), com preview, remoção e limite
-  de 8 MB.
+  de 8 MB. O comunicado aceita imagem opcional.
 - Com Supabase, a imagem é enviada para o bucket `lot-media` na pasta do `auth.uid()`;
   sem credenciais, fica como data URL local para o anúncio funcionar offline.
+- Avatar e capa do perfil usam o mesmo upload.
+
+### Ciclo de vida: leilões e vendas vencidos
+
+- `src/lib/lotStatus.ts` define `isLotVisible`, `isExpired`, `isClosed` e
+  `isFeaturedActive`.
+- **Leilão** com `auction_status = 'closed'` ou `event_at + 6h` no passado sai do feed e da
+  agenda; aparece apenas na aba **Encerrados** de `/leiloes`.
+- **Venda direta** vale 60 dias (`expires_at`), prorrogável ao editar; pausar/encerrar está
+  no perfil e remove o item do feed na hora.
+- Destaque só vale enquanto `featured_until` não passou (flags antigas continuam compatíveis,
+  com padrão gratuito/desativado).
+- Seeds: `lot_br_leilao_encerrado` e `lot_br_venda_vencida` existem só para provar o arquivamento.
+
+### Telefones e links wa.me
+
+- `normalizeWhatsApp()` aceita máscara/`+55` e devolve `55...` ou `595...`; links são sempre
+  `https://wa.me/<11-13 dígitos>`. Números inválidos não geram botão: o card cai em
+  **Chat no app**.
+- Placeholders (`5567999990000` e afins) foram removidos dos seeds; `database/migrations/20261221_free_launch.sql`
+  limpa esses valores no banco.
+- Suporte usa o número oficial por padrão (`VITE_SUPPORT_WHATSAPP` só sobrescreve).
 
 ### Notícias e ingestão
 
@@ -167,14 +193,32 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 - Novas fontes podem entrar por JSON (`ingestion/sources.json`) ou por variável de ambiente
   (`ARROBOI_REGIONAL_SOURCE_URL`), sem quebrar a execução offline.
 
+### Ingestão automática (GitHub Actions)
+
+- Workflow **`.github/workflows/ingest-br-py.yml`** (aba **Actions → Ingestão BR+PY**):
+  `schedule` em `0 10 * * *` e `0 22 * * *` (UTC) = **06:00 e 18:00** em Campo Grande/MS,
+  `workflow_dispatch` com input `dry_run` (`true`/`false`), `concurrency` sem sobreposição e
+  artifact `ingestion/logs/*.json` por **14 dias**.
+- **Secrets obrigatórios** em Settings → Secrets and variables → Actions:
+  `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` (service role só no job; nunca no frontend).
+- `npm run ingest` em `ingestion/` respeita `DRY_RUN`: `true` gera apenas log/resumo;
+  `false` (com os secrets) faz `upsert` em lotes na tabela `lots` **sempre gratuito**
+  (`is_featured: false`, `is_sponsored: false`, `sponsor_tier: null`), deduplicando por
+  `source_hash` e por `(raw_source_url, country_code)`, e desativa (`is_active: false` +
+  `auction_status: 'closed'` em leilões) o que venceu — leilão `event_at + 6h`, `expires_at`
+  no passado ou venda direta com mais de 60 dias.
+- Rodar manualmente: **Actions → Ingestão BR+PY → Run workflow** (primeiro com
+  `dry_run = true`, confira o artifact e depois repita com `false`).
+
 ### Leilão ao vivo e WhatsApp
 
 - O modal de transmissão usa `lots.live_url` quando a leiloeira informa uma URL `https://`
   válida; sem ela, mostra status + “Transmissão oficial não informada” e contato da
   leiloeira. Nunca usamos `raw_source_url`/`example.com` como link de transmissão.
 - Cards e detalhe têm WhatsApp contextual (`wa.me`) com título, categoria/genética, praça,
-  preço e link do anúncio. O clique registra `whatsapp_click` em `lead_events` sem bloquear
-  a abertura. Suporte opcional via `VITE_SUPPORT_WHATSAPP`.
+  preço (ou “a combinar”) e link do anúncio. O clique registra `whatsapp_click` em
+  `lead_events` sem bloquear a abertura. O suporte usa o número oficial por padrão;
+  `VITE_SUPPORT_WHATSAPP` apenas sobrescreve.
 
 ### Cloudflare Pages
 
@@ -190,12 +234,30 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 - Deploy manual: `npm run deploy` (usa wrangler 3.112 por compatibilidade com Node 18;
   em Node 22+ pode usar `wrangler@4`).
 
+### QA / auditorias
+
+```bash
+npm run typecheck && npm run build      # build + service worker versionado
+node scripts/e2e.mjs                    # E2E local (vite preview em :4173)
+npx tsx scripts/audit-lots.ts           # visibilidade/telefones do catálogo (21/12/2026)
+node scripts/audit-rendered.mjs         # varre innerText de rotas/modais
+node scripts/audit-prod.mjs             # smoke de produção (BASE_URL=…)
+```
+
 ### PWA
 
 `manifest.webmanifest` + `service-worker.js` (shell em cache + fallback offline
 honesto), assets de marca gerados a partir do PNG oficial (192/512/maskable/apple-touch/favicon),
 botão **Instalar App** em Mais/Configurações e guia iOS (Compartilhar → Adicionar à
 Tela de Início).
+
+Cache versionado por build: `scripts/stamp-sw.mjs` roda no `postbuild` e troca
+`__BUILD_ID__` no `dist/service-worker.js` por `AAAAMMDD-<hash do index.html>`, então cada
+deploy muda o nome do cache do shell e o anterior é apagado no `activate`. Navegação é
+rede-primeiro; `/assets/*` (com hash) é cache-primeiro; marca/manifesto/mídia usam
+stale-while-revalidate (atualizam na visita seguinte). `public/_headers` mantém
+`service-worker.js`, `/` e `/index.html` como `no-cache` e os assets como `immutable`.
+
 
 ### Splash screen e créditos
 
@@ -206,15 +268,18 @@ Tela de Início).
   trocar de aba/rota, mas aparece ao abrir o PWA em uma nova sessão. Respeita
   `prefers-reduced-motion`.
 - O crédito também aparece no rodapé do feed e em **Mais / Configurações**.
-- **Marca oficial (bitmap, sem SVG):** o símbolo é exatamente o PNG enviado pelo autor:
+- **Marca oficial (bitmap, sem SVG):** o símbolo é exatamente o PNG enviado pelo autor.
   - `brand/arroboi-logo-source.png` — arquivo original 1024×1024
     (sha256 `973fedae…86783c5`), preservado sem edição.
-  - `public/brand/arroboi-logo-dark.png` / `arroboi-logo-light.png` — mesma arte do
-    arquivo oficial; só a matte branca externa virou transparência e a versão clara é o
-    negativo de luminância (nenhum traço redesenhado ou distorcido).
+  - `public/brand/arroboi-mark-light.png` / `arroboi-mark-dark.png` — **só o emblema**
+    (@ + Nelore), sem o tile/moldura do arquivo original: derivado por máscara de
+    luminância + recorte circular (`scripts/build-brand-assets.mjs`), sem redesenho.
+    O tom acompanha a superfície: `-dark` em fundo claro, `-light` em fundo escuro
+    (e `tone="inverse"` dentro da vitrine comercial, que é invertida por tema).
   - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`,
-    `favicon.png` e `favicon.ico` são derivados por `npm run brand` (roda no `prebuild`).
-  - Header, splash e Mais renderizam `<img src="/brand/arroboi-logo-{dark|light}.png">`;
+    `favicon.png` e `favicon.ico` — fundo sólido `#0A0A0A`, emblema branco centrado com
+    margem segura (78% / 62% no maskable), **sem cantos arredondados nem moldura**.
+  - Header, splash e vitrine renderizam `<BrandMark />` (`src/components/Brand.tsx`);
     não existe componente/SVG do logo no código.
   - Para trocar a arte: substitua `arroboi-logo-source.png` e rode `npm run brand`.
 
@@ -245,11 +310,12 @@ arroboi/
 | IA com override explícito de país/UF/cidade | `lib/ai.ts`, `pages/AiChat.tsx` |
 | Curtir/comentar com contadores reais e anti-spam | `lib/actions.ts`, `CommentsSheet` |
 | Chat por lote com respostas rápidas, bloqueio e denúncia | `pages/Messages.tsx` |
-| Anúncio grátis (1 a 1000+ cabeças) + destaque/comprador via Pix | `pages/CreateLot.tsx`, `BoostPlans` |
+| Composer: venda, leilão e comunicado (grátis) | `pages/CreateLot.tsx`, `/publicar` |
+| Perfil do vendedor (avatar, capa, especialidade, publicações) | `pages/Profile.tsx` |
+| Ciclo de vida de anúncio/leilão (vencido, encerrado, histórico) | `lib/lotStatus.ts`, `/leiloes` |
 | Views deduplicadas por sessão/dia | `increment_lot_view` (RPC) |
-| Monetização (slots de marca, banners, leads e destaque) | `data/sponsors.ts`, `SponsorSlot`, `BoostPlans` |
-| Mídia kit, tabela de preços e checkout Pix | `pages/Commercial.tsx`, `PixCheckoutSheet`, `/comercial` |
-| Ingestão agendada | `ingestion/`, `.github/workflows/ingest.yml` |
+| Destaque/patrocínio por WhatsApp e e-mail | `lib/commercial.ts`, `pages/Commercial.tsx` |
+| Ingestão agendada | `ingestion/`, `.github/workflows/ingest-br-py.yml` |
 
 ## Scripts úteis
 
@@ -267,11 +333,14 @@ servidas localmente em `/media/...`; os créditos/licenças estão em
 
 - `npm run typecheck` (frontend) e `tsc --noEmit` (ingestion) sem erros.
 - `npm run build` gerando `dist/`.
-- QA automatizado headless (Chromium): feed, curtir, comentar, trocar praça para PY,
-  detalhe do lote, modal de lance, IA com ferramentas, tema claro, publicar anúncio com
-  foto, chat, filtros, notícias completas, Pix sandbox, comercial e cobertura MG/Norte/
-  Nordeste/PY — sem erros de console. Execução final: **44/44 OK** (9 comercial/Pix/foto
-  + 7 notícias/cobertura/scroll + 11 genética + 17 refatoração).
+- **E2E headless (`scripts/e2e.mjs`, 35/35 OK)** contra `vite preview`:
+  - feed sem leilão encerrado/venda vencida; histórico “Encerrados” lista o arquivado;
+  - publicar **venda**, **leilão** (com data) e **comunicado** → aparecem no feed;
+  - editar (pré-carga + reflexo no feed), pausar/reativar, encerrar e excluir no perfil;
+  - WhatsApp inválido bloqueado e `(67) 99830-3131` normalizado para `5567998303131`;
+  - `/comercial` com WhatsApp/e-mail oficiais, sem tabela comercial/preço; `wa.me` sempre íntegro;
+  - `/planos` e `/midia-kit` redirecionam; nenhuma cobrança residual nas telas-chave;
+  - zero erros de console/runtime.
 - Ingestão offline: 7 conectores, 18 lotes válidos, 4 descartes por regra de qualidade
   e log JSON por execução.
 
@@ -291,3 +360,6 @@ servidas localmente em `/media/...`; os créditos/licenças estão em
 - Câmbio BRL/USD/PYG é estimado e configurável; não é cotação financeira.
 - Alertas não disparam push/e-mail sem Supabase + provedor; hoje ficam salvos e
   visíveis no app.
+- Destaque/patrocínio não tem autoatendimento: depende de contato humano no WhatsApp/e-mail.
+- Anúncios com número inválido aparecem sem botão de WhatsApp (usa chat interno); a
+  validação fica também no banco via migration de limpeza.

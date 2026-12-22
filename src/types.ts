@@ -5,6 +5,15 @@ export type AuctionStatus = 'live' | 'upcoming' | 'closed';
 export type PriceUnit = 'cabeca' | 'arroba' | 'dose' | 'partida';
 export type ProfileType = 'produtor' | 'comprador' | 'corretor' | 'leiloeira';
 
+/** Especialidade exibida no perfil do vendedor. */
+export type SellerSpecialty =
+  | 'venda_gado'
+  | 'leiloes'
+  | 'genetica'
+  | 'leite'
+  | 'confinamento'
+  | 'frete';
+
 export type LotCategory =
   | 'bezerro'
   | 'desmama'
@@ -41,6 +50,8 @@ export interface Lot {
   price_unit: PriceUnit;
   currency: CurrencyCode;
   price_brl_est: number;
+  /** Quando o vendedor prefere combinar o preço no contato. */
+  price_on_request?: boolean;
   country_code: CountryCode;
   state: string;
   city: string;
@@ -67,6 +78,10 @@ export interface Lot {
   owner_profile_id: string | null;
   owner_name: string;
   whatsapp?: string;
+  /** Data/hora do leilão (ISO). Leilões sem data usam created_at. */
+  event_at?: string | null;
+  /** Fim da validade do anúncio (ISO). Vendas diretas vencem em 60 dias por padrão. */
+  expires_at?: string | null;
   freight_brl_per_head?: number;
   created_at: string;
   last_seen_at: string;
@@ -86,6 +101,7 @@ export interface Lot {
 
 export interface Profile {
   id: string;
+  /** Nome de exibição (pessoa ou fazenda). */
   name: string;
   type: ProfileType;
   country_code: CountryCode;
@@ -94,9 +110,93 @@ export interface Profile {
   farm_name?: string;
   whatsapp?: string;
   avatar_seed: string;
+  avatar_url?: string;
+  cover_url?: string;
+  specialty?: SellerSpecialty;
   bio?: string;
+  /** `@usuario` único (minúsculas, números, `.` e `_`). */
+  handle?: string;
+  /** E-mail da conta (login por link mágico no Supabase ou sessão local). */
+  email?: string;
+  instagram?: string;
+  /** Links/redes adicionais (site, YouTube, Facebook...). */
+  links?: string[];
+  /** Galeria de fotos dos animais. */
+  photos?: string[];
   is_verified: boolean;
   created_at: string;
+}
+
+/** Categorias de grupo/comunidade do fórum. */
+export type GroupCategory =
+  | 'nelore'
+  | 'guzera'
+  | 'leiloes'
+  | 'confinamento'
+  | 'transporte'
+  | 'fronteira'
+  | 'nutricao'
+  | 'geral';
+
+export type GroupVisibility = 'publico' | 'privado';
+
+export interface CommunityGroup {
+  id: string;
+  name: string;
+  description: string;
+  category: GroupCategory;
+  visibility: GroupVisibility;
+  owner_profile_id: string;
+  owner_handle: string;
+  created_at: string;
+}
+
+export interface GroupMember {
+  group_id: string;
+  profile_id: string;
+  handle: string;
+  joined_at: string;
+}
+
+export interface GroupTopic {
+  id: string;
+  group_id: string;
+  title: string;
+  body: string;
+  category: GroupCategory;
+  photo_url?: string;
+  author_profile_id: string;
+  author_handle: string;
+  created_at: string;
+}
+
+export interface GroupReply {
+  id: string;
+  topic_id: string;
+  body: string;
+  author_profile_id: string;
+  author_handle: string;
+  created_at: string;
+}
+
+/**
+ * Publicação do vendedor no feed que não é um lote: aviso, bastidor,
+ * convite de leilão ou atualização de venda. Fica no perfil e no feed.
+ */
+export interface SellerPost {
+  id: string;
+  author_profile_id: string;
+  author_name: string;
+  author_whatsapp?: string;
+  title: string;
+  body: string;
+  media_urls: string[];
+  country_code: CountryCode;
+  state: string;
+  city: string;
+  created_at: string;
+  is_active: boolean;
+  pinned: boolean;
 }
 
 export interface LotComment {
@@ -147,7 +247,8 @@ export interface AdBanner {
   category: 'leiloeira' | 'frete' | 'nutricao' | 'banco' | 'seguro' | 'consignataria';
   country_code: CountryCode | 'ALL';
   is_active: boolean;
-  sponsor_tier: 'bronze' | 'prata' | 'ouro';
+  /** Tier comercial desativado: nada é vendido. Fica nulo. */
+  sponsor_tier: 'bronze' | 'prata' | 'ouro' | null;
   impressions: number;
   clicks: number;
 }

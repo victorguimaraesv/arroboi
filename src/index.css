@@ -2,7 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-:root,
+/* Padrão do app: Modo Claro. O escuro é aplicado por `[data-theme='dark']`. */
+:root {
+  --bg-app: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f4f4f4;
+  --bg-elevated: #ffffff;
+  --border: #e5e5e5;
+  --border-strong: #cfcfcf;
+  --text: #0a0a0a;
+  --text-muted: #5c5c5c;
+  --text-faint: #8a8a8a;
+  --bg-invert: #0a0a0a;
+  --text-invert: #ffffff;
+  --outer: #ececec;
+  --scrim: rgba(250, 250, 250, 0.94);
+  /* Vitrine comercial (contraste invertido): no claro, superfície escura. */
+  --ad-surface: #111214;
+  --ad-surface-2: #181a1f;
+  --ad-border: #2a2e37;
+  --ad-border-strong: #3a3f4a;
+  --ad-text: #ffffff;
+  --ad-muted: #c8cdd6;
+  --ad-chip: rgba(255, 255, 255, 0.08);
+  --ad-chip-line: rgba(255, 255, 255, 0.24);
+  --ad-chip-text: #ffffff;
+  --ad-cta: #ffffff;
+  --ad-cta-text: #111214;
+  --ad-hairline: rgba(255, 255, 255, 0.14);
+  color-scheme: light;
+}
+
 [data-theme='dark'] {
   --bg-app: #0a0a0a;
   --bg-surface: #141414;
@@ -17,23 +47,23 @@
   --text-invert: #0a0a0a;
   --outer: #050505;
   --scrim: rgba(10, 10, 10, 0.92);
+  /* Vitrine comercial (contraste invertido): no escuro, superfície clara. */
+  --ad-surface: #f4f5f7;
+  --ad-surface-2: #ffffff;
+  --ad-border: #d6dbe3;
+  --ad-border-strong: #c2c9d4;
+  --ad-text: #111214;
+  --ad-muted: #4a515e;
+  --ad-chip: rgba(17, 18, 20, 0.06);
+  --ad-chip-line: rgba(17, 18, 20, 0.18);
+  --ad-chip-text: #111214;
+  --ad-cta: #111214;
+  --ad-cta-text: #ffffff;
+  --ad-hairline: rgba(17, 18, 20, 0.12);
   color-scheme: dark;
 }
 
 [data-theme='light'] {
-  --bg-app: #fafafa;
-  --bg-surface: #ffffff;
-  --bg-surface-2: #f4f4f4;
-  --bg-elevated: #ffffff;
-  --border: #e5e5e5;
-  --border-strong: #cfcfcf;
-  --text: #0a0a0a;
-  --text-muted: #5c5c5c;
-  --text-faint: #8a8a8a;
-  --bg-invert: #0a0a0a;
-  --text-invert: #ffffff;
-  --outer: #ececec;
-  --scrim: rgba(250, 250, 250, 0.94);
   color-scheme: light;
 }
 
@@ -187,6 +217,21 @@
     animation: slideUp 180ms ease-out;
   }
 
+  /* Painel aberto: o feed (main.scroll-area) e o body não rolam por baixo. */
+  html[data-sheet-open='true'] body {
+    overflow: hidden;
+  }
+
+  html[data-sheet-open='true'] .scroll-area {
+    overflow: hidden;
+  }
+
+  /* Notificações: header e bottom nav ficam acima do backdrop (sino/abas clicáveis). */
+  html[data-sheet-chrome='true'] header,
+  html[data-sheet-chrome='true'] nav[aria-label='Navegação principal'] {
+    z-index: 60;
+  }
+
   .pressable {
     @apply transition-transform active:scale-[0.985];
   }
@@ -197,18 +242,35 @@
   }
 
   .sponsor-monogram {
-    border: 1px solid currentColor;
-    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.2), inset 0 0 0 4px currentColor;
-    letter-spacing: -0.06em;
+    /* Monograma tipográfico: sem moldura/anel — integrado à superfície da vitrine. */
+    letter-spacing: -0.02em;
   }
 
   .sponsor-house-grid {
     background-image: repeating-linear-gradient(
       -45deg,
       transparent 0 9px,
-      color-mix(in srgb, var(--border) 55%, transparent) 9px 10px
+      color-mix(in srgb, currentColor 14%, transparent) 9px 10px
     );
   }
+
+  /* Vitrine comercial: superfície invertida + brilho sutil no topo do banner. */
+  .ad-panel {
+    background:
+      radial-gradient(120% 90% at 0% 0%, var(--ad-surface-2), transparent 62%),
+      var(--ad-surface);
+    border-color: var(--ad-border);
+    color: var(--ad-text);
+  }
+
+  .ad-master {
+    background:
+      linear-gradient(135deg, var(--ad-surface-2) 0%, var(--ad-surface) 58%),
+      var(--ad-surface);
+    border-color: var(--ad-border);
+    color: var(--ad-text);
+  }
+
 }
 
 @keyframes slideUp {

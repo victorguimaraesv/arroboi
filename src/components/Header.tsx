@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { BrandLockup } from './Brand';
-import { BellIcon, ChevronDownIcon, MapPinIcon } from './Icons';
-import { Sheet } from './Sheet';
+import { BellIcon, ChevronDownIcon, MapPinIcon, MoonIcon, SunIcon } from './Icons';
+import { NotificationsSheet } from './NotificationsSheet';
 import { useAppState } from '../hooks/useAppState';
 import { useOnlinePresence } from '../hooks/useOnlinePresence';
-import { markNotificationsRead } from '../lib/actions';
+import { markNotificationsRead, toggleTheme } from '../lib/actions';
+import { onCloseOverlays } from '../lib/overlayEvents';
 import { locationSummary } from '../lib/geo';
-import { timeAgo } from '../lib/format';
 
 export function OnlinePill() {
   const { onlineCount, connected } = useOnlinePresence();
@@ -30,8 +31,24 @@ export function Header({
   children?: ReactNode;
 }) {
   const state = useAppState();
+  const { pathname } = useLocation();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const unread = state.notifications.filter((notification) => !notification.read).length;
+
+  const closeNotifications = useCallback(() => {
+    setNotificationsOpen(false);
+    // Marca como lidas ao fechar: o destaque de "não lida" continua visível
+    // enquanto o painel está aberto. `markNotificationsRead` é idempotente.
+    markNotificationsRead();
+  }, []);
+
+  // Troca de rota (bottom nav, links, voltar) fecha o painel.
+  useEffect(() => {
+    setNotificationsOpen(false);
+  }, [pathname]);
+
+  // Tocar na aba que já está ativa não muda a rota: a bottom nav avisa aqui.
+  useEffect(() => onCloseOverlays(() => setNotificationsOpen(false)), []);
 
   return (
     <header className="relative z-20 shrink-0 border-b border-line bg-app px-4 pb-2.5 pt-3 backdrop-blur">
@@ -41,16 +58,30 @@ export function Header({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              setNotificationsOpen(true);
-              markNotificationsRead();
-            }}
+            onClick={toggleTheme}
+            aria-label={
+              state.theme === 'dark'
+                ? 'Ativar modo claro (tema claro é o padrão)'
+                : 'Ativar modo escuro'
+            }
+            title={state.theme === 'dark' ? 'Mudar para o modo claro' : 'Mudar para o modo escuro'}
+            data-theme-toggle={state.theme}
+            className="flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border border-line-strong bg-surface text-ink transition-colors hover:bg-surface-2 active:scale-95"
+          >
+            {state.theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => (notificationsOpen ? closeNotifications() : setNotificationsOpen(true))}
             aria-label={`Notificações${unread ? ` (${unread} não lidas)` : ''}`}
-            className="relative rounded-full border border-line p-2 text-ink"
+            aria-expanded={notificationsOpen}
+            title={notificationsOpen ? 'Fechar notificações' : 'Abrir notificações'}
+            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-ink"
           >
             <BellIcon size={16} />
             {unread > 0 ? (
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-ink" />
+              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-ink" />
             ) : null}
           </button>
 
@@ -72,38 +103,12 @@ export function Header({
 
       {children}
 
-      <Sheet
+      <NotificationsSheet
         open={notificationsOpen}
-        onClose={() => setNotificationsOpen(false)}
-        title="Notificações"
-        subtitle="Leilões, mensagens e alertas de preço."
-        tall
-      >
-        <ul className="space-y-2">
-          {state.notifications.length === 0 ? (
-            <li className="rounded-xl border border-line p-4 text-center text-[12px] text-muted">
-              Nenhuma notificação por aqui.
-            </li>
-          ) : null}
-          {state.notifications.map((notification) => (
-            <li
-              key={notification.id}
-              className={`rounded-xl border p-3 ${
-                notification.read ? 'border-line' : 'border-line-strong bg-surface-2'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[12.5px] font-semibold">{notification.title}</p>
-                <span className="text-[10px] text-faint">{timeAgo(notification.created_at)}</span>
-              </div>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{notification.body}</p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-[10.5px] leading-relaxed text-faint">
-          Notificações do Arroboi: leilões, mensagens e alertas de preço.
-        </p>
-      </Sheet>
+        onClose={closeNotifications}
+        notifications={state.notifications}
+      />
     </header>
   );
 }
+

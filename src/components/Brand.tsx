@@ -1,28 +1,46 @@
 import type { SVGProps } from 'react';
 import { useAppState } from '../hooks/useAppState';
+import type { ThemeMode } from '../lib/store';
 
-/** Assets oficiais da marca (bitmap enviado pelo autor). Nunca recriar em SVG. */
+/**
+ * Assets oficiais da marca (bitmap derivado do PNG oficial pelo `npm run brand`).
+ * `dark` = emblema escuro (para fundo claro) · `light` = emblema branco (fundo escuro).
+ * Nunca recriar em SVG.
+ */
 export const BRAND_LOGO = {
-  dark: '/brand/arroboi-logo-dark.png',
-  light: '/brand/arroboi-logo-light.png',
+  dark: '/brand/arroboi-mark-dark.png',
+  light: '/brand/arroboi-mark-light.png',
 } as const;
 
-/** Símbolo oficial: Nelore dentro do @, no arquivo enviado, apenas redimensionado. */
+/**
+ * Cor do emblema para o tema atual. `invert` serve para superfícies que já são
+ * invertidas (vitrine comercial): no claro a superfície é escura → emblema claro.
+ */
+export function brandMarkSrc(theme: ThemeMode, invert = false): string {
+  const wantsLightMark = (theme === 'dark') !== invert;
+  return BRAND_LOGO[wantsLightMark ? 'light' : 'dark'];
+}
+
+/** Símbolo oficial: Nelore dentro do @, sem caixa/moldura, só o bitmap. */
 export function BrandMark({
   size = 40,
   className = '',
+  tone = 'auto',
 }: {
   size?: number;
   className?: string;
+  /** `inverse` troca a cor do emblema para superfícies com contraste invertido. */
+  tone?: 'auto' | 'inverse';
 }) {
   const { theme } = useAppState();
   return (
     <img
-      src={BRAND_LOGO[theme]}
+      src={brandMarkSrc(theme, tone === 'inverse')}
       alt="Arroboi — Nelore no @"
       width={size}
       height={size}
       draggable={false}
+      data-brand-mark={tone}
       className={`shrink-0 select-none object-contain ${className}`}
       style={{ width: size, height: size }}
     />

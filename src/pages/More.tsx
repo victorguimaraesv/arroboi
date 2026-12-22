@@ -10,11 +10,13 @@ import { CommercialSlots } from '../components/SponsorSlot';
 import { useAppState } from '../hooks/useAppState';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { setTheme, trackLead } from '../lib/actions';
+import { myGroups } from '../lib/actions';
 import { locationSummary } from '../lib/geo';
 import { formatDateTime, timeAgo } from '../lib/format';
 import { supabaseStatusLabel } from '../lib/supabase';
 import { store } from '../lib/store';
 import { supportWhatsAppUrl } from '../lib/whatsapp';
+import { OFFICIAL_EMAIL, officialMailtoUrl } from '../lib/commercial';
 import {
   AlertIcon,
   ChevronRightIcon,
@@ -51,11 +53,17 @@ export default function More() {
   const unread = state.conversations.reduce((sum, conversation) => sum + conversation.unread, 0);
 
   const shortcuts = [
-    { to: '/perfil', label: 'Meu perfil', hint: state.me.name, Icon: UserIcon },
+    { to: '/perfil', label: 'Meu perfil', hint: state.me.handle ? `@${state.me.handle}` : 'conta', Icon: UserIcon },
     {
-      to: '/perfil#anuncios',
-      label: 'Meus anúncios',
-      hint: `${myLots.length} publicados`,
+      to: '/grupos',
+      label: 'Grupos e comunidade',
+      hint: `${myGroups().length} ${myGroups().length === 1 ? 'grupo' : 'grupos'} • fórum`,
+      Icon: CommentIcon,
+    },
+    {
+      to: '/perfil#publicacoes',
+      label: 'Minhas publicações',
+      hint: `${myLots.length + state.posts.filter((post) => post.author_profile_id === state.me.id).length} no feed`,
       Icon: TagIcon,
     },
     { to: '/salvos', label: 'Lotes salvos', hint: `${saved.length} ${saved.length === 1 ? 'favorito' : 'favoritos'}`, Icon: HeartIcon },
@@ -79,8 +87,8 @@ export default function More() {
     },
     {
       to: '/comercial',
-      label: 'Anuncie no Arroboi',
-      hint: 'mídia kit e planos',
+      label: 'Destaque e patrocínio',
+      hint: 'contato direto, sem plano',
       Icon: TagIcon,
     },
   ];
@@ -135,7 +143,8 @@ export default function More() {
             </div>
           </div>
           <p className="mt-1.5 text-[9.5px] leading-relaxed text-faint">
-            Preferência salva neste dispositivo. O padrão é o Modo Escuro.
+            Preferência salva neste dispositivo. O padrão é o Modo Claro — o ícone de sol/lua no
+            topo alterna na hora.
           </p>
         </section>
 
@@ -176,7 +185,7 @@ export default function More() {
           <a
             href={supportUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             onClick={() => trackLead('whatsapp_click', {})}
             className="card mt-3 flex w-full items-center gap-2.5 p-3 text-left"
           >
@@ -184,14 +193,58 @@ export default function More() {
               <CommentIcon size={15} />
             </span>
             <span className="flex-1">
-              <span className="block text-[12px] font-semibold">Suporte no WhatsApp</span>
+              <span className="block text-[12px] font-semibold">WhatsApp oficial</span>
               <span className="block text-[10px] text-muted">
-                Dúvidas sobre anúncio, leilão ou genética
+                (67) 99830-3131 • anúncio, leilão ou destaque
               </span>
             </span>
             <ChevronRightIcon size={14} className="text-muted" />
           </a>
         ) : null}
+
+        <a
+          href={officialMailtoUrl()}
+          onClick={() => trackLead('commercial_interest', {})}
+          className="card mt-3 flex w-full items-center gap-2.5 p-3 text-left"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line">
+            <InfoIcon size={15} />
+          </span>
+          <span className="flex-1">
+            <span className="block text-[12px] font-semibold">E-mail oficial</span>
+            <span className="block text-[10px] text-muted">{OFFICIAL_EMAIL}</span>
+          </span>
+          <ChevronRightIcon size={14} className="text-muted" />
+        </a>
+
+        <section className="card mt-3 p-3">
+          <p className="text-[12px] font-semibold">Dúvidas frequentes</p>
+          <div className="mt-2 space-y-2">
+            {[
+              {
+                q: 'Publicar é gratuito?',
+                a: 'Sim. Venda de gado, leilão e comunicado são gratuitos, sem plano e sem comissão sobre a venda.',
+              },
+              {
+                q: 'Como destaco um anúncio?',
+                a: 'Fale com a equipe no WhatsApp (67) 99830-3131 ou em arroboi.brasil@gmail.com. O destaque é combinado direto, sem cobrança no app.',
+              },
+              {
+                q: 'O que acontece com leilão encerrado?',
+                a: 'Sai da agenda principal e do feed; fica só no histórico de encerrados. Vendas diretas valem 60 dias.',
+              },
+              {
+                q: 'Preciso de WhatsApp para anunciar?',
+                a: 'Não. Sem número válido o anúncio usa o chat do app. Se informar, o link é normalizado para wa.me com DDI.',
+              },
+            ].map((item) => (
+              <details key={item.q} className="rounded-xl border border-line px-2.5 py-2">
+                <summary className="cursor-pointer text-[11px] font-medium">{item.q}</summary>
+                <p className="mt-1 text-[10px] leading-relaxed text-muted">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
 
         <button
           type="button"
@@ -301,7 +354,7 @@ export default function More() {
           <a
             href="/media/credits.html"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
               className="underline decoration-line-strong underline-offset-2"
             >
               créditos

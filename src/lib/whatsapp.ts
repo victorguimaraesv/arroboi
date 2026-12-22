@@ -2,12 +2,26 @@ import type { Lot } from '../types';
 import { geneticTypeOf, REPRODUCTIVE_STATUS_LABEL, SEMEN_TYPE_LABEL } from '../data/categories';
 import { formatMoney, priceUnitLabel } from './format';
 import { trackLead } from './actions';
+import {
+  OFFICIAL_WHATSAPP,
+  formatWhatsApp,
+  isValidWhatsApp,
+  normalizeWhatsApp,
+  officialWhatsAppUrl,
+} from './commercial';
 
-const cleanPhone = (value?: string) => (value ?? '').replace(/\D/g, '');
+export { formatWhatsApp, isValidWhatsApp, normalizeWhatsApp };
 
+/** Aceita apenas números normalizáveis para 55…/595…; nunca monta link quebrado. */
 export function isUsableWhatsApp(phone?: string): boolean {
-  const digits = cleanPhone(phone);
-  return digits.length >= 10 && digits.length <= 15;
+  return isValidWhatsApp(phone);
+}
+
+/** Link wa.me já normalizado ou null (para esconder o botão quando não há número). */
+export function lotWhatsAppUrl(lot: Lot): string | null {
+  const phone = normalizeWhatsApp(lot.whatsapp);
+  if (!phone) return null;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(lotWhatsAppMessage(lot))}`;
 }
 
 export function lotWhatsAppMessage(lot: Lot): string {
@@ -30,19 +44,15 @@ export function lotWhatsAppMessage(lot: Lot): string {
     typeof window !== 'undefined' && window.location.origin
       ? window.location.origin
       : 'https://arroboi.pages.dev';
+  const priceLine = lot.price_on_request
+    ? 'Preço: a combinar com o vendedor'
+    : `Preço no anúncio: ${formatMoney(lot.price, lot.currency)} / ${priceUnitLabel(lot.price_unit)}`;
   return [
     `Olá! Vi ${noun} "${lot.title}"${extra} em ${lot.city}/${lot.state} (${lot.country_code}).`,
-    `Preço no anúncio: ${formatMoney(lot.price, lot.currency)} / ${priceUnitLabel(lot.price_unit)}`,
-    `Tenho interesse e gostaria de mais informações.`,
+    priceLine,
+    'Tenho interesse e gostaria de mais informações.',
     `Link: ${origin}/lote/${lot.id}`,
   ].join(' ');
-}
-
-export function lotWhatsAppUrl(lot: Lot): string | null {
-  if (!isUsableWhatsApp(lot.whatsapp)) return null;
-  return `https://wa.me/${cleanPhone(lot.whatsapp)}?text=${encodeURIComponent(
-    lotWhatsAppMessage(lot),
-  )}`;
 }
 
 /** Dispara lead e abre o WhatsApp; tracking nunca bloqueia a abertura. */
@@ -57,10 +67,22 @@ export function openLotWhatsApp(lot: Lot): string | null {
   return url;
 }
 
+/** Suporte oficial: sempre o número da equipe, com opção de override por env. */
 export function supportWhatsAppUrl(
   message = 'Olá! Preciso de ajuda com o Arroboi (anúncio, leilão ou genética).',
-): string | null {
-  const phone = (import.meta.env.VITE_SUPPORT_WHATSAPP as string | undefined)?.trim();
-  if (!phone || !isUsableWhatsApp(phone)) return null;
-  return `https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(message)}`;
+): string {
+  const override = (import.meta.env.VITE_SUPPORT_WHATSAPP as string | undefined)?.trim();
+  const phone = normalizeWhatsApp(override) ?? OFFICIAL_WHATSAPP;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
+
+export function lotWhatsAppLabel(lot: Lot): string {
+  const pretty = formatWhatsApp(lot.whatsapp);
+  return pretty ? `WhatsApp ${pretty}` : 'WhatsApp';
+}
+
+export function officialSupportLabel(): string {
+  return formatWhatsApp(OFFICIAL_WHATSAPP) || '(67) 99830-3131';
+}
+
+export { officialWhatsAppUrl };

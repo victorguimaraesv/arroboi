@@ -1,5 +1,6 @@
 import type { Lot, LocationFilter } from '../types';
 import { lotDistanceKm, matchesLocation } from '../lib/geo';
+import { isLotVisible } from '../lib/lotStatus';
 import { GENETIC_CATEGORIES } from '../data/categories';
 
 export type QuickFilterKey =
@@ -74,7 +75,7 @@ export function quickFilterCount(
   location: LocationFilter,
 ): number {
   return lots.filter(
-    (lot) => lot.is_active && matchesLocation(lot, location) && matchesQuickFilter(lot, key),
+    (lot) => isLotVisible(lot) && matchesLocation(lot, location) && matchesQuickFilter(lot, key),
   ).length;
 }
 

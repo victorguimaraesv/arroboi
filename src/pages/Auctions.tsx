@@ -8,10 +8,11 @@ import { SponsorSlot } from '../components/SponsorSlot';
 import { LegalNotice } from '../components/LegalNotice';
 import { useAppState } from '../hooks/useAppState';
 import { matchesLocation, sortFeed } from '../lib/geo';
+import { isLotVisible, isExpired } from '../lib/lotStatus';
 import { formatNumber } from '../lib/format';
 import { GavelIcon } from '../components/Icons';
 
-type Agenda = 'live' | 'upcoming' | 'all';
+type Agenda = 'live' | 'upcoming' | 'all' | 'history';
 
 export default function Auctions() {
   const state = useAppState();
@@ -21,22 +22,27 @@ export default function Auctions() {
   const [commentLot, setCommentLot] = useState<Lot | null>(null);
 
   const auctions = useMemo(() => {
-    const all = state.lots.filter(
+    const now = Date.now();
+    const base = state.lots.filter(
       (lot) =>
-        lot.is_active &&
         lot.source_type === 'leilao' &&
         matchesLocation(lot, state.location) &&
         (country === 'ALL' || lot.country_code === country),
     );
-    const filtered = all.filter((lot) =>
-      agenda === 'all' ? true : lot.auction_status === agenda,
-    );
+    if (agenda === 'history') {
+      return sortFeed(base.filter((lot) => isExpired(lot, now))).slice(0, 40);
+    }
+    const current = base.filter((lot) => isLotVisible(lot, now));
+    const filtered = agenda === 'all' ? current : current.filter((lot) => lot.auction_status === agenda);
     return sortFeed(filtered);
   }, [state.lots, state.location, agenda, country]);
 
   const liveCount = state.lots.filter(
-    (lot) => lot.is_active && lot.auction_status === 'live' && matchesLocation(lot, state.location),
+    (lot) =>
+      isLotVisible(lot) && lot.auction_status === 'live' && matchesLocation(lot, state.location),
   ).length;
+
+  const visibleCount = state.lots.filter((lot) => isLotVisible(lot)).length;
 
   return (
     <>
@@ -50,7 +56,7 @@ export default function Auctions() {
             </span>
           </div>
           <span className="text-[9.5px] text-faint">
-            {formatNumber(state.lots.length)} lotes na base
+            {formatNumber(visibleCount)} lotes ativos na base
           </span>
         </div>
       </Header>
@@ -62,6 +68,7 @@ export default function Auctions() {
               { key: 'live', label: 'Ao vivo' },
               { key: 'upcoming', label: 'Próximos' },
               { key: 'all', label: 'Todos' },
+              { key: 'history', label: 'Encerrados' },
             ] as { key: Agenda; label: string }[]
           ).map((option) => (
             <button
@@ -76,6 +83,13 @@ export default function Auctions() {
             </button>
           ))}
         </div>
+
+        {agenda === 'history' ? (
+          <p className="mt-2 rounded-xl border border-line bg-surface px-3 py-2 text-[10px] leading-relaxed text-muted">
+            Histórico: leilões encerrados ou vencidos ficam fora do feed e da agenda principal.
+            Confirme sempre o resultado e o regulamento direto com a leiloeira.
+          </p>
+        ) : null}
 
         <div className="mt-1.5 flex gap-1.5">
           {(

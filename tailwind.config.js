@@ -15,6 +15,18 @@ export default {
         faint: 'var(--text-faint)',
         invert: 'var(--bg-invert)',
         'ink-invert': 'var(--text-invert)',
+        // Vitrine comercial: contraste invertido automático por tema.
+        'ad-surface': 'var(--ad-surface)',
+        'ad-surface-2': 'var(--ad-surface-2)',
+        'ad-line': 'var(--ad-border)',
+        'ad-line-strong': 'var(--ad-border-strong)',
+        'ad-ink': 'var(--ad-text)',
+        'ad-muted': 'var(--ad-muted)',
+        'ad-chip': 'var(--ad-chip)',
+        'ad-chip-line': 'var(--ad-chip-line)',
+        'ad-chip-ink': 'var(--ad-chip-text)',
+        'ad-cta': 'var(--ad-cta)',
+        'ad-cta-ink': 'var(--ad-cta-text)',
       },
       fontFamily: {
         sans: [

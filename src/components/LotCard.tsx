@@ -30,6 +30,7 @@ import {
   SEMEN_TYPE_LABEL,
 } from '../data/categories';
 import { isUsableWhatsApp, openLotWhatsApp } from '../lib/whatsapp';
+import { eventLabel, isClosed } from '../lib/lotStatus';
 import {
   CommentIcon,
   FlagIcon,
@@ -113,7 +114,6 @@ export function LotCard({
     const conversation = startConversation(lot);
     navigate(`/mensagens/${conversation.id}`);
   };
-
   return (
     <article className="card overflow-hidden">
       <div className="flex items-center gap-1.5 border-b border-line px-3 py-1.5 text-[10px] text-muted">
@@ -153,6 +153,11 @@ export function LotCard({
               Destaque
             </span>
           ) : null}
+          {isClosed(lot) ? (
+            <span className="rounded border border-line px-1 py-0.5 text-[8.5px] uppercase tracking-wide text-muted">
+              Encerrado
+            </span>
+          ) : null}
         </span>
       </div>
 
@@ -184,6 +189,11 @@ export function LotCard({
             {lot.city}, {countryLabel(lot.country_code)} ({formatNumber(distance)} km de você) •{' '}
             {lot.farm_name}
           </p>
+          {lot.source_type === 'leilao' && eventLabel(lot) ? (
+            <p className="mt-0.5 text-[9.5px] font-medium text-ink">
+              Leilão: {eventLabel(lot)} • {lot.auction_house ?? 'leiloeira'}
+            </p>
+          ) : null}
           {geneticBadge(lot) ? (
             <span className="mt-1 inline-flex rounded border border-line px-1.5 py-0.5 text-[8.5px] uppercase tracking-wide text-muted">
               {geneticBadge(lot)}
@@ -236,18 +246,24 @@ export function LotCard({
 
       <div className="flex items-center justify-between gap-2 px-3 pt-2">
         <p className="text-[12.5px] leading-tight">
-          <span className="text-[10px] text-muted">
-            {isAuction
-              ? lot.auction_status === 'live'
-                ? 'Lance Atual:'
-                : 'Lance Inicial:'
-              : 'Preço:'}
-          </span>{' '}
-          <span className="font-semibold">{formatMoney(lot.price, lot.currency)}</span>
-          <span className="text-[10px] text-muted"> / {priceUnitLabel(lot.price_unit)}</span>
+          {lot.price_on_request ? (
+            <span className="font-semibold">Preço a combinar</span>
+          ) : (
+            <>
+              <span className="text-[10px] text-muted">
+                {isAuction
+                  ? lot.auction_status === 'live'
+                    ? 'Lance Atual:'
+                    : 'Lance Inicial:'
+                  : 'Preço:'}
+              </span>{' '}
+              <span className="font-semibold">{formatMoney(lot.price, lot.currency)}</span>
+              <span className="text-[10px] text-muted"> / {priceUnitLabel(lot.price_unit)}</span>
+            </>
+          )}
           <span className="mt-0.5 block text-[9.5px] text-faint">
-            Total do lote {formatLotTotal(lot)}
-            {lot.currency !== 'BRL'
+            {lot.price_on_request ? 'Valor combinado direto com o vendedor' : `Total do lote ${formatLotTotal(lot)}`}
+            {!lot.price_on_request && lot.currency !== 'BRL'
               ? ` • ≈ ${formatMoney(lot.price_brl_est * lot.quantity, 'BRL')}`
               : ''}
           </span>
@@ -273,14 +289,18 @@ export function LotCard({
       <div className="flex gap-2 px-3 pb-2.5 pt-2">
         <button
           type="button"
-          onClick={isAuction ? openDetail : openWhatsApp}
+          onClick={isAuction ? openDetail : isUsableWhatsApp(lot.whatsapp) ? openWhatsApp : openChat}
           className="btn-primary flex-1 px-2 text-[11.5px]"
         >
           {isAuction ? (
             'Dar Lance / Ver Transmissão'
-          ) : (
+          ) : isUsableWhatsApp(lot.whatsapp) ? (
             <>
               <WhatsAppIcon size={13} /> Falar no WhatsApp
+            </>
+          ) : (
+            <>
+              <CommentIcon size={13} /> Chat no app
             </>
           )}
         </button>

@@ -83,7 +83,34 @@ Sem Playwright, o conector falha com mensagem explícita (nunca retorna dados fa
 
 ## Agendamento
 
-- **GitHub Actions**: `.github/workflows/ingest.yml` (cron a cada 6h + execução manual).
+### GitHub Actions (2× ao dia)
+
+Workflow: **`.github/workflows/ingest-br-py.yml`** (nome: *Ingestão BR+PY*).
+
+- `schedule`: `0 10 * * *` e `0 22 * * *` (UTC) = **06:00 e 18:00** em Campo Grande/MS (UTC-4).
+- `workflow_dispatch` com input **`dry_run`** (`true`/`false`, padrão `true`).
+- `concurrency: ingest-br-py` com `cancel-in-progress: false` — nunca sobrepõe execuções.
+- Artifact `ingestion/logs/*.json` com retenção de **14 dias** (sobe mesmo em falha).
+
+**Secrets obrigatórios** (Settings → Secrets and variables → Actions):
+
+| Secret | Valor |
+| --- | --- |
+| `SUPABASE_URL` | `https://SEU_PROJETO.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → `service_role` (nunca no frontend) |
+
+Sem os secrets, o job roda em **modo relatório** (só log), sem erro — o CLI detecta a ausência.
+
+**Primeira execução manual:**
+
+1. Suba o repositório no GitHub com `.github/workflows/ingest-br-py.yml`.
+2. Cadastre os dois secrets acima.
+3. Aba **Actions** → **Ingestão BR+PY** → **Run workflow**.
+4. Deixe `dry_run = true` na primeira vez (gera log sem escrever), confira o artifact
+   `ingest-logs-<run_id>` e depois rode com `dry_run = false` para gravar no Supabase.
+
+### Outros agendadores
+
 - **Cloudflare Cron Trigger**: chame o mesmo CLI em um Worker/Container com `tsx`
   ou exponha `runIngestion()`; os segredos ficam no ambiente.
 - **Local**: `cron`/`systemd` chamando `npm --prefix ingestion run ingest`.
@@ -93,6 +120,8 @@ Sem Playwright, o conector falha com mensagem explícita (nunca retorna dados fa
 | Variável | Uso |
 | --- | --- |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | persistência e `ingestion_runs` |
+| `DRY_RUN=true` | só relatório (não escreve no banco) |
+| `DRY_RUN=false` | grava no Supabase (exige `SUPABASE_*`) |
 | `ARROBOI_OFFLINE=1` | força snapshots locais |
 | `ARROBOI_MAX_MISSING=3` | execuções até desativar lote ausente |
 | `ARROBOI_MIN_DELAY_MS=1200` | rate limit por domínio |

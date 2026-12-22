@@ -37,6 +37,8 @@ import {
   SEMEN_TYPE_LABEL,
 } from '../data/categories';
 import { isUsableWhatsApp, openLotWhatsApp } from '../lib/whatsapp';
+import { OFFICIAL_WHATSAPP_LABEL, quoteWhatsAppUrl } from '../lib/commercial';
+import { eventLabel, isClosed, isExpired } from '../lib/lotStatus';
 import {
   ChevronLeftIcon,
   CommentIcon,
@@ -113,6 +115,19 @@ export default function LotDetail() {
     const url = openLotWhatsApp(lot);
     toast.show(url ? 'Abrindo WhatsApp…' : 'WhatsApp não informado neste anúncio.');
   };
+
+  // URL síncrona: o clique abre direto no wa.me oficial, sem modal/await.
+  const quoteUrl = quoteWhatsAppUrl({
+    lot: {
+      id: lot.id,
+      title: lot.title,
+      city: lot.city,
+      state: lot.state,
+      priceLabel: lot.price_on_request
+        ? 'a combinar'
+        : `${formatMoney(lot.price, lot.currency)} / ${priceUnitLabel(lot.price_unit)}`,
+    },
+  });
 
   const openChat = () => {
     const conversation = startConversation(lot);
@@ -259,17 +274,30 @@ export default function LotDetail() {
               : 'Preço pedido'}
           </p>
           <p className="mt-0.5 text-[22px] font-bold leading-none">
-            {formatMoney(lot.price, lot.currency)}
-            <span className="ml-1 text-[11px] font-medium text-muted">
-              / {priceUnitLabel(lot.price_unit)}
-            </span>
+            {lot.price_on_request ? 'A combinar' : formatMoney(lot.price, lot.currency)}
+            {lot.price_on_request ? null : (
+              <span className="ml-1 text-[11px] font-medium text-muted">
+                / {priceUnitLabel(lot.price_unit)}
+              </span>
+            )}
           </p>
           <p className="mt-1 text-[10.5px] text-muted">
-            Total do lote {formatLotTotal(lot)}
-            {lot.currency !== 'BRL'
+            {lot.price_on_request
+              ? 'Preço combinado direto com o vendedor'
+              : `Total do lote ${formatLotTotal(lot)}`}
+            {!lot.price_on_request && lot.currency !== 'BRL'
               ? ` • ≈ ${formatMoney(lot.price_brl_est * lot.quantity, 'BRL')} (câmbio estimado)`
               : ''}
           </p>
+          {lot.source_type === 'leilao' && eventLabel(lot) ? (
+            <p className="mt-1 text-[10.5px] font-medium text-ink">Leilão: {eventLabel(lot)}</p>
+          ) : null}
+          {isExpired(lot) ? (
+            <p className="mt-2 rounded-lg border border-line px-2 py-1.5 text-[10px] text-muted">
+              {isClosed(lot) ? 'Leilão encerrado.' : 'Anúncio vencido.'} Fica fora do feed e da
+              agenda principal; confirme a disponibilidade no contato.
+            </p>
+          ) : null}
           {isAuction && lot.next_lot_minutes ? (
             <p className="mt-2 inline-flex rounded-md border border-line px-2 py-1 text-[10px] text-muted">
               Próximo lote em aproximadamente {lot.next_lot_minutes} min
@@ -299,14 +327,45 @@ export default function LotDetail() {
               </>
             ) : (
               <>
-                <button type="button" onClick={openWhatsApp} className="btn-primary">
-                  <WhatsAppIcon size={14} /> WhatsApp
+                <button
+                  type="button"
+                  onClick={isUsableWhatsApp(lot.whatsapp) ? openWhatsApp : openChat}
+                  className="btn-primary"
+                >
+                  {isUsableWhatsApp(lot.whatsapp) ? (
+                    <>
+                      <WhatsAppIcon size={14} /> WhatsApp
+                    </>
+                  ) : (
+                    <>
+                      <CommentIcon size={14} /> Chat no App
+                    </>
+                  )}
                 </button>
-                <button type="button" onClick={openChat} className="btn-secondary">
-                  <CommentIcon size={14} /> Chat no App
+                <button
+                  type="button"
+                  onClick={isUsableWhatsApp(lot.whatsapp) ? openChat : () => void toggleLike(lot)}
+                  className="btn-secondary"
+                >
+                  <CommentIcon size={14} /> {isUsableWhatsApp(lot.whatsapp) ? 'Chat no App' : 'Salvar lote'}
                 </button>
               </>
             )}
+            <a
+              href={quoteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                try {
+                  trackLead('whatsapp_click', { lotId: lot.id, countryCode: lot.country_code });
+                } catch {
+                  /* tracking nunca bloqueia a abertura */
+                }
+              }}
+              className="col-span-2 flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl border border-line-strong px-3 text-[11.5px] font-semibold active:scale-[0.985]"
+            >
+              <WhatsAppIcon size={14} /> Cotar no WhatsApp • {OFFICIAL_WHATSAPP_LABEL}
+            </a>
           </div>
           <div className="mt-2 flex items-center justify-between text-[10px] text-muted">
             <button

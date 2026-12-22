@@ -105,7 +105,8 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
     );
   }
 
-  await persistLog(results, options.dryRun ?? false, repository.enabled);
+  const expired = options.dryRun ? 0 : await repository.expireStale();
+  await persistLog(results, options.dryRun ?? false, repository.enabled, expired);
   return results;
 }
 
@@ -113,6 +114,7 @@ async function persistLog(
   results: ConnectorRunResult[],
   dryRun: boolean,
   supabaseEnabled: boolean,
+  expired = 0,
 ): Promise<void> {
   try {
     await mkdir(CONFIG.logDir, { recursive: true });
@@ -126,6 +128,7 @@ async function persistLog(
           offline: CONFIG.offline,
           dry_run: dryRun,
           supabase: supabaseEnabled ? 'enabled' : 'disabled',
+          expired,
           totals: results.reduce(
             (acc, result) => ({
               found: acc.found + result.items_found,

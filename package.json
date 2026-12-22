@@ -8,6 +8,7 @@
     "dev": "vite --host 0.0.0.0",
     "prebuild": "npm run brand",
     "build": "tsc --noEmit && vite build",
+    "postbuild": "node scripts/stamp-sw.mjs",
     "typecheck": "tsc --noEmit --pretty false",
     "preview": "vite preview --host 0.0.0.0",
     "brand": "node scripts/build-brand-assets.mjs",

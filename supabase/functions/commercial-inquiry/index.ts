@@ -29,12 +29,12 @@ Deno.serve(async (req) => {
   }
 
   const text = [
-    `Empresa: ${body.company ?? ''}`,
-    `Contato: ${body.name ?? ''}`,
+    `Assunto: ${body.intent ?? 'destaque'}`,
+    `Nome/Fazenda: ${body.name ?? ''}`,
+    `Anúncio: ${body.lotTitle ?? body.lotId ?? ''}`,
     `Segmento: ${body.segment ?? ''}`,
-    `Telefone/WhatsApp: ${body.phone ?? ''}`,
-    `Plano: ${body.plan ?? ''}`,
-    `Mensagem: ${body.message ?? ''}`,
+    `Observação: ${body.message ?? ''}`,
+    `Origem: app Arroboi (publicação gratuita)`,
   ].join('\n');
 
   const response = await fetch('https://api.resend.com/emails', {
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       from,
       to: [to],
-      subject: `Arroboi comercial — ${body.company ?? 'novo contato'}`,
+      subject: `Destaque / Patrocínio - Arroboi — ${body.name ?? 'novo contato'}`,
       text,
     }),
   });

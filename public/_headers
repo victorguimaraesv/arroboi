@@ -1,0 +1,27 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Shell do app: sempre revalidado (o service worker versionado depende disso).
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/service-worker.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Cache-Control: no-cache
+
+# Assets do Vite têm hash no nome: podem ficar imutáveis por 1 ano.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Marca e mídia trocam de nome menos vezes: cache curto + revalidação.
+/brand/*
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/media/*
+  Cache-Control: public, max-age=86400, must-revalidate

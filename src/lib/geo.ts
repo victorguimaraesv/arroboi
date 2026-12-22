@@ -1,6 +1,7 @@
 import type { FeedSort, LocationFilter, Lot, LotFilters } from '../types';
 import { normalizeText } from './format';
 import { isGeneticLot, categoryMatches } from '../data/categories';
+import { isFeaturedActive, isLotVisible } from './lotStatus';
 import {
   PLACES,
   findPlace,
@@ -93,8 +94,9 @@ export function matchesQuery(lot: Lot, query: string): boolean {
 }
 
 export function filterLots(lots: Lot[], filters: LotFilters): Lot[] {
+  const now = Date.now();
   const filtered = lots.filter((lot) => {
-    if (!lot.is_active) return false;
+    if (!isLotVisible(lot, now)) return false;
     if (!matchesLocation(lot, filters.location)) return false;
     if (!matchesQuery(lot, filters.query)) return false;
     if (filters.country !== 'ALL' && lot.country_code !== filters.country) return false;
@@ -112,6 +114,7 @@ export function filterLots(lots: Lot[], filters: LotFilters): Lot[] {
 }
 
 export function sortLots(lots: Lot[], sort: FeedSort = 'recent'): Lot[] {
+  const now = Date.now();
   return [...lots].sort((a, b) => {
     if (sort === 'price_asc') return a.price_brl_est - b.price_brl_est;
     if (sort === 'price_desc') return b.price_brl_est - a.price_brl_est;
@@ -120,7 +123,7 @@ export function sortLots(lots: Lot[], sort: FeedSort = 'recent'): Lot[] {
       const score = (lot: Lot) => lot.likes_count * 2 + lot.comments_count * 5 + lot.views_count;
       return score(b) - score(a);
     }
-    const featured = Number(b.is_featured) - Number(a.is_featured);
+    const featured = Number(isFeaturedActive(b, now)) - Number(isFeaturedActive(a, now));
     if (featured !== 0) return featured;
     const liveA = a.auction_status === 'live' ? 0 : 1;
     const liveB = b.auction_status === 'live' ? 0 : 1;

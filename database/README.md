@@ -7,14 +7,23 @@
    sessão anônima para favoritos, alertas, perfil e chat com RLS por `auth.uid()`).
 3. No **SQL Editor**, execute `database/schema.sql` (tabelas, índices, RLS, RPCs,
    triggers, realtime e o bucket público `lot-media`).
-4. Execute `database/seed.sql` (26 lotes — corte, genética, leite, BR/PY —, perfis,
-   conversas, banners, histórico, alertas e 8 notícias completas demonstrativas).
-5. Copie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (Project Settings → API) para
+4. Execute `database/seed.sql` (28 lotes — corte, genética, leite, BR/PY, incluindo dois
+   exemplos arquivados —, perfis, conversas, banner de casa, histórico, alertas e 8 notícias
+   completas demonstrativas).
+5. **Bancos existentes:** aplique `database/migrations/20261221_free_launch.sql`. Ele adiciona
+   `profiles.avatar_url/cover_url/specialty`, `lots.price_on_request/event_at/expires_at`,
+   relaxa os checks de preço (para “a combinar”), remove `pix_charges` e limpa telefones
+   placeholder.
+6. **Conta e comunidade:** aplique `database/migrations/20261221_social_comunidade.sql`
+   (`profiles.handle` único + e-mail/Instagram/links/galeria, `connections`, `groups`,
+   `group_members`, `group_topics`, `group_replies` com RLS). O app funciona sem ela em modo
+   catálogo local; com ela, tudo sincroniza no Supabase.
+7. Copie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (Project Settings → API) para
    `.env.local` e para as variáveis de build do Cloudflare Pages.
-6. Opcional: `VITE_SUPABASE_BUCKET=lot-media` (o schema cria esse bucket).
-7. Para a ingestão, use `SUPABASE_SERVICE_ROLE_KEY` apenas no ambiente do job
+8. Opcional: `VITE_SUPABASE_BUCKET=lot-media` (o schema cria esse bucket).
+9. Para a ingestão, use `SUPABASE_SERVICE_ROLE_KEY` apenas no ambiente do job
    (`ingestion/.env` ou secret do GitHub Actions). **Nunca** exponha essa chave no frontend.
-8. Para liberar o painel `?admin=1`, marque o usuário admin:
+10. Para liberar o painel `?admin=1`, marque o usuário admin:
 
 ```sql
 update auth.users
@@ -32,23 +41,31 @@ npm run seed:sql
 
 | Tabela | Papel |
 | --- | --- |
-| `profiles` | produtor / comprador / corretor / leiloeira, país, praça, fazenda, WhatsApp |
-| `lots` | lote binacional (BR/PY), corte ou genética (touro/matriz/sêmen), moeda, origem, `source_hash`, mídia, `live_url`, sanidade, destaques, patrocínio, contadores |
+| `profiles` | produtor / comprador / corretor / leiloeira, país, praça, fazenda, WhatsApp validado, bio, avatar/capa, especialidade |
+| `lots` | lote binacional (BR/PY), corte ou genética, moeda, preço (ou `price_on_request`), origem, `source_hash`, mídia, `live_url`, `event_at`, `expires_at`, sanidade, destaques/patrocínio (legado), contadores |
 | `lot_likes` | curtidas por sessão/perfil (unique por lote+sessão) |
 | `lot_comments` | comentários com denúncia/ocultação |
 | `lot_views` | deduplicação de visualização por sessão + dia |
 | `conversations` / `messages` | chat interno por lote |
 | `price_history` | média por praça/país/categoria (série mensal) |
-| `ad_banners` | propaganda nativa (leiloeira, frete, nutrição, banco, seguro, consignatária) |
+| `ad_banners` | propaganda nativa (slots de casa; sem preço/plano) |
 | `lead_events` | cliques em WhatsApp, transmissão, chat, IA, impressões/cliques de banner |
 | `alerts` | regras de busca salvas |
 | `ingestion_runs` | auditoria de cada execução de conector |
-| `news` | notícias completas com `slug`, `body`, tema (inclui leite/tecnologia), país, fonte e `is_demo` |
-| `notifications` | notificações do sino por perfil (pagamento, sistema) |
-| `pix_charges` | cobranças Pix Mercado Pago, status, QR e ativação/auditoria |
+| `news` | notícias completas com `slug`, `body`, tema, país, fonte e `is_demo` |
+| `notifications` | notificações do sino por perfil |
+| `connections` | conexões (amigos) entre perfis, 1 linha por lado |
+| `groups` | grupos/comunidade por interesse (categoria + visibilidade) |
+| `group_members` | membros de cada grupo (`@handle`) |
+| `group_topics` | tópicos do fórum (título, corpo, tag, foto opcional) |
+| `group_replies` | respostas em thread de cada tópico |
 
-Campos de monetização já no schema: `lots.is_featured`, `lots.featured_until`,
-`lots.is_sponsored`, `lots.sponsor_tier`, `ad_banners.sponsor_tier` e `lead_events`.
+Campos de destaque continuam no schema (`lots.is_featured`, `featured_until`,
+`is_sponsored`, `sponsor_tier`) por compatibilidade, mas **nada é vendido no app**: o
+destaque é aplicado manualmente pela equipe após contato no WhatsApp/e-mail, e
+`sponsor_tier` (bronze/prata/ouro) fica **nulo** — a migration zera os rótulos antigos.
+`pix_charges` e as Edge Functions de Pix foram removidas na fase gratuita.
+
 
 ## Funções (RPC)
 
@@ -70,8 +87,8 @@ O schema aplica:
 - **Escrita autenticada (`auth.uid()`):** anúncios (`owner_profile_id`), perfil
   (`id`), favoritos (`profile_id`), comentários (`author_id`), alertas (`profile_id`),
   leads (`profile_id`), notificações (`profile_id`) e chat (`buyer_id`/`participant_id` + `sender_id`).
-- **Pix:** `pix_charges` só é lida pelo próprio perfil; criação/confirmação é feita pelas
-  Edge Functions com `service_role` e webhook Mercado Pago.
+- **Rascunhos e publicações do vendedor:** `lots` (venda/leilão) e avisos no feed local; o
+  perfil (`profiles`) tem avatar/capa e especialidade.
 - **Admin:** `ingestion_runs` e leitura de `lead_events` exigem
   `app_metadata.role = "admin"` (função `public.is_admin()`).
 - **Ingestão:** usa `service_role` no job/CLI, nunca a anon key no navegador.

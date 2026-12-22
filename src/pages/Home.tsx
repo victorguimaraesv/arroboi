@@ -21,6 +21,8 @@ import {
 } from '../components/FeedFilterSheet';
 import { useAppState } from '../hooks/useAppState';
 import { filterLots, locationSummary, matchesLocation, matchesQuery, sortFeed } from '../lib/geo';
+import { isFeaturedActive, isLotVisible } from '../lib/lotStatus';
+import { PostCard } from '../components/PostCard';
 import { geneticBadge, isGeneticLot } from '../data/categories';
 import { formatMoney } from '../lib/format';
 import { trackLead } from '../lib/actions';
@@ -58,11 +60,54 @@ export default function Home() {
     () =>
       state.lots
         .filter(
-          (lot) => lot.is_active && isGeneticLot(lot) && matchesLocation(lot, state.location),
+          (lot) => isLotVisible(lot) && isGeneticLot(lot) && matchesLocation(lot, state.location),
         )
         .slice(0, 4),
     [state.lots, state.location],
   );
+
+  const postsInFeed = useMemo(() => {
+    const labelFiltering =
+      chip !== 'all' ||
+      filters.category !== 'all' ||
+      filters.modality !== 'all' ||
+      Boolean(filters.minPrice || filters.maxPrice);
+    if (labelFiltering) return [];
+    const term = query.trim().toLowerCase();
+    return state.posts
+      .filter((post) => {
+        if (!post.is_active) return false;
+        if (post.country_code !== 'BR' && post.country_code !== 'PY') return false;
+        if (state.location.country !== 'ALL' && post.country_code !== state.location.country) {
+          return false;
+        }
+        if (!term) return true;
+        return `${post.title} ${post.body} ${post.city} ${post.state} ${post.author_name}`
+          .toLowerCase()
+          .includes(term);
+      })
+      .slice(0, 6);
+  }, [state.posts, state.location, chip, filters, query]);
+
+  const feedItems = useMemo(() => {
+    const items = [
+      ...feed.map((lot) => ({
+        kind: 'lot' as const,
+        id: lot.id,
+        at: Date.parse(lot.created_at) || 0,
+        featured: isFeaturedActive(lot),
+        lot,
+      })),
+      ...postsInFeed.map((post) => ({
+        kind: 'post' as const,
+        id: post.id,
+        at: Date.parse(post.created_at) || 0,
+        featured: post.pinned,
+        post,
+      })),
+    ];
+    return items.sort((a, b) => Number(b.featured) - Number(a.featured) || b.at - a.at);
+  }, [feed, postsInFeed]);
 
   return (
     <>
@@ -109,16 +154,22 @@ export default function Home() {
         <LegalNotice variant="feed" />
 
         <div className="mt-3 space-y-3">
-          {feed.map((lot, index) => (
-            <div key={lot.id} className="space-y-3">
-              <LotCard
-                lot={lot}
-                location={state.location}
-                onOpenComments={(selected) => setCommentLot(selected)}
-              />
-              <SponsorSlot slot="feed_inline" index={index} />
-              {index === 2 ? <NewsStrip /> : null}
-              {index === 3 && geneticLots.length ? (
+          {feedItems.map((item, index) => (
+            <div key={`${item.kind}-${item.id}`} className="space-y-3">
+              {item.kind === 'lot' ? (
+                <LotCard
+                  lot={item.lot}
+                  location={state.location}
+                  onOpenComments={(selected) => setCommentLot(selected)}
+                />
+              ) : (
+                <PostCard post={item.post} />
+              )}
+              {item.kind === 'lot' ? (
+                <>
+                  <SponsorSlot slot="feed_inline" index={index} />
+                  {index === 2 ? <NewsStrip /> : null}
+                  {index === 3 && geneticLots.length ? (
                 <section className="card p-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -165,11 +216,13 @@ export default function Home() {
                   </div>
                 </section>
               ) : null}
+                </>
+              ) : null}
             </div>
           ))}
         </div>
 
-        {feed.length === 0 ? (
+        {feedItems.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center">
             <p className="text-[12.5px] font-semibold">Nenhum lote nesta combinação</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">

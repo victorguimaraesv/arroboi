@@ -35,8 +35,11 @@ type LotSeed = Pick<
 
 
 const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
-const inDays = (days: number) => new Date(Date.now() + days * 24 * HOUR).toISOString();
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY).toISOString();
+const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+const inHours = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
 
 const MEDIA = {
   neloreBezerros: [
@@ -123,6 +126,12 @@ const HEALTH_PY =
   'Guias e SENACSA em ordem, vacinação contra aftosa em dia. Documentação sanitária conferida pela consignatária.';
 
 function baseLot(input: LotSeed): Lot {
+  const createdMs = Date.parse(input.created_at);
+  const expiresAt =
+    input.expires_at ??
+    (input.source_type === 'venda_direta' && Number.isFinite(createdMs)
+      ? new Date(createdMs + 60 * DAY).toISOString()
+      : null);
   return {
     price_unit: 'cabeca',
     sex: 'misto',
@@ -144,7 +153,7 @@ function baseLot(input: LotSeed): Lot {
     raw_source_url: `https://arroboi.example/ingest/${input.id}`,
     owner_profile_id: null,
     owner_name: input.farm_name ?? 'Anunciante Arroboi',
-    whatsapp: input.country_code === 'BR' ? '5567999990000' : '595981999000',
+    expires_at: expiresAt,
     ...input,
   } as Lot;
 }
@@ -174,6 +183,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Programa Leilões',
     lot_number: '1402',
     auction_status: 'live',
+    event_at: inHours(-1),
     next_lot_minutes: 12,
     media_urls: [...MEDIA.neloreBezerros],
     is_featured: true,
@@ -244,6 +254,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Leiloeira Vale do Paraná',
     lot_number: '087',
     auction_status: 'upcoming',
+    event_at: inDays(3),
     media_urls: [...MEDIA.neloreBezerros],
     views_count: 421,
     likes_count: 38,
@@ -278,6 +289,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Programa Leilões',
     lot_number: '2121',
     auction_status: 'live',
+    event_at: inHours(-1),
     next_lot_minutes: 47,
     media_urls: [...MEDIA.neloreTouros],
     is_featured: true,
@@ -376,8 +388,8 @@ export const SEED_LOTS: Lot[] = [
     source_type: 'venda_direta',
     origin: 'consignataria_py',
     media_urls: [...MEDIA.brangusConfinamento],
-    is_sponsored: true,
-    sponsor_tier: 'prata',
+    is_sponsored: false,
+    sponsor_tier: null,
     views_count: 702,
     likes_count: 58,
     comments_count: 5,
@@ -442,6 +454,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Leilões Pantanal Norte',
     lot_number: '330',
     auction_status: 'upcoming',
+    event_at: inDays(3),
     media_urls: [...MEDIA.neloreLote],
     is_featured: true,
     featured_until: inDays(10),
@@ -478,6 +491,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Consignataria del Este',
     lot_number: '07',
     auction_status: 'live',
+    event_at: inHours(-1),
     next_lot_minutes: 25,
     media_urls: [...MEDIA.brahmanTouros],
     views_count: 640,
@@ -610,6 +624,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Leiloeira Vale do Paraná',
     lot_number: '451',
     auction_status: 'upcoming',
+    event_at: inDays(3),
     media_urls: [...MEDIA.bezerrosMistos],
     views_count: 190,
     likes_count: 14,
@@ -673,8 +688,8 @@ export const SEED_LOTS: Lot[] = [
     source_type: 'venda_direta',
     origin: 'consignataria_py',
     media_urls: [...MEDIA.nelorePasto],
-    is_sponsored: true,
-    sponsor_tier: 'ouro',
+    is_sponsored: false,
+    sponsor_tier: null,
     views_count: 431,
     likes_count: 39,
     comments_count: 4,
@@ -708,6 +723,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Programa Leilões',
     lot_number: '3150',
     auction_status: 'live',
+    event_at: inHours(-1),
     next_lot_minutes: 18,
     media_urls: [...MEDIA.tourosNelore],
     genetic_type: 'touro',
@@ -818,6 +834,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Consignataria del Este',
     lot_number: '22',
     auction_status: 'upcoming',
+    event_at: inDays(3),
     media_urls: [...MEDIA.brahmanTouros],
     genetic_type: 'touro',
     registration: 'Registro PY 8842',
@@ -956,6 +973,7 @@ export const SEED_LOTS: Lot[] = [
     auction_house: 'Leilões Norte',
     lot_number: '120',
     auction_status: 'upcoming',
+    event_at: inDays(3),
     media_urls: [...MEDIA.neloreBezerros],
     views_count: 287,
     likes_count: 24,
@@ -1027,5 +1045,67 @@ export const SEED_LOTS: Lot[] = [
     created_at: hoursAgo(14),
     description:
       'Vacas Girolando em lactação no Chaco Central, com guias e SENACSA em ordem. Preço em USD e negociação direta com a estância.',
+  }),
+  // ---- Exemplos de ciclo de vida: não aparecem no feed (arquivados) ----
+  baseLot({
+    id: 'lot_br_leilao_encerrado',
+    title: '90 Bezerros Nelore • Leilão encerrado',
+    category: 'desmama',
+    category_label: 'Bezerros (6,5 a 8 @)',
+    breed: 'Nelore',
+    sex: 'macho',
+    quantity: 90,
+    avg_weight_kg: 195,
+    age_months: 9,
+    price: 2380,
+    currency: 'BRL',
+    country_code: 'BR',
+    state: 'MS',
+    city: 'Dourados',
+    region: 'Grande Dourados',
+    lat: -22.2211,
+    lng: -54.8056,
+    farm_name: 'Fazenda Remate Antigo',
+    source_type: 'leilao',
+    origin: 'leiloes_arquivados',
+    auction_house: 'Leilões Pantanal Norte',
+    lot_number: '915',
+    auction_status: 'closed',
+    event_at: daysAgo(12),
+    media_urls: [...MEDIA.neloreBezerros],
+    owner_profile_id: null,
+    owner_name: 'Fazenda Remate Antigo',
+    created_at: daysAgo(14),
+    description:
+      'Exemplo de leilão já encerrado: fica fora da agenda principal e só aparece no histórico de encerrados.',
+  }),
+  baseLot({
+    id: 'lot_br_venda_vencida',
+    title: '30 Novilhas Nelore • Anúncio vencido',
+    category: 'novilha',
+    category_label: 'Novilhas / Novillos',
+    breed: 'Nelore',
+    sex: 'femea',
+    quantity: 30,
+    avg_weight_kg: 320,
+    age_months: 20,
+    price: 3100,
+    currency: 'BRL',
+    country_code: 'BR',
+    state: 'MS',
+    city: 'Aquidauana',
+    region: 'Pantanal',
+    lat: -20.4711,
+    lng: -55.7872,
+    farm_name: 'Sítio Venda Antiga',
+    source_type: 'venda_direta',
+    origin: 'vendas_arquivadas',
+    media_urls: [...MEDIA.neloreNovilhas],
+    owner_profile_id: null,
+    owner_name: 'Sítio Venda Antiga',
+    created_at: daysAgo(95),
+    expires_at: daysAgo(35),
+    description:
+      'Exemplo de venda direta com validade expirada: some do feed por padrão e fica no histórico do perfil.',
   }),
 ];

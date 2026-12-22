@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BRAND_LOGO } from './Brand';
+import { brandMarkSrc } from './Brand';
 import { useAppState } from '../hooks/useAppState';
 
 const SPLASH_KEY = 'arroboi.splash.v1';
@@ -66,7 +66,7 @@ export function SplashScreen() {
       }}
     >
       <img
-        src={failed ? '/brand/icon-512.png' : BRAND_LOGO[theme]}
+        src={failed ? '/brand/icon-512.png' : brandMarkSrc(theme)}
         alt="Arroboi — Nelore no @"
         width={112}
         height={112}

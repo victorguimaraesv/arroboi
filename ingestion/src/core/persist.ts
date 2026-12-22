@@ -9,16 +9,6 @@ export interface SyncResult {
   updated: number;
 }
 
-interface ExistingRow {
-  id: string;
-  source_hash: string;
-  price: number;
-  price_brl_est: number;
-  currency: string;
-  auction_status: string | null;
-  is_active: boolean;
-}
-
 function chunk<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let index = 0; index < items.length; index += size) {
@@ -85,71 +75,161 @@ export class LotRepository {
       return { inserted: lots.length, updated: 0 };
     }
 
-    const existing: ExistingRow[] = [];
+    // 1) Dedupe por source_hash (unique) + fallback por (source_url, country).
+    const existingHashes = new Set<string>();
+    const byUrl = new Map<string, { id: string; source_hash: string }>();
     for (const group of chunk(lots, 80)) {
       const hashes = group.map((lot) => lot.source_hash);
       const { data, error } = await this.client
         .from('lots')
-        .select('id, source_hash, price, price_brl_est, currency, auction_status, is_active')
+        .select('id, source_hash')
         .in('source_hash', hashes);
       if (error) throw new Error(`select lots: ${error.message}`);
-      existing.push(...((data ?? []) as ExistingRow[]));
-    }
-
-    const byHash = new Map(existing.map((row) => [row.source_hash, row]));
-    const toInsert: NormalizedLot[] = [];
-    const toUpdate: { lot: NormalizedLot; row: ExistingRow }[] = [];
-
-    for (const lot of lots) {
-      const row = byHash.get(lot.source_hash);
-      if (row) toUpdate.push({ lot, row });
-      else toInsert.push(lot);
-    }
-
-    let inserted = 0;
-    let updated = 0;
-
-    for (const group of chunk(toInsert, 40)) {
-      const { error } = await this.client.from('lots').insert(group);
-      if (error) throw new Error(`insert lots: ${error.message}`);
-      inserted += group.length;
-    }
-
-    for (const { lot, row } of toUpdate) {
-      const priceChanged = Number(row.price) !== lot.price || row.currency !== lot.currency;
-      const statusChanged =
-        (row.auction_status ?? null) !== (lot.auction_status ?? null) || !row.is_active;
-
-      if (!priceChanged && !statusChanged) {
-        await this.client
-          .from('lots')
-          .update({ last_seen_at: lot.last_seen_at, missing_runs: 0, is_active: true })
-          .eq('source_hash', lot.source_hash);
-        continue;
+      for (const row of (data ?? []) as { id: string; source_hash: string }[]) {
+        existingHashes.add(row.source_hash);
       }
 
-      const { error } = await this.client
-        .from('lots')
-        .update({
-          price: lot.price,
-          price_brl_est: lot.price_brl_est,
-          currency: lot.currency,
-          auction_status: lot.auction_status,
-          last_seen_at: lot.last_seen_at,
-          missing_runs: 0,
-          is_active: true,
-        })
-        .eq('source_hash', lot.source_hash);
-      if (error) throw new Error(`update lots: ${error.message}`);
-      updated += 1;
+      const urls = Array.from(
+        new Set(group.map((lot) => lot.raw_source_url).filter((url): url is string => Boolean(url))),
+      );
+      if (urls.length) {
+        const { data: byUrlRows, error: urlError } = await this.client
+          .from('lots')
+          .select('id, source_hash, raw_source_url, country_code')
+          .in('raw_source_url', urls);
+        if (urlError) throw new Error(`select lots by url: ${urlError.message}`);
+        for (const row of (byUrlRows ?? []) as {
+          id: string;
+          source_hash: string;
+          raw_source_url: string;
+          country_code: string;
+        }[]) {
+          byUrl.set(`${row.country_code}|${row.raw_source_url}`, {
+            id: row.id,
+            source_hash: row.source_hash,
+          });
+        }
+      }
     }
 
+    // 2) Linha antiga com mesma URL/país ganha o hash novo (evita duplicar anúncio).
+    let updated = 0;
+    for (const lot of lots) {
+      if (!lot.raw_source_url || existingHashes.has(lot.source_hash)) continue;
+      const legacy = byUrl.get(`${lot.country_code}|${lot.raw_source_url}`);
+      if (!legacy) continue;
+      const { error } = await this.client
+        .from('lots')
+        .update({ source_hash: lot.source_hash })
+        .eq('id', legacy.id);
+      if (!error) {
+        existingHashes.add(lot.source_hash);
+        updated += 1;
+      }
+    }
+
+    // 3) Upsert em lotes, sempre gratuito por padrão (sem destaque/patrocínio).
+    const rows = lots.map((lot) => ({
+      ...lot,
+      is_featured: false,
+      is_sponsored: false,
+      sponsor_tier: null,
+      is_active: true,
+      missing_runs: 0,
+    }));
+
+    for (const group of chunk(rows, 50)) {
+      const { error } = await this.client
+        .from('lots')
+        .upsert(group, { onConflict: 'source_hash', ignoreDuplicates: false });
+      if (error) throw new Error(`upsert lots: ${error.message}`);
+    }
+
+    const inserted = lots.filter((lot) => !existingHashes.has(lot.source_hash)).length;
     this.log.info(
-      `${connector.name}: ${inserted} inseridos, ${updated} atualizados (${
-        toUpdate.length - updated
-      } sem mudança de preço/status)`,
+      `${connector.name}: ${inserted} inserido(s), ${updated} atualizado(s) por URL/país, ` +
+        `${lots.length - inserted} upsert(s) no total`,
     );
     return { inserted, updated };
+  }
+
+  /**
+   * Higiene diária: desativa o que já venceu (leilão com evento há mais de 6h,
+   * `expires_at` no passado ou venda direta com mais de 60 dias). Não apaga nada.
+   */
+  async expireStale(now = new Date()): Promise<number> {
+    if (!this.client) return 0;
+    const nowIso = now.toISOString();
+    const auctionCutoff = new Date(now.getTime() - 6 * 3600_000).toISOString();
+    const saleCutoff = new Date(now.getTime() - 60 * 86_400_000).toISOString();
+
+    const ids = new Set<string>();
+    const collect = async (query: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+      const { data, error } = await query;
+      if (error) {
+        this.log.warn(`falha ao buscar vencidos: ${error.message}`);
+        return;
+      }
+      for (const row of (data as { id: string }[] | null) ?? []) ids.add(row.id);
+    };
+
+    await collect(
+      this.client
+        .from('lots')
+        .select('id')
+        .eq('is_active', true)
+        .not('expires_at', 'is', null)
+        .lt('expires_at', nowIso) as unknown as PromiseLike<{
+        data: unknown;
+        error: { message: string } | null;
+      }>,
+    );
+    await collect(
+      this.client
+        .from('lots')
+        .select('id')
+        .eq('is_active', true)
+        .eq('source_type', 'leilao')
+        .not('event_at', 'is', null)
+        .lt('event_at', auctionCutoff) as unknown as PromiseLike<{
+        data: unknown;
+        error: { message: string } | null;
+      }>,
+    );
+    await collect(
+      this.client
+        .from('lots')
+        .select('id')
+        .eq('is_active', true)
+        .eq('source_type', 'venda_direta')
+        .is('expires_at', null)
+        .lt('created_at', saleCutoff) as unknown as PromiseLike<{
+        data: unknown;
+        error: { message: string } | null;
+      }>,
+    );
+
+    const list = [...ids];
+    for (const group of chunk(list, 100)) {
+      const { error } = await this.client
+        .from('lots')
+        .update({ is_active: false })
+        .in('id', group);
+      if (error) this.log.warn(`falha ao desativar vencidos: ${error.message}`);
+    }
+
+    // Leilões encerrados também recebem status `closed` (check do schema permite).
+    for (const group of chunk(list, 100)) {
+      const { error } = await this.client
+        .from('lots')
+        .update({ auction_status: 'closed' })
+        .eq('source_type', 'leilao')
+        .in('id', group);
+      if (error) this.log.warn(`falha ao fechar leilões vencidos: ${error.message}`);
+    }
+
+    if (list.length) this.log.info(`${list.length} lote(s) vencido(s) desativados`);
+    return list.length;
   }
 
   /**

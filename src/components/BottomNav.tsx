@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom';
 import { GavelIcon, HomeIcon, MenuIcon, PlusIcon, UserIcon } from './Icons';
 import { AiBullIcon } from './Brand';
+import { closeOverlays } from '../lib/overlayEvents';
 
 const TABS = [
   { to: '/', label: 'Início', Icon: HomeIcon, end: true },
   { to: '/leiloes', label: 'Leilões', Icon: GavelIcon, end: false },
-  { to: '/anunciar', label: 'Anunciar', Icon: PlusIcon, end: false, primary: true },
+  { to: '/publicar', label: 'Publicar', Icon: PlusIcon, end: false, primary: true },
   { to: '/ia', label: 'IA Chat', Icon: AiBullIcon, end: false },
   { to: '/mais', label: 'Mais', Icon: MenuIcon, end: false },
 ];
@@ -29,7 +30,12 @@ export function BottomNav() {
             <NavLink
               to={to}
               end={end}
-              onClick={to === '/' ? scrollHomeToTop : undefined}
+              onClick={() => {
+                // Fecha painéis suspensos (notificações) em qualquer aba — inclusive
+                // quando o usuário toca na aba que já está ativa.
+                closeOverlays();
+                if (to === '/') scrollHomeToTop();
+              }}
               className={({ isActive }) =>
                 `flex flex-col items-center gap-1 rounded-xl py-1 transition-colors ${
                   isActive ? 'text-ink' : 'text-faint'

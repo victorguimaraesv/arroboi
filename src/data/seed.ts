@@ -8,6 +8,7 @@ import type {
   Message,
   PricePoint,
   Profile,
+  SellerPost,
 } from '../types';
 import { SEED_LOTS } from './lots';
 
@@ -16,17 +17,26 @@ const DAY = 24 * HOUR;
 const now = () => Date.now();
 const iso = (offsetMs: number) => new Date(now() - offsetMs).toISOString();
 
+/**
+ * Conta local do usuário. Começa vazia de propósito: nada de dados de demo —
+ * nome/fazenda/@handle/e-mail são preenchidos pelo próprio usuário no perfil.
+ */
 export const ME_PROFILE: Profile = {
   id: 'p_me',
-  name: 'Você',
+  name: '',
   type: 'produtor',
   country_code: 'BR',
   state: 'MS',
   city: 'Campo Grande',
-  farm_name: 'Fazenda Demo',
-  whatsapp: '5567999990000',
+  farm_name: '',
   avatar_seed: 'me',
-  bio: 'Perfil de produtor no Arroboi. Edite seus dados em Mais → Meu perfil.',
+  specialty: 'venda_gado',
+  bio: '',
+  handle: '',
+  email: '',
+  instagram: '',
+  links: [],
+  photos: [],
   is_verified: false,
   created_at: iso(120 * DAY),
 };
@@ -41,8 +51,9 @@ export const SEED_PROFILES: Profile[] = [
     state: 'MS',
     city: 'Terenos',
     farm_name: 'Fazenda Boa Vista',
-    whatsapp: '5567999910001',
     avatar_seed: 'boa-vista',
+    specialty: 'venda_gado',
+    handle: 'boavista',
     bio: 'Cria e recria de Nelore em Terenos/MS. Leilões mensais.',
     is_verified: true,
     created_at: iso(400 * DAY),
@@ -55,8 +66,9 @@ export const SEED_PROFILES: Profile[] = [
     state: 'Amambay',
     city: 'Pedro Juan Caballero',
     farm_name: 'Estancia San José',
-    whatsapp: '595981991002',
     avatar_seed: 'san-jose',
+    specialty: 'confinamento',
+    handle: 'sanjose',
     bio: 'Confinamento e terminação em Pedro Juan Caballero, Paraguai.',
     is_verified: true,
     created_at: iso(320 * DAY),
@@ -68,8 +80,9 @@ export const SEED_PROFILES: Profile[] = [
     country_code: 'BR',
     state: 'MS',
     city: 'Campo Grande',
-    whatsapp: '5567999920002',
     avatar_seed: 'programa',
+    specialty: 'leiloes',
+    handle: 'programaleiloes',
     bio: 'Leiloeira oficial com transmissão ao vivo para MS, MT e GO.',
     is_verified: true,
     created_at: iso(600 * DAY),
@@ -81,11 +94,45 @@ export const SEED_PROFILES: Profile[] = [
     country_code: 'PY',
     state: 'Alto Paraná',
     city: 'Ciudad del Este',
-    whatsapp: '595981993003',
     avatar_seed: 'del-este',
+    specialty: 'leiloes',
+    handle: 'deleste',
     bio: 'Consignatária oficial no Alto Paraná. Remates e venda direta.',
     is_verified: true,
     created_at: iso(510 * DAY),
+  },
+];
+
+export const SEED_POSTS: SellerPost[] = [
+  {
+    id: 'post_aviso_programa',
+    author_profile_id: 'p_programa_leiloes',
+    author_name: 'Programa Leilões',
+    title: 'Leilão hoje às 20h • Nelore MS',
+    body:
+      'Abrimos o pátio às 18h para pesagem. Transmissão oficial pela leiloeira; o Arroboi só agrega a agenda e o chat do lote. Quem quiser o catálogo, chama no chat do anúncio.',
+    media_urls: ['/media/nelore-bezerros-01.webp'],
+    country_code: 'BR',
+    state: 'MS',
+    city: 'Campo Grande',
+    created_at: iso(2 * HOUR),
+    is_active: true,
+    pinned: false,
+  },
+  {
+    id: 'post_bastidor_boa_vista',
+    author_profile_id: 'p_fazenda_boa_vista',
+    author_name: 'Fazenda Boa Vista',
+    title: 'Pesagem do lote de desmama',
+    body:
+      'Bezerros pesados hoje de manhã, média 198 kg. Vídeo novo no anúncio do lote e GTA saindo na segunda. Negociação direta, sem comissão do app.',
+    media_urls: ['/media/nelore-lote-01.webp'],
+    country_code: 'BR',
+    state: 'MS',
+    city: 'Terenos',
+    created_at: iso(5 * HOUR),
+    is_active: true,
+    pinned: false,
   },
 ];
 
@@ -239,62 +286,25 @@ export const SEED_MESSAGES: Record<string, Message[]> = {
   ],
 };
 
+/**
+ * Banner de casa: sem anunciante fictício, sem preço e sem plano.
+ * O CTA leva para a página de contato (WhatsApp/e-mail oficiais).
+ */
 export const SEED_BANNERS: AdBanner[] = [
   {
-    id: 'banner_1',
-    title: 'Programa Leilões • Transmissão ao vivo hoje 20h',
-    description: 'Nelore MS e MT com assessoria completa e transmissão oficial.',
-    cta: 'Assistir leilão',
-    href: '/leiloes',
-    advertiser: 'Programa Leilões',
-    category: 'leiloeira',
-    country_code: 'BR',
-    is_active: true,
-    sponsor_tier: 'ouro',
-    impressions: 12840,
-    clicks: 512,
-  },
-  {
-    id: 'banner_2',
-    title: 'Frete boiadeiro MS → PY',
-    description: 'Cotação na hora para lotes de 20 a 300 cabeças com documentação.',
-    cta: 'Cotar frete',
-    href: '/ia',
-    advertiser: 'Frete Boiadeiro Pantanal',
-    category: 'frete',
-    country_code: 'ALL',
-    is_active: true,
-    sponsor_tier: 'prata',
-    impressions: 8210,
-    clicks: 190,
-  },
-  {
-    id: 'banner_3',
-    title: 'Nutrição Nelore 90',
-    description: 'Ganho de 1,2 kg/dia em confinamento com suplementação mineral.',
-    cta: 'Falar com consultor',
-    href: '/comercial?segmento=nutricao_mineral',
-    advertiser: 'NutriBoi',
-    category: 'nutricao',
-    country_code: 'BR',
-    is_active: true,
-    sponsor_tier: 'bronze',
-    impressions: 5320,
-    clicks: 88,
-  },
-  {
-    id: 'banner_4',
-    title: 'Seguro de Gado com cobertura binacional',
-    description: 'Proteção para transporte e eventos sanitários BR/PY.',
-    cta: 'Simular seguro',
+    id: 'banner_house_parceria',
+    title: 'Sua marca no feed do Arroboi',
+    description:
+      'Patrocínio e destaque são combinados direto com a equipe, sem plano nem cobrança automática. Fale no WhatsApp (67) 99830-3131.',
+    cta: 'Falar sobre patrocínio',
     href: '/comercial',
-    advertiser: 'Segura Agro',
-    category: 'seguro',
+    advertiser: 'Arroboi',
+    category: 'leiloeira',
     country_code: 'ALL',
     is_active: true,
-    sponsor_tier: 'prata',
-    impressions: 6110,
-    clicks: 121,
+    sponsor_tier: null,
+    impressions: 0,
+    clicks: 0,
   },
 ];
 

@@ -12,16 +12,53 @@ export async function fileToDataUrl(file: File): Promise<string> {
 }
 
 /**
+ * Compressão leve no cliente (canvas → JPEG). Mantém a proporção e limita o lado
+ * maior; usada em capa, avatar, galeria e foto de tópico antes do upload.
+ */
+export async function compressImage(file: File, maxSide = 1400, quality = 0.82): Promise<Blob> {
+  if (!file.type.startsWith('image/')) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+    context.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    );
+    return blob ?? file;
+  } catch {
+    return file;
+  }
+}
+
+/** Comprime e envia (Supabase Storage quando configurado, data URL no modo local). */
+export async function uploadImage(file: File, folder = 'profile', maxSide = 1400): Promise<string> {
+  const compressed = await compressImage(file, maxSide);
+  const named = new File(
+    [compressed],
+    `${file.name.replace(/\.\w+$/, '') || 'foto'}.jpg`,
+    { type: compressed.type || 'image/jpeg' },
+  );
+  return uploadLotPhoto(named, folder);
+}
+
+/**
  * Envia a foto real do anúncio para o bucket público. Sem Supabase, retorna
  * a própria imagem local em data URL para o modo offline não perder o arquivo.
  */
-export async function uploadLotPhoto(file: File): Promise<string> {
+export async function uploadLotPhoto(file: File, folder = 'lots'): Promise<string> {
   if (!supabase) return fileToDataUrl(file);
   const uid = await authUid();
   if (!uid) return fileToDataUrl(file);
 
   const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-  const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+  const path = `${uid}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
   const { error } = await supabase.storage.from(LOT_MEDIA_BUCKET).upload(path, file, {
     contentType: file.type || 'image/jpeg',
     cacheControl: '31536000',

@@ -61,7 +61,7 @@ export default function NewsArticle() {
             <a
               href={item.source_url}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="btn-secondary mt-4 w-full text-[11px]"
             >
               Abrir fonte externa <ChevronRightIcon size={12} />

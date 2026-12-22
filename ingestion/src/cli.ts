@@ -13,12 +13,26 @@ interface CliOptions {
 }
 
 function parseArgs(argv: string[]): CliOptions {
+  const envDryRun = (process.env.DRY_RUN ?? '').trim().toLowerCase();
+  const wantsWrite = envDryRun === 'false' || argv.includes('--write');
+  const supabaseReady = hasSupabase();
   const options: CliOptions = {
     connectors: [],
     country: 'ALL',
     offline: !argv.includes('--online'),
-    dryRun: argv.includes('--dry-run') || !hasSupabase(),
+    // Só escreve com credenciais + DRY_RUN=false/--write; qualquer outro caso é relatório.
+    dryRun:
+      argv.includes('--dry-run') ||
+      envDryRun === 'true' ||
+      envDryRun === '1' ||
+      !wantsWrite ||
+      !supabaseReady,
   };
+  if (wantsWrite && !supabaseReady) {
+    rootLogger.warn(
+      'DRY_RUN=false sem SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY: rodando em modo relatório.',
+    );
+  }
 
   for (const arg of argv) {
     if (arg.startsWith('--connector=')) {

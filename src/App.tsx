@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from './components/Toast';
 import { BottomNav } from './components/BottomNav';
 import { AnnouncePill } from './components/AnnouncePill';
@@ -17,11 +17,13 @@ import Alerts from './pages/Alerts';
 import News from './pages/News';
 import NewsArticle from './pages/NewsArticle';
 import Commercial from './pages/Commercial';
+import Groups from './pages/Groups';
+import GroupDetail from './pages/GroupDetail';
 import { useAppState } from './hooks/useAppState';
 import { store } from './lib/store';
 import { applyTheme, registerServiceWorker } from './lib/pwa';
 
-const PILL_HIDDEN = ['/ia', '/anunciar', '/mais', '/perfil', '/mensagens', '/salvos', '/alertas', '/noticias', '/comercial'];
+const PILL_HIDDEN = ['/ia', '/anunciar', '/publicar', '/mais', '/perfil', '/mensagens', '/salvos', '/alertas', '/noticias', '/comercial', '/grupos'];
 
 function ScrollReset() {
   const location = useLocation();
@@ -79,6 +81,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/leiloes" element={<Auctions />} />
+          <Route path="/publicar" element={<CreateLot />} />
           <Route path="/anunciar" element={<CreateLot />} />
           <Route path="/ia" element={<AiChat />} />
           <Route path="/mais" element={<More />} />
@@ -90,7 +93,14 @@ function Shell() {
           <Route path="/alertas" element={<Alerts />} />
           <Route path="/noticias" element={<News />} />
           <Route path="/noticias/:slug" element={<NewsArticle />} />
+          <Route path="/grupos" element={<Groups />} />
+          <Route path="/grupos/:id" element={<GroupDetail />} />
           <Route path="/comercial" element={<Commercial />} />
+          <Route path="/planos" element={<Navigate to="/comercial" replace />} />
+          <Route path="/midia-kit" element={<Navigate to="/comercial" replace />} />
+          <Route path="/precos" element={<Navigate to="/comercial" replace />} />
+          <Route path="/assinatura" element={<Navigate to="/comercial" replace />} />
+          <Route path="/checkout" element={<Navigate to="/publicar" replace />} />
           <Route
             path="*"
             element={

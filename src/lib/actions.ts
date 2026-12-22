@@ -1,8 +1,14 @@
 import type {
   Alert,
   AppNotification,
+  CommunityGroup,
   Conversation,
   CountryCode,
+  GroupCategory,
+  GroupMember,
+  GroupReply,
+  GroupTopic,
+  GroupVisibility,
   LeadEventType,
   LocationFilter,
   Lot,
@@ -11,10 +17,25 @@ import type {
   Message,
   Profile,
 } from '../types';
-import { store, type NewLotInput, type ThemeMode } from './store';
+import { store, type NewLotInput, type NewPostInput, type ThemeMode } from './store';
 import { runRemote, supabase } from './supabase';
 import { toBrl } from './format';
+import { normalizeWhatsApp } from './commercial';
+import {
+  groupCategoryLabel,
+  handleInUse,
+  isValidEmail,
+  isValidHandle,
+  normalizeHandle,
+  normalizeInstagram,
+  normalizeLink,
+} from './community';
 import type { AiTurn } from './ai';
+import type { SellerPost } from '../types';
+
+const DAY_MS = 86_400_000;
+const DIRECT_SALE_DAYS = 60;
+const AUCTION_EXTRA_DAYS = 7;
 
 const nowIso = () => new Date().toISOString();
 const uid = (prefix: string) =>
@@ -146,6 +167,12 @@ export function incrementView(lot: Lot): void {
 
 export function createLot(input: NewLotInput): Lot {
   const me = store.state.me;
+  const createdAt = nowIso();
+  const whatsapp = normalizeWhatsApp(input.whatsapp) ?? normalizeWhatsApp(me.whatsapp) ?? undefined;
+  const eventAt = input.eventAt ? new Date(input.eventAt).toISOString() : null;
+  const defaultExpiry = eventAt
+    ? new Date(Date.parse(eventAt) + AUCTION_EXTRA_DAYS * DAY_MS).toISOString()
+    : new Date(Date.now() + DIRECT_SALE_DAYS * DAY_MS).toISOString();
   const lot: Lot = {
     id: uid('lot'),
     title: input.title.trim(),
@@ -157,10 +184,11 @@ export function createLot(input: NewLotInput): Lot {
     quantity: input.quantity,
     avg_weight_kg: input.avgWeightKg,
     age_months: input.ageMonths,
-    price: input.price,
+    price: input.priceOnRequest ? 0 : input.price,
+    price_on_request: Boolean(input.priceOnRequest),
     price_unit: input.priceUnit,
     currency: input.currency,
-    price_brl_est: toBrl(input.price, input.currency),
+    price_brl_est: input.priceOnRequest ? 0 : toBrl(input.price, input.currency),
     country_code: input.countryCode,
     state: input.state,
     city: input.city,
@@ -182,10 +210,10 @@ export function createLot(input: NewLotInput): Lot {
     comments_count: 0,
     owner_profile_id: me.id,
     owner_name: input.farmName || me.name,
-    whatsapp: input.whatsapp || me.whatsapp,
+    whatsapp,
     freight_brl_per_head: 18,
-    created_at: nowIso(),
-    last_seen_at: nowIso(),
+    created_at: createdAt,
+    last_seen_at: createdAt,
     is_active: true,
     source_hash: `usuario:${uid('src')}`,
     raw_source_url: 'https://arroboi.app/anuncio',
@@ -198,6 +226,12 @@ export function createLot(input: NewLotInput): Lot {
     semen_type: input.semenType,
     semen_doses: input.semenDoses,
     semen_shipping: input.semenShipping,
+    auction_house: input.auctionHouse,
+    lot_number: input.lotNumber,
+    auction_status:
+      input.sourceType === 'leilao' ? input.auctionStatus ?? 'upcoming' : undefined,
+    event_at: input.sourceType === 'leilao' ? eventAt : null,
+    expires_at: input.expiresAt ? new Date(input.expiresAt).toISOString() : defaultExpiry,
   };
   store.setState({ lots: [lot, ...store.state.lots] });
   if (supabase) {
@@ -206,6 +240,76 @@ export function createLot(input: NewLotInput): Lot {
     });
   }
   return lot;
+}
+
+/** Edita campos de um anúncio do próprio vendedor e mantém o feed em sincronia. */
+export function updateLot(lotId: string, patch: Partial<Lot>): void {
+  const existing = store.state.lots.find((lot) => lot.id === lotId);
+  if (!existing) return;
+  const next: Lot = {
+    ...existing,
+    ...patch,
+    price_brl_est:
+      patch.price !== undefined || patch.currency !== undefined
+        ? toBrl(patch.price ?? existing.price, patch.currency ?? existing.currency)
+        : existing.price_brl_est,
+    whatsapp: normalizeWhatsApp(patch.whatsapp ?? existing.whatsapp) ?? existing.whatsapp,
+    last_seen_at: nowIso(),
+  };
+  store.setState({ lots: store.state.lots.map((lot) => (lot.id === lotId ? next : lot)) });
+  if (supabase) {
+    void runRemote(async (client) => {
+      await client.from('lots').update(lotToRow(next)).eq('id', lotId);
+    });
+  }
+}
+
+/** Remove o anúncio do feed e do perfil (o histórico remoto é apagado). */
+export function deleteLot(lotId: string): void {
+  store.setState({ lots: store.state.lots.filter((lot) => lot.id !== lotId) });
+  if (supabase) {
+    void runRemote(async (client) => {
+      await client.from('lots').delete().eq('id', lotId);
+    });
+  }
+}
+
+/** Publica um aviso/comunicado do vendedor direto no feed. */
+export function createPost(input: NewPostInput): SellerPost {
+  const me = store.state.me;
+  const post: SellerPost = {
+    id: uid('post'),
+    author_profile_id: me.id,
+    author_name: input.farmName || me.farm_name || me.name,
+    author_whatsapp: normalizeWhatsApp(input.whatsapp ?? me.whatsapp) ?? undefined,
+    title: input.title.trim(),
+    body: input.body.trim(),
+    media_urls: input.mediaUrl ? [input.mediaUrl] : [],
+    country_code: input.countryCode,
+    state: input.state,
+    city: input.city,
+    created_at: nowIso(),
+    is_active: true,
+    pinned: Boolean(input.pinned),
+  };
+  store.setState({ posts: [post, ...store.state.posts] });
+  return post;
+}
+
+export function updatePost(postId: string, patch: Partial<SellerPost>): void {
+  store.setState({
+    posts: store.state.posts.map((post) =>
+      post.id === postId ? { ...post, ...patch } : post,
+    ),
+  });
+}
+
+export function deletePost(postId: string): void {
+  store.setState({ posts: store.state.posts.filter((post) => post.id !== postId) });
+}
+
+export function setPostActive(postId: string, isActive: boolean): void {
+  updatePost(postId, { is_active: isActive });
 }
 
 export function lotToRow(lot: Lot): Record<string, unknown> {
@@ -246,6 +350,12 @@ export function lotToRow(lot: Lot): Record<string, unknown> {
     source_hash: lot.source_hash,
     raw_source_url: lot.raw_source_url,
     live_url: lot.live_url,
+    auction_house: lot.auction_house,
+    lot_number: lot.lot_number,
+    auction_status: lot.auction_status,
+    event_at: lot.event_at ?? null,
+    expires_at: lot.expires_at ?? null,
+    price_on_request: Boolean(lot.price_on_request),
     genetic_type: lot.genetic_type,
     registration: lot.registration,
     reproductive_status: lot.reproductive_status,
@@ -259,7 +369,11 @@ export function lotToRow(lot: Lot): Record<string, unknown> {
 }
 
 export function updateProfile(patch: Partial<Profile>): void {
-  const me = { ...store.state.me, ...patch };
+  const me = {
+    ...store.state.me,
+    ...patch,
+    whatsapp: normalizeWhatsApp(patch.whatsapp ?? store.state.me.whatsapp) ?? undefined,
+  };
   const profiles = store.state.profiles.some((p) => p.id === me.id)
     ? store.state.profiles.map((p) => (p.id === me.id ? me : p))
     : [me, ...store.state.profiles];
@@ -277,6 +391,14 @@ export function updateProfile(patch: Partial<Profile>): void {
           farm_name: me.farm_name,
           whatsapp: me.whatsapp,
           bio: me.bio,
+          avatar_url: me.avatar_url,
+          cover_url: me.cover_url,
+          specialty: me.specialty,
+          handle: me.handle,
+          email: me.email,
+          instagram: me.instagram,
+          links: me.links ?? [],
+          photos: me.photos ?? [],
         },
         { onConflict: 'id' },
       );
@@ -290,6 +412,11 @@ export function setLocation(location: LocationFilter): void {
 
 export function setTheme(theme: ThemeMode): void {
   store.setState({ theme });
+}
+
+/** Alterna claro/escuro a partir do ícone do header (persistido no localStorage). */
+export function toggleTheme(): void {
+  setTheme(store.state.theme === 'dark' ? 'light' : 'dark');
 }
 
 export function trackLead(
@@ -583,35 +710,44 @@ export function addNotification(
 }
 
 export function markNotificationsRead(): void {
+  const current = store.state.notifications;
+  const unreadIds = current.filter((notification) => !notification.read).map((n) => n.id);
+  // Idempotente: sem não lidas não gera novo estado (nem persistência extra).
+  if (!unreadIds.length) return;
+  const readIds = Array.from(new Set([...store.state.notificationsReadIds, ...unreadIds])).slice(-400);
   store.setState({
-    notifications: store.state.notifications.map((notification) => ({
+    notifications: current.map((notification) => ({
       ...notification,
       read: true,
     })),
+    notificationsReadIds: readIds,
   });
+}
+
+/**
+ * "Limpar" definitivo: guarda o instante + os IDs removidos para que nenhum
+ * re-seed/hidratação (localStorage ou Supabase) ressuscite o item fantasma.
+ */
+export function clearNotifications(): void {
+  const current = store.state.notifications;
+  const ids = current.map((notification) => notification.id);
+  const dismissedIds = Array.from(
+    new Set([...store.state.notificationsDismissedIds, ...ids]),
+  ).slice(-400);
+  store.setState({
+    notifications: [],
+    notificationsClearedAt: nowIso(),
+    notificationsDismissedIds: dismissedIds,
+  });
+  if (supabase && ids.length) {
+    void runRemote(async (client) => {
+      await client.from('notifications').delete().in('id', ids);
+    });
+  }
 }
 
 export function setAiTurns(turns: AiTurn[]): void {
   store.setState({ aiTurns: turns.slice(-30) });
-}
-
-export function boostLot(lotId: string, days = 7): void {
-  const featuredUntil = new Date(Date.now() + days * 86400000).toISOString();
-  store.setState({
-    lots: store.state.lots.map((lot) =>
-      lot.id === lotId
-        ? { ...lot, is_featured: true, featured_until: featuredUntil }
-        : lot,
-    ),
-  });
-  if (supabase) {
-    void runRemote(async (client) => {
-      await client
-        .from('lots')
-        .update({ is_featured: true, featured_until: featuredUntil })
-        .eq('id', lotId);
-    });
-  }
 }
 
 export function setLotActive(lotId: string, isActive: boolean): void {
@@ -627,6 +763,363 @@ export function setLotActive(lotId: string, isActive: boolean): void {
   }
 }
 
+/* ------------------------------ Grupos / fórum ------------------------------ */
+
+export function groupMemberCount(groupId: string): number {
+  return store.state.groupMembers.filter((member) => member.group_id === groupId).length;
+}
+
+export function isGroupMember(groupId: string, profileId: string = store.state.me.id): boolean {
+  return store.state.groupMembers.some(
+    (member) => member.group_id === groupId && member.profile_id === profileId,
+  );
+}
+
+/** Cria um tópico do fórum (título + corpo + tag + foto opcional). */
+export function createGroupTopic(input: {
+  groupId: string;
+  title: string;
+  body: string;
+  category: GroupCategory;
+  photoUrl?: string;
+}): ActionResult & { topic?: GroupTopic } {
+  const me = store.state.me;
+  const handle = normalizeHandle(me.handle);
+  if (!handle) return { ok: false, error: 'Defina seu @usuario para publicar no fórum.' };
+  if (!isGroupMember(input.groupId)) {
+    return { ok: false, error: 'Entre no grupo para criar um tópico.' };
+  }
+  const title = input.title.trim();
+  if (title.length < 5) return { ok: false, error: 'Título do tópico precisa de 5 caracteres.' };
+  const body = input.body.trim().slice(0, 2000);
+  if (body.length < 10) return { ok: false, error: 'Escreva ao menos 10 caracteres no tópico.' };
+
+  const topic: GroupTopic = {
+    id: uid('topic'),
+    group_id: input.groupId,
+    title,
+    body,
+    category: input.category,
+    photo_url: input.photoUrl,
+    author_profile_id: me.id,
+    author_handle: handle,
+    created_at: nowIso(),
+  };
+  store.setState({ groupTopics: [topic, ...store.state.groupTopics] });
+  if (supabase) {
+    void runRemote(async (client, uidValue) => {
+      await client.from('group_topics').insert({
+        id: topic.id,
+        group_id: topic.group_id,
+        title: topic.title,
+        body: topic.body,
+        category: topic.category,
+        photo_url: topic.photo_url ?? null,
+        author_profile_id: uidValue,
+        author_handle: handle,
+      });
+    });
+  }
+  return { ok: true, topic };
+}
+
+export function addTopicReply(topicId: string, body: string): ActionResult & { reply?: GroupReply } {
+  const me = store.state.me;
+  const handle = normalizeHandle(me.handle);
+  if (!handle) return { ok: false, error: 'Defina seu @usuario para responder.' };
+  const topic = store.state.groupTopics.find((item) => item.id === topicId);
+  if (!topic) return { ok: false, error: 'Tópico não encontrado.' };
+  if (!isGroupMember(topic.group_id)) {
+    return { ok: false, error: 'Entre no grupo para responder.' };
+  }
+  const clean = body.trim().slice(0, 1200);
+  if (clean.length < 2) return { ok: false, error: 'Escreva uma resposta.' };
+
+  const reply: GroupReply = {
+    id: uid('reply'),
+    topic_id: topicId,
+    body: clean,
+    author_profile_id: me.id,
+    author_handle: handle,
+    created_at: nowIso(),
+  };
+  store.setState({ groupReplies: [...store.state.groupReplies, reply] });
+  if (supabase) {
+    void runRemote(async (client, uidValue) => {
+      await client.from('group_replies').insert({
+        id: reply.id,
+        topic_id: reply.topic_id,
+        body: reply.body,
+        author_profile_id: uidValue,
+        author_handle: handle,
+      });
+    });
+  }
+  return { ok: true, reply };
+}
+
+/** Grupos em que o usuário entrou (contador do perfil). */
+export function myGroups(): CommunityGroup[] {
+  const ids = new Set(
+    store.state.groupMembers
+      .filter((member) => member.profile_id === store.state.me.id)
+      .map((member) => member.group_id),
+  );
+  return store.state.groups.filter((group) => ids.has(group.id));
+}
+
+export function topicsForGroup(groupId: string): GroupTopic[] {
+  return store.state.groupTopics
+    .filter((topic) => topic.group_id === groupId)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
+export function repliesForTopic(topicId: string): GroupReply[] {
+  return store.state.groupReplies
+    .filter((reply) => reply.topic_id === topicId)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+}
+
+export function findGroup(groupId?: string): CommunityGroup | undefined {
+  return store.state.groups.find((group) => group.id === groupId);
+}
+
+/** Rótulo do grupo para listas (categoria + visibilidade). */
+export function groupSubtitle(group: CommunityGroup): string {
+  return `${groupCategoryLabel(group.category)} • ${
+    group.visibility === 'publico' ? 'público' : 'privado'
+  }`;
+}
+
 export function countLiveAuctions(lots: Lot[]): number {
-  return lots.filter((lot) => lot.auction_status === 'live').length;
+  return lots.filter((lot) => lot.auction_status === 'live' && lot.is_active).length;
+}
+
+/** Cria um grupo (comunidade gratuita: sem plano, sem cobrança). */
+export function createGroup(input: {
+  name: string;
+  description: string;
+  category: GroupCategory;
+  visibility: GroupVisibility;
+}): ActionResult & { group?: CommunityGroup } {
+  const me = store.state.me;
+  const handle = normalizeHandle(me.handle);
+  if (!handle) {
+    return { ok: false, error: 'Defina seu @usuario no perfil antes de criar um grupo.' };
+  }
+  const name = input.name.trim();
+  if (name.length < 3) return { ok: false, error: 'Nome do grupo precisa de 3 caracteres.' };
+  const description = input.description.trim().slice(0, 280);
+  if (description.length < 10) {
+    return { ok: false, error: 'Descreva o grupo em pelo menos 10 caracteres.' };
+  }
+
+  const group: CommunityGroup = {
+    id: uid('group'),
+    name,
+    description,
+    category: input.category,
+    visibility: input.visibility,
+    owner_profile_id: me.id,
+    owner_handle: handle,
+    created_at: nowIso(),
+  };
+  const member: GroupMember = {
+    group_id: group.id,
+    profile_id: me.id,
+    handle,
+    joined_at: group.created_at,
+  };
+  store.setState({
+    groups: [group, ...store.state.groups],
+    groupMembers: [...store.state.groupMembers, member],
+  });
+
+  if (supabase) {
+    void runRemote(async (client, uidValue) => {
+      await client.from('groups').insert({
+        id: group.id,
+        name: group.name,
+        description: group.description,
+        category: group.category,
+        visibility: group.visibility,
+        owner_profile_id: uidValue,
+        owner_handle: group.owner_handle,
+      });
+      await client
+        .from('group_members')
+        .insert({ group_id: group.id, profile_id: uidValue, handle });
+    });
+  }
+  return { ok: true, group };
+}
+
+export function setGroupMembership(groupId: string, join: boolean): ActionResult {
+  const me = store.state.me;
+  const handle = normalizeHandle(me.handle);
+  if (!handle) {
+    return { ok: false, error: 'Defina seu @usuario no perfil para entrar em grupos.' };
+  }
+  const others = store.state.groupMembers.filter(
+    (member) => !(member.group_id === groupId && member.profile_id === me.id),
+  );
+
+  if (!join) {
+    store.setState({ groupMembers: others });
+    if (supabase) {
+      void runRemote(async (client, uidValue) => {
+        await client
+          .from('group_members')
+          .delete()
+          .eq('group_id', groupId)
+          .eq('profile_id', uidValue);
+      });
+    }
+    return { ok: true };
+  }
+
+  const member: GroupMember = {
+    group_id: groupId,
+    profile_id: me.id,
+    handle,
+    joined_at: nowIso(),
+  };
+  store.setState({ groupMembers: [...others, member] });
+  if (supabase) {
+    void runRemote(async (client, uidValue) => {
+      await client
+        .from('group_members')
+        .insert({ group_id: groupId, profile_id: uidValue, handle });
+    });
+  }
+  return { ok: true };
+}
+
+/** Resultado padronizado das ações de conta/comunidade (para toast/erro na UI). */
+export interface ActionResult {
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Salva a conta validando @handle único e e-mail. O WhatsApp é normalizado e
+ * continua write-only na UI (nunca é impresso na tela).
+ */
+export function saveAccount(patch: Partial<Profile>): ActionResult {
+  const me = store.state.me;
+  const handle = patch.handle === undefined ? normalizeHandle(me.handle) : normalizeHandle(patch.handle);
+  if (patch.handle !== undefined && !handle) {
+    return { ok: false, error: 'Escolha um @usuario (3–24 caracteres).' };
+  }
+  if (handle && !isValidHandle(handle)) {
+    return { ok: false, error: '@usuario inválido: use minúsculas, números, ponto ou underline (3–24).' };
+  }
+  if (handle && handleInUse(handle, store.state.profiles, me.id)) {
+    return { ok: false, error: `@${handle} já está em uso.` };
+  }
+  const email = (patch.email ?? me.email ?? '').trim().toLowerCase();
+  if (email && !isValidEmail(email)) {
+    return { ok: false, error: 'Informe um e-mail válido.' };
+  }
+  const instagram = patch.instagram === undefined ? me.instagram : normalizeInstagram(patch.instagram);
+  const links = (patch.links ?? me.links ?? [])
+    .map((link) => normalizeLink(link))
+    .filter((link): link is string => Boolean(link))
+    .slice(0, 5);
+
+  updateProfile({
+    ...patch,
+    handle,
+    email,
+    instagram,
+    links,
+  });
+  return { ok: true };
+}
+
+/**
+ * Entrar/cadastrar por e-mail. Com Supabase configurado usa link mágico
+ * (`signInWithOtp`); sem credenciais ativa a sessão local para o modo catálogo.
+ */
+export async function signInWithEmail(email: string): Promise<ActionResult> {
+  const clean = email.trim().toLowerCase();
+  if (!isValidEmail(clean)) return { ok: false, error: 'Informe um e-mail válido.' };
+  if (supabase) {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: clean,
+      options: { emailRedirectTo: `${window.location.origin}/perfil` },
+    });
+    if (error) return { ok: false, error: error.message };
+  }
+  store.setState({ me: { ...store.state.me, email: clean } });
+  return { ok: true };
+}
+
+export function signOutAccount(): void {
+  if (supabase) void supabase.auth.signOut().catch(() => undefined);
+  store.setState({ me: { ...store.state.me, email: '' } });
+}
+
+/** Conexões do usuário (ids de perfis). */
+export function myConnections(): string[] {
+  return store.state.connections[store.state.me.id] ?? [];
+}
+
+export function connectProfile(target: Profile): ActionResult {
+  const me = store.state.me;
+  if (!me.handle) return { ok: false, error: 'Defina seu @usuario antes de conectar.' };
+  if (target.id === me.id) return { ok: false, error: 'Você não pode conectar o próprio perfil.' };
+  const current = myConnections();
+  if (current.includes(target.id)) return { ok: true };
+
+  const connections = {
+    ...store.state.connections,
+    [me.id]: [...current, target.id],
+    [target.id]: Array.from(new Set([...(store.state.connections[target.id] ?? []), me.id])),
+  };
+  store.setState({ connections });
+
+  if (supabase) {
+    void runRemote(async (client, uid) => {
+      await client.from('connections').insert([
+        { profile_id: uid, target_profile_id: target.id },
+        { profile_id: target.id, target_profile_id: uid },
+      ]);
+    });
+  }
+  return { ok: true };
+}
+
+export function connectByHandle(raw: string): ActionResult {
+  const handle = normalizeHandle(raw);
+  if (!handle) return { ok: false, error: 'Informe o @usuario.' };
+  if (handle === normalizeHandle(store.state.me.handle)) {
+    return { ok: false, error: 'Esse é o seu próprio @usuario.' };
+  }
+  const target = store.state.profiles.find(
+    (profile) => normalizeHandle(profile.handle) === handle,
+  );
+  if (!target) return { ok: false, error: `Nenhum perfil com @${handle}.` };
+  return connectProfile(target);
+}
+
+export function disconnectProfile(targetId: string): ActionResult {
+  const me = store.state.me;
+  const connections = {
+    ...store.state.connections,
+    [me.id]: myConnections().filter((id) => id !== targetId),
+    [targetId]: (store.state.connections[targetId] ?? []).filter((id) => id !== me.id),
+  };
+  store.setState({ connections });
+  if (supabase) {
+    void runRemote(async (client, uid) => {
+      await client
+        .from('connections')
+        .delete()
+        .or(
+          `and(profile_id.eq.${uid},target_profile_id.eq.${targetId}),and(profile_id.eq.${targetId},target_profile_id.eq.${uid})`,
+        );
+    });
+  }
+  return { ok: true };
 }

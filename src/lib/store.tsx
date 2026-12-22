@@ -2,8 +2,12 @@ import type {
   AdBanner,
   Alert,
   AppNotification,
+  CommunityGroup,
   Conversation,
   CountryCode,
+  GroupMember,
+  GroupReply,
+  GroupTopic,
   IngestionRun,
   LeadEvent,
   LocationFilter,
@@ -13,6 +17,7 @@ import type {
   Message,
   PricePoint,
   Profile,
+  SellerPost,
   SourceType,
 } from '../types';
 import { SEED_LOTS } from '../data/lots';
@@ -24,11 +29,14 @@ import {
   SEED_CONVERSATIONS,
   SEED_MESSAGES,
   SEED_NOTIFICATIONS,
+  SEED_POSTS,
   SEED_PRICE_HISTORY,
   SEED_PROFILES,
 } from '../data/seed';
 import { DEFAULT_LOCATION } from './geo';
 import { authUid, isSupabaseConfigured, supabase } from './supabase';
+import { isLotVisible, parseDate } from './lotStatus';
+import { normalizeWhatsApp } from './commercial';
 import type { AiTurn } from './ai';
 
 const STORAGE_KEY = 'arroboi.state.v1';
@@ -46,6 +54,7 @@ export interface NewLotInput {
   avgWeightKg: number;
   ageMonths: number;
   price: number;
+  priceOnRequest?: boolean;
   currency: 'BRL' | 'USD' | 'PYG';
   priceUnit: 'cabeca' | 'arroba' | 'dose' | 'partida';
   countryCode: CountryCode;
@@ -66,10 +75,28 @@ export interface NewLotInput {
   semenDoses?: number;
   semenShipping?: boolean;
   liveUrl?: string;
+  auctionHouse?: string;
+  lotNumber?: string;
+  auctionStatus?: 'live' | 'upcoming' | 'closed';
+  eventAt?: string | null;
+  expiresAt?: string | null;
+}
+
+export interface NewPostInput {
+  title: string;
+  body: string;
+  mediaUrl?: string;
+  countryCode: CountryCode;
+  state: string;
+  city: string;
+  farmName?: string;
+  whatsapp?: string;
+  pinned?: boolean;
 }
 
 export interface AppState {
   lots: Lot[];
+  posts: SellerPost[];
   profiles: Profile[];
   me: Profile;
   liked: Record<string, boolean>;
@@ -80,6 +107,19 @@ export interface AppState {
   priceHistory: PricePoint[];
   alerts: Alert[];
   notifications: AppNotification[];
+  /** Conexões (amigos) por perfil: `profileId -> [ids conectados]`. */
+  connections: Record<string, string[]>;
+  /** Comunidade: grupos, membros, tópicos e respostas do fórum. */
+  groups: CommunityGroup[];
+  groupMembers: GroupMember[];
+  groupTopics: GroupTopic[];
+  groupReplies: GroupReply[];
+  /** ISO: tudo criado até aqui foi limpo pelo usuário (aplicado após hidratação). */
+  notificationsClearedAt: string | null;
+  /** IDs lidos localmente (re-aplicados depois do merge com o Supabase). */
+  notificationsReadIds: string[];
+  /** IDs removidos no "Limpar" (não voltam nem com re-seed/merge remoto). */
+  notificationsDismissedIds: string[];
   ingestionRuns: IngestionRun[];
   leads: LeadEvent[];
   location: LocationFilter;
@@ -93,6 +133,7 @@ export interface AppState {
 
 export interface Persisted {
   userLots: Lot[];
+  userPosts: SellerPost[];
   profiles: Profile[];
   me: Profile;
   liked: Record<string, boolean>;
@@ -101,6 +142,14 @@ export interface Persisted {
   messages: Record<string, Message[]>;
   alerts: Alert[];
   notifications: AppNotification[];
+  connections: Record<string, string[]>;
+  groups: CommunityGroup[];
+  groupMembers: GroupMember[];
+  groupTopics: GroupTopic[];
+  groupReplies: GroupReply[];
+  notificationsClearedAt: string | null;
+  notificationsReadIds: string[];
+  notificationsDismissedIds: string[];
   leads: LeadEvent[];
   location: LocationFilter;
   theme: ThemeMode;
@@ -114,6 +163,7 @@ const uid = (prefix: string) =>
 function baseState(): AppState {
   return {
     lots: SEED_LOTS,
+    posts: SEED_POSTS,
     profiles: SEED_PROFILES,
     me: ME_PROFILE,
     liked: {},
@@ -127,10 +177,18 @@ function baseState(): AppState {
     priceHistory: SEED_PRICE_HISTORY,
     alerts: SEED_ALERTS,
     notifications: SEED_NOTIFICATIONS,
+    connections: {},
+    groups: [],
+    groupMembers: [],
+    groupTopics: [],
+    groupReplies: [],
+    notificationsClearedAt: null,
+    notificationsReadIds: [],
+    notificationsDismissedIds: [],
     ingestionRuns: [],
     leads: [],
     location: DEFAULT_LOCATION,
-    theme: 'dark',
+    theme: 'light',
     aiTurns: [],
     remote: isSupabaseConfigured,
     hydrated: false,
@@ -149,6 +207,36 @@ function loadPersisted(): Partial<Persisted> {
     return {};
   }
 }
+/**
+ * Aplica "limpar"/"lido" do usuário **depois** de qualquer merge (localStorage,
+ * seed ou Supabase). Sem isso o item limpo voltava no próximo hydrate/re-seed.
+ */
+export function applyNotificationState(
+  notifications: AppNotification[],
+  marks: Pick<
+    AppState,
+    'notificationsClearedAt' | 'notificationsReadIds' | 'notificationsDismissedIds'
+  >,
+): AppNotification[] {
+  const clearedAt = marks.notificationsClearedAt
+    ? Date.parse(marks.notificationsClearedAt)
+    : Number.NaN;
+  const dismissed = new Set(marks.notificationsDismissedIds);
+  const read = new Set(marks.notificationsReadIds);
+  return notifications
+    .filter((notification) => {
+      if (dismissed.has(notification.id)) return false;
+      if (!Number.isNaN(clearedAt)) {
+        const created = Date.parse(notification.created_at);
+        if (!Number.isNaN(created) && created <= clearedAt) return false;
+      }
+      return true;
+    })
+    .map((notification) => (read.has(notification.id) ? { ...notification, read: true } : notification))
+    .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+}
+
+
 
 class ArroboiStore {
   state: AppState;
@@ -159,6 +247,7 @@ class ArroboiStore {
     const persisted = loadPersisted();
     const base = baseState();
     const userLots = persisted.userLots ?? [];
+    const userPosts = persisted.userPosts ?? [];
     this.state = {
       ...base,
       me: persisted.me ?? base.me,
@@ -168,13 +257,26 @@ class ArroboiStore {
       conversations: persisted.conversations ?? base.conversations,
       messages: { ...base.messages, ...(persisted.messages ?? {}) },
       alerts: persisted.alerts ?? base.alerts,
-      notifications: persisted.notifications ?? base.notifications,
+      notifications: applyNotificationState(persisted.notifications ?? base.notifications, {
+        notificationsClearedAt: persisted.notificationsClearedAt ?? null,
+        notificationsReadIds: persisted.notificationsReadIds ?? [],
+        notificationsDismissedIds: persisted.notificationsDismissedIds ?? [],
+      }),
+      connections: persisted.connections ?? {},
+      groups: persisted.groups ?? [],
+      groupMembers: persisted.groupMembers ?? [],
+      groupTopics: persisted.groupTopics ?? [],
+      groupReplies: persisted.groupReplies ?? [],
+      notificationsClearedAt: persisted.notificationsClearedAt ?? null,
+      notificationsReadIds: persisted.notificationsReadIds ?? [],
+      notificationsDismissedIds: persisted.notificationsDismissedIds ?? [],
       leads: persisted.leads ?? [],
       location: persisted.location ?? base.location,
       theme: persisted.theme ?? base.theme,
       aiTurns: persisted.aiTurns ?? [],
       sessionId: persisted.sessionId ?? base.sessionId,
       lots: [...userLots, ...base.lots],
+      posts: [...userPosts, ...base.posts],
     };
   }
 
@@ -208,6 +310,7 @@ class ArroboiStore {
     const s = this.state;
     const payload: Persisted = {
       userLots: s.lots.filter((lot) => lot.origin === 'usuario'),
+      userPosts: s.posts.filter((post) => post.author_profile_id === s.me.id),
       profiles: s.profiles,
       me: s.me,
       liked: s.liked,
@@ -216,6 +319,14 @@ class ArroboiStore {
       messages: s.messages,
       alerts: s.alerts,
       notifications: s.notifications,
+      connections: s.connections,
+      groups: s.groups,
+      groupMembers: s.groupMembers,
+      groupTopics: s.groupTopics,
+      groupReplies: s.groupReplies,
+      notificationsClearedAt: s.notificationsClearedAt,
+      notificationsReadIds: s.notificationsReadIds.slice(-400),
+      notificationsDismissedIds: s.notificationsDismissedIds.slice(-400),
       leads: s.leads,
       location: s.location,
       theme: s.theme,
@@ -322,7 +433,10 @@ class ArroboiStore {
           alerts = (alertsRes.data as unknown as Alert[] | null) ?? [];
         }
         if (!notificationsRes.error) {
-          notifications = (notificationsRes.data as unknown as AppNotification[] | null) ?? [];
+          notifications = applyNotificationState(
+            (notificationsRes.data as unknown as AppNotification[] | null) ?? [],
+            this.state,
+          );
         }
         convsOk = !convsRes.error;
         liked = ((likesRes.data as { lot_id?: string }[] | null) ?? []).reduce<
@@ -371,6 +485,43 @@ class ArroboiStore {
         }
       }
 
+      // Comunidade: carrega do Supabase quando as tabelas existem; se a migration
+      // ainda não foi aplicada, segue com o estado local sem quebrar o app.
+      let connections = this.state.connections;
+      let groups = this.state.groups;
+      let groupMembers = this.state.groupMembers;
+      let groupTopics = this.state.groupTopics;
+      let groupReplies = this.state.groupReplies;
+      try {
+        const [groupsRes, membersRes, topicsRes, repliesRes, connectionsRes] = await Promise.all([
+          client.from('groups').select('*').limit(200),
+          client.from('group_members').select('*').limit(2000),
+          client.from('group_topics').select('*').limit(1000),
+          client.from('group_replies').select('*').limit(4000),
+          client.from('connections').select('*').limit(2000),
+        ]);
+        if (!groupsRes.error) groups = (groupsRes.data as unknown as CommunityGroup[] | null) ?? [];
+        if (!membersRes.error) {
+          groupMembers = (membersRes.data as unknown as GroupMember[] | null) ?? [];
+        }
+        if (!topicsRes.error) groupTopics = (topicsRes.data as unknown as GroupTopic[] | null) ?? [];
+        if (!repliesRes.error) {
+          groupReplies = (repliesRes.data as unknown as GroupReply[] | null) ?? [];
+        }
+        if (!connectionsRes.error) {
+          const rows =
+            (connectionsRes.data as unknown as
+              | { profile_id: string; target_profile_id: string }[]
+              | null) ?? [];
+          connections = rows.reduce<Record<string, string[]>>((acc, row) => {
+            acc[row.profile_id] = [...(acc[row.profile_id] ?? []), row.target_profile_id];
+            return acc;
+          }, {});
+        }
+      } catch {
+        /* tabelas ainda não migradas: mantém o estado local */
+      }
+
       this.setState(
         {
           lots: [...localUserLots, ...remoteLots],
@@ -380,6 +531,11 @@ class ArroboiStore {
           comments: groupedComments,
           alerts,
           notifications,
+          connections,
+          groups,
+          groupMembers,
+          groupTopics,
+          groupReplies,
           conversations: convsOk ? conversations : this.state.conversations,
           messages: messagesOk ? groupedMessages : this.state.messages,
           banners: bannersRes.error
@@ -493,10 +649,19 @@ class ArroboiStore {
 
 function mapRemoteLot(row: Record<string, unknown>): Lot {
   const r = row as unknown as Lot;
+  const featuredUntil = r.featured_until ?? null;
+  const featuredTime = parseDate(featuredUntil);
   return {
     ...r,
     media_urls: r.media_urls?.length ? r.media_urls : ['/media/fallback-gado.webp'],
     owner_name: r.owner_name ?? r.farm_name ?? 'Anunciante Arroboi',
+    whatsapp: normalizeWhatsApp(r.whatsapp) ?? undefined,
+    is_featured: Boolean(r.is_featured) && (featuredTime === null || featuredTime > Date.now()),
+    is_sponsored: Boolean(r.is_sponsored),
+    sponsor_tier: r.sponsor_tier ?? null,
+    event_at: r.event_at ?? null,
+    expires_at: r.expires_at ?? null,
+    is_active: r.is_active !== false,
   };
 }
 
@@ -511,7 +676,21 @@ function profileToRow(profile: Profile): Record<string, unknown> {
     farm_name: profile.farm_name,
     whatsapp: profile.whatsapp,
     bio: profile.bio,
+    avatar_url: profile.avatar_url,
+    cover_url: profile.cover_url,
+    specialty: profile.specialty,
+    handle: profile.handle,
+    email: profile.email,
+    instagram: profile.instagram,
+    links: profile.links ?? [],
+    photos: profile.photos ?? [],
   };
+}
+
+
+/** Anúncios que devem aparecer no feed/agenda agora. */
+export function visibleLots(lots: Lot[]): Lot[] {
+  return lots.filter((lot) => isLotVisible(lot));
 }
 
 export const store = new ArroboiStore();

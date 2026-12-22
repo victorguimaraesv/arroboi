@@ -19,6 +19,9 @@ create table if not exists public.profiles (
   farm_name text,
   whatsapp text,
   avatar_seed text not null default gen_random_uuid()::text,
+  avatar_url text,
+  cover_url text,
+  specialty text check (specialty in ('venda_gado', 'leiloes', 'genetica', 'leite', 'confinamento', 'frete')),
   bio text,
   is_verified boolean not null default false,
   created_at timestamptz not null default now(),
@@ -43,10 +46,11 @@ create table if not exists public.lots (
   quantity integer not null check (quantity between 1 and 100000),
   avg_weight_kg numeric(8, 2) not null check (avg_weight_kg > 0),
   age_months integer not null default 12 check (age_months between 1 and 240),
-  price numeric(16, 2) not null check (price > 0),
+  price numeric(16, 2) not null default 0 check (price >= 0),
+  price_on_request boolean not null default false,
   price_unit text not null default 'cabeca' check (price_unit in ('cabeca', 'arroba', 'dose', 'partida')),
   currency text not null check (currency in ('BRL', 'USD', 'PYG')),
-  price_brl_est numeric(16, 2) not null check (price_brl_est > 0),
+  price_brl_est numeric(16, 2) not null default 0 check (price_brl_est >= 0),
   country_code text not null check (country_code in ('BR', 'PY')),
   state text not null,
   city text not null,
@@ -59,6 +63,8 @@ create table if not exists public.lots (
   auction_house text,
   lot_number text,
   auction_status text check (auction_status in ('live', 'upcoming', 'closed')),
+  event_at timestamptz,
+  expires_at timestamptz,
   next_lot_minutes integer,
   media_urls text[] not null default '{}',
   video_url text,
@@ -193,7 +199,8 @@ create table if not exists public.ad_banners (
   category text not null check (category in ('leiloeira', 'frete', 'nutricao', 'banco', 'seguro', 'consignataria')),
   country_code text not null default 'ALL' check (country_code in ('BR', 'PY', 'ALL')),
   is_active boolean not null default true,
-  sponsor_tier text not null default 'prata' check (sponsor_tier in ('bronze', 'prata', 'ouro')),
+  -- Legado de tier comercial: nada é vendido, então o tier fica nulo (coluna mantida por compatibilidade).
+  sponsor_tier text check (sponsor_tier in ('bronze', 'prata', 'ouro')),
   impressions integer not null default 0,
   clicks integer not null default 0,
   created_at timestamptz not null default now()
@@ -242,25 +249,8 @@ create table if not exists public.notifications (
 
 create index if not exists notifications_profile_idx on public.notifications (profile_id, created_at desc);
 
-create table if not exists public.pix_charges (
-  id text primary key,
-  profile_id text not null,
-  plan_id text not null,
-  lot_id text references public.lots (id) on delete set null,
-  amount_brl numeric(14, 2) not null check (amount_brl > 0),
-  status text not null default 'pending' check (status in ('pending', 'paid', 'expired', 'failed')),
-  mode text not null default 'production' check (mode in ('production', 'sandbox')),
-  provider text not null default 'mercadopago',
-  provider_payment_id text,
-  qr_code text,
-  qr_code_base64 text,
-  ticket_url text,
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
-  paid_at timestamptz
-);
-
-create index if not exists pix_charges_profile_idx on public.pix_charges (profile_id, created_at desc);
+-- pix_charges foi removido na fase 100% gratuita (nada é vendido ou cobrado no app).
+-- Destaque e patrocínio são tratados por WhatsApp/e-mail oficiais.
 
 create table if not exists public.ingestion_runs (
   id text primary key default gen_random_uuid()::text,
@@ -527,7 +517,6 @@ alter table public.ad_banners enable row level security;
 alter table public.lead_events enable row level security;
 alter table public.alerts enable row level security;
 alter table public.notifications enable row level security;
-alter table public.pix_charges enable row level security;
 alter table public.ingestion_runs enable row level security;
 alter table public.news enable row level security;
 
@@ -648,18 +637,18 @@ create policy alerts_update on public.alerts for update to authenticated
 create policy alerts_delete on public.alerts for delete to authenticated
   using (profile_id = auth.uid()::text);
 
--- Notificações do sino: cada usuário lê/edita as próprias; o backend grava via service_role.
+-- Notificações do sino: cada usuário lê/edita/apaga as próprias; o backend grava via service_role.
 drop policy if exists notifications_read on public.notifications;
 drop policy if exists notifications_update on public.notifications;
+drop policy if exists notifications_delete on public.notifications;
 create policy notifications_read on public.notifications for select to authenticated
   using (profile_id = auth.uid()::text);
 create policy notifications_update on public.notifications for update to authenticated
   using (profile_id = auth.uid()::text) with check (profile_id = auth.uid()::text);
-
--- Pix: o usuário só vê as próprias cobranças; criação/confirmação é do backend.
-drop policy if exists pix_charges_read on public.pix_charges;
-create policy pix_charges_read on public.pix_charges for select to authenticated
+create policy notifications_delete on public.notifications for delete to authenticated
   using (profile_id = auth.uid()::text);
+
+
 
 -- Ingestão: diagnóstico apenas para admin.
 drop policy if exists runs_read on public.ingestion_runs;
