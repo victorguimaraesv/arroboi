@@ -11,7 +11,7 @@ export function AnnouncePill() {
         className="flex w-full items-center justify-center gap-1.5 rounded-full bg-invert px-4 py-2.5 text-[11.5px] font-bold tracking-tight text-ink-invert shadow-float pressable"
       >
         <PlusIcon size={14} />
-        PUBLICAR GRÁTIS (VENDA, LEILÃO OU AVISO)
+        ANUNCIAR MEU GADO (1 a 1000+ cab.) • GRÁTIS
       </button>
     </div>
   );

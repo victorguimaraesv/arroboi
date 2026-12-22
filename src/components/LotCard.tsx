@@ -30,7 +30,7 @@ import {
   SEMEN_TYPE_LABEL,
 } from '../data/categories';
 import { isUsableWhatsApp, openLotWhatsApp } from '../lib/whatsapp';
-import { eventLabel, isClosed } from '../lib/lotStatus';
+import { eventLabel, isClosed, isFeaturedActive } from '../lib/lotStatus';
 import {
   CommentIcon,
   FlagIcon,
@@ -84,10 +84,13 @@ export function LotCard({
   lot,
   location,
   onOpenComments,
+  coverSrc,
 }: {
   lot: Lot;
   location: LocationFilter;
   onOpenComments: (lot: Lot) => void;
+  /** Capa já diversificada pelo feed (evita a mesma foto em cards seguidos). */
+  coverSrc?: string;
 }) {
   const navigate = useNavigate();
   const state = useAppState();
@@ -95,8 +98,11 @@ export function LotCard({
   const liked = Boolean(state.liked[lot.id]);
   const distance = lotDistanceKm(lot, location);
   const isAuction = lot.source_type === 'leilao';
+  const isLive = isAuction && lot.auction_status === 'live';
   const countdown = useNextLotCountdown(lot.next_lot_minutes);
-  const cover = lot.media_urls[0] ?? '/media/fallback-gado.webp';
+  const cover = coverSrc ?? lot.media_urls[0] ?? '/media/fallback-gado.webp';
+  // "195 kg (6,5 @)" -> "195 kg · 6,5 @" para o selo sobre a foto.
+  const weightShort = formatWeight(lot.avg_weight_kg).replace(' (', ' · ').replace(')', '');
 
   const openDetail = () => {
     incrementView(lot);
@@ -119,8 +125,12 @@ export function LotCard({
       <div className="flex items-center gap-1.5 border-b border-line px-3 py-1.5 text-[10px] text-muted">
         {isAuction ? (
           <>
-            <span className="h-1.5 w-1.5 rounded-full bg-ink animate-live" aria-hidden="true" />
-            <span className="font-bold tracking-wide text-ink">AO VIVO</span>
+            {isLive ? (
+              <span className="h-1.5 w-1.5 rounded-full bg-ink animate-live" aria-hidden="true" />
+            ) : (
+              <span className="h-1.5 w-1.5 rounded-full border border-line-strong" aria-hidden="true" />
+            )}
+            <span className="font-bold tracking-wide text-ink">{isLive ? 'AO VIVO' : 'AGENDA'}</span>
             <span aria-hidden="true">•</span>
             <CountryBadge country={lot.country_code} />
             {lot.lot_number ? (
@@ -148,7 +158,7 @@ export function LotCard({
               Patrocinado
             </span>
           ) : null}
-          {lot.is_featured ? (
+          {isFeaturedActive(lot) ? (
             <span className="rounded bg-invert px-1 py-0.5 text-[8.5px] font-semibold uppercase tracking-wide text-ink-invert">
               Destaque
             </span>
@@ -173,7 +183,7 @@ export function LotCard({
           <span className="absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-medium text-white backdrop-blur">
             {genetic === 'semen'
               ? `${formatNumber(lot.semen_doses ?? lot.quantity)} doses`
-              : `${formatNumber(lot.quantity)} cab. • ${formatWeight(lot.avg_weight_kg).split(' (')[0]}`}
+              : `${formatNumber(lot.quantity)} cab. · ${weightShort}`}
           </span>
           {lot.video_url ? (
             <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[9px] text-white backdrop-blur">
@@ -293,7 +303,11 @@ export function LotCard({
           className="btn-primary flex-1 px-2 text-[11.5px]"
         >
           {isAuction ? (
-            'Dar Lance / Ver Transmissão'
+            isLive ? (
+              'Dar Lance / Ver Transmissão'
+            ) : (
+              'Ver Leilão / Agenda'
+            )
           ) : isUsableWhatsApp(lot.whatsapp) ? (
             <>
               <WhatsAppIcon size={13} /> Falar no WhatsApp

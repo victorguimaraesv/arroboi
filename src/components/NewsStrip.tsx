@@ -1,15 +1,25 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { NEWS } from '../data/news';
+import { NEWS, NEWS_THEME_LABEL } from '../data/news';
+import { diverseNewsPhotos } from '../lib/media';
 import { timeAgo } from '../lib/format';
+import { MediaImage } from './MediaImage';
 
+/**
+ * Bloco de notícias da pecuária dentro do feed.
+ * As fotos vêm do acervo local licenciado (`src/lib/media.ts`), sem repetir
+ * imagem entre os cards e com fallback limpo se o arquivo falhar.
+ */
 export function NewsStrip() {
-  const items = NEWS.slice(0, 2);
+  const items = useMemo(() => NEWS.slice(0, 3), []);
+  const photos = useMemo(() => diverseNewsPhotos(items), [items]);
+
   return (
     <section className="card mt-3 p-3">
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-[12px] font-semibold">Notícias do Agro</p>
-          <p className="text-[9px] text-faint">Mercado, genética, leite e tecnologia</p>
+          <p className="text-[9px] text-faint">Mercado, genética, sanidade e leilões</p>
         </div>
         <Link to="/noticias" className="text-[10px] font-medium underline underline-offset-2">
           Ver todas
@@ -20,21 +30,35 @@ export function NewsStrip() {
           <Link
             key={item.id}
             to={`/noticias/${item.slug}`}
-            className="rounded-xl border border-line bg-surface-2 px-2.5 py-2"
+            className="flex items-start gap-2 rounded-xl border border-line bg-surface-2 p-2"
           >
-            <p className="text-[10.5px] font-semibold leading-snug">{item.title}</p>
-            <p className="mt-0.5 line-clamp-2 text-[9.5px] leading-relaxed text-muted">
-              {item.summary}
-            </p>
-            <p className="mt-1 text-[8.5px] text-faint">
-              {item.source_name} • {timeAgo(item.published_at)} • {item.reading_minutes} min
-            </p>
+            <MediaImage
+              src={photos[item.id]}
+              alt={item.title}
+              loading="lazy"
+              className="h-16 w-20 shrink-0 rounded-lg object-cover"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[8px] uppercase tracking-wide text-faint">
+                {NEWS_THEME_LABEL[item.theme]} • {item.country_code}
+              </span>
+              <span className="mt-0.5 block text-[10.5px] font-semibold leading-snug">
+                {item.title}
+              </span>
+              <span className="mt-0.5 line-clamp-2 block text-[9px] leading-relaxed text-muted">
+                {item.summary}
+              </span>
+              <span className="mt-1 block text-[8.5px] text-faint">
+                {item.source_name} • {timeAgo(item.published_at)} • {item.reading_minutes} min
+              </span>
+            </span>
           </Link>
         ))}
       </div>
       <p className="mt-2 text-[8.5px] text-faint">
-        Conteúdo local demonstrativo até conectar uma fonte editorial real.
+        Curadoria local até conectar uma fonte editorial real.
       </p>
     </section>
   );
 }
+

@@ -6,12 +6,15 @@ import { SearchBar } from '../components/SearchBar';
 import { AssistantCard } from '../components/AssistantCard';
 import { QuickFilters, matchesQuickFilter, type QuickFilterKey } from '../components/QuickFilters';
 import { LotCard } from '../components/LotCard';
+import { PostCard } from '../components/PostCard';
+import { FeedAnnounceCard } from '../components/FeedAnnounceCard';
+import { PriceBoard } from '../components/PriceBoard';
+import { NewsStrip } from '../components/NewsStrip';
 import { SponsorSlot, CommercialSlots } from '../components/SponsorSlot';
 import { MediaImage } from '../components/MediaImage';
 import { LegalNotice } from '../components/LegalNotice';
 import { LocationSheet } from '../components/LocationSheet';
 import { CommentsSheet } from '../components/CommentsSheet';
-import { NewsStrip } from '../components/NewsStrip';
 import {
   DEFAULT_FEED_FILTERS,
   FeedFilterButton,
@@ -21,11 +24,67 @@ import {
 } from '../components/FeedFilterSheet';
 import { useAppState } from '../hooks/useAppState';
 import { filterLots, locationSummary, matchesLocation, matchesQuery, sortFeed } from '../lib/geo';
-import { isFeaturedActive, isLotVisible } from '../lib/lotStatus';
-import { PostCard } from '../components/PostCard';
+import { isLotVisible } from '../lib/lotStatus';
+import { diverseLotCovers } from '../lib/media';
+import { buildFeedBlocks } from '../lib/feed';
 import { geneticBadge, isGeneticLot } from '../data/categories';
 import { formatMoney } from '../lib/format';
 import { trackLead } from '../lib/actions';
+
+/** Faixa horizontal de genética (touros, matrizes e sêmen) no meio do feed. */
+function GeneticStrip({
+  lots,
+  coverOf,
+  onFilter,
+}: {
+  lots: Lot[];
+  coverOf: Record<string, string>;
+  onFilter: () => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <section className="card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-[12px] font-semibold">Genética em destaque</p>
+          <p className="text-[9px] text-faint">Touros, matrizes e sêmen</p>
+        </div>
+        <button
+          type="button"
+          onClick={onFilter}
+          className="text-[10px] font-medium underline underline-offset-2"
+        >
+          Filtrar
+        </button>
+      </div>
+      <div className="mt-2 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        {lots.map((lot) => (
+          <button
+            key={lot.id}
+            type="button"
+            onClick={() => navigate(`/lote/${lot.id}`)}
+            className="w-40 shrink-0 overflow-hidden rounded-xl border border-line bg-surface-2 text-left"
+          >
+            <MediaImage
+              src={coverOf[lot.id] ?? lot.media_urls[0]}
+              alt={lot.title}
+              className="h-20 w-full object-cover"
+            />
+            <span className="block px-2 pb-2 pt-1.5">
+              <span className="block truncate text-[10px] font-semibold">{lot.title}</span>
+              <span className="mt-0.5 block truncate text-[8.5px] text-muted">
+                {geneticBadge(lot) ?? lot.category_label}
+              </span>
+              <span className="mt-0.5 block text-[9px] font-semibold">
+                {formatMoney(lot.price, lot.currency)}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export default function Home() {
   const state = useAppState();
@@ -66,7 +125,8 @@ export default function Home() {
     [state.lots, state.location],
   );
 
-  const postsInFeed = useMemo(() => {
+  /** Comunicados: nunca no topo, nunca ordenados por "fixado" à frente dos lotes. */
+  const comunicados = useMemo(() => {
     const labelFiltering =
       chip !== 'all' ||
       filters.category !== 'all' ||
@@ -86,28 +146,23 @@ export default function Home() {
           .toLowerCase()
           .includes(term);
       })
-      .slice(0, 6);
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 4);
   }, [state.posts, state.location, chip, filters, query]);
 
-  const feedItems = useMemo(() => {
-    const items = [
-      ...feed.map((lot) => ({
-        kind: 'lot' as const,
-        id: lot.id,
-        at: Date.parse(lot.created_at) || 0,
-        featured: isFeaturedActive(lot),
-        lot,
-      })),
-      ...postsInFeed.map((post) => ({
-        kind: 'post' as const,
-        id: post.id,
-        at: Date.parse(post.created_at) || 0,
-        featured: post.pinned,
-        post,
-      })),
-    ];
-    return items.sort((a, b) => Number(b.featured) - Number(a.featured) || b.at - a.at);
-  }, [feed, postsInFeed]);
+  // Capa diferente por lote: acaba com a mesma foto repetida em cards vizinhos.
+  const covers = useMemo(() => diverseLotCovers(feed), [feed]);
+  const geneticCovers = useMemo(() => diverseLotCovers(geneticLots), [geneticLots]);
+
+  /**
+   * Ordem do feed: lote → lote → CTA de anunciar → lotes → cotações → genética
+   * → lotes → notícias. Com feed curto, os blocos entram no fim do fluxo para
+   * não desaparecerem.
+   */
+  const blocks = useMemo(
+    () => buildFeedBlocks(feed, { genetic: geneticLots.length > 0 }),
+    [feed, geneticLots.length],
+  );
 
   return (
     <>
@@ -154,75 +209,46 @@ export default function Home() {
         <LegalNotice variant="feed" />
 
         <div className="mt-3 space-y-3">
-          {feedItems.map((item, index) => (
-            <div key={`${item.kind}-${item.id}`} className="space-y-3">
-              {item.kind === 'lot' ? (
-                <LotCard
-                  lot={item.lot}
-                  location={state.location}
-                  onOpenComments={(selected) => setCommentLot(selected)}
+          {blocks.map((block, index) => {
+            if (block.kind === 'lot') {
+              return (
+                <div key={`lot-${block.lot.id}`} className="space-y-3">
+                  <LotCard
+                    lot={block.lot}
+                    location={state.location}
+                    coverSrc={covers[block.lot.id]}
+                    onOpenComments={(selected) => setCommentLot(selected)}
+                  />
+                  <SponsorSlot slot="feed_inline" index={block.lotIndex} />
+                </div>
+              );
+            }
+            if (block.kind === 'announce') {
+              return <FeedAnnounceCard key={`announce-${index}`} />;
+            }
+            if (block.kind === 'price') {
+              return (
+                <PriceBoard key={`price-${index}`} history={state.priceHistory} location={state.location} />
+              );
+            }
+            if (block.kind === 'genetic') {
+              return (
+                <GeneticStrip
+                  key={`genetic-${index}`}
+                  lots={geneticLots}
+                  coverOf={geneticCovers}
+                  onFilter={() => {
+                    setFilters((current) => ({ ...current, modality: 'genetica' }));
+                    setChip('all');
+                  }}
                 />
-              ) : (
-                <PostCard post={item.post} />
-              )}
-              {item.kind === 'lot' ? (
-                <>
-                  <SponsorSlot slot="feed_inline" index={index} />
-                  {index === 2 ? <NewsStrip /> : null}
-                  {index === 3 && geneticLots.length ? (
-                <section className="card p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-[12px] font-semibold">Genética em destaque</p>
-                      <p className="text-[9px] text-faint">Touros, matrizes e sêmen</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFilters((current) => ({ ...current, modality: 'genetica' }));
-                        setChip('all');
-                      }}
-                      className="text-[10px] font-medium underline underline-offset-2"
-                    >
-                      Filtrar
-                    </button>
-                  </div>
-                  <div className="mt-2 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                    {geneticLots.map((lot) => (
-                      <button
-                        key={lot.id}
-                        type="button"
-                        onClick={() => navigate(`/lote/${lot.id}`)}
-                        className="w-40 shrink-0 overflow-hidden rounded-xl border border-line bg-surface-2 text-left"
-                      >
-                        <MediaImage
-                          src={lot.media_urls[0]}
-                          alt={lot.title}
-                          className="h-20 w-full object-cover"
-                        />
-                        <span className="block px-2 pb-2 pt-1.5">
-                          <span className="block truncate text-[10px] font-semibold">
-                            {lot.title}
-                          </span>
-                          <span className="mt-0.5 block truncate text-[8.5px] text-muted">
-                            {geneticBadge(lot) ?? lot.category_label}
-                          </span>
-                          <span className="mt-0.5 block text-[9px] font-semibold">
-                            {formatMoney(lot.price, lot.currency)}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-                </>
-              ) : null}
-            </div>
-          ))}
+              );
+            }
+            return <NewsStrip key={`news-${index}`} />;
+          })}
         </div>
 
-        {feedItems.length === 0 ? (
+        {feed.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center">
             <p className="text-[12.5px] font-semibold">Nenhum lote nesta combinação</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
@@ -240,6 +266,21 @@ export default function Home() {
               Limpar filtros
             </button>
           </div>
+        ) : null}
+
+        {/* Comunicados e avisos: posição secundária, cards compactos. */}
+        {comunicados.length ? (
+          <section className="mt-4" aria-label="Comunicados e avisos">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <p className="text-[9.5px] uppercase tracking-wider text-faint">Comunicados e avisos</p>
+              <span className="text-[9px] text-faint">{comunicados.length}</span>
+            </div>
+            <div className="mt-1.5 space-y-1.5">
+              {comunicados.map((post) => (
+                <PostCard key={post.id} post={post} compact />
+              ))}
+            </div>
+          </section>
         ) : null}
 
         <CommercialSlots />
