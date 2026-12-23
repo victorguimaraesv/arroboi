@@ -35,6 +35,8 @@ export interface RawLot {
   healthNotes?: string;
   rawUrl?: string;
   rawDate?: string;
+  /** Anúncio "a combinar": aceita preço 0 e marca `price_on_request`. */
+  priceOnRequest?: boolean;
 }
 
 /** Lote normalizado e validado, pronto para dedupe e persistência. */
@@ -51,6 +53,7 @@ export interface NormalizedLot {
   avg_weight_kg: number;
   age_months: number;
   price: number;
+  price_on_request?: boolean;
   price_unit: PriceUnit;
   currency: CurrencyCode;
   price_brl_est: number;
@@ -103,7 +106,7 @@ export interface DroppedLot {
   detail: string;
 }
 
-export interface ConnectorRunResult {
+export type ConnectorRunResult = {
   connector: string;
   country_code: CountryCode;
   items_found: number;
@@ -111,7 +114,28 @@ export interface ConnectorRunResult {
   items_updated: number;
   items_dropped: number;
   errors: string[];
+  /** `success` | `partial` | `failed` (é o que vai para `ingestion_runs.status`). */
   status: 'success' | 'partial' | 'failed';
+  /**
+   * Motivo classificado para o relatório por fonte:
+   *  - `ok`: coletou, normalizou e gravou (ou simularia gravar) sem erro;
+   *  - `descartados`: tudo rodou, mas houve descarte de qualidade;
+   *  - `parcial`: coletou parte e falhou/descartou parte;
+   *  - `bloqueada`: 401/403/robots.txt/sem permissão;
+   *  - `timeout`: a fonte estourou `ARROBOI_CONNECTOR_TIMEOUT_MS`;
+   *  - `parse_error`: HTML/JSON mudou de formato ou veio vazio;
+   *  - `erro`: qualquer outra falha (rede, 429 esgotado, 5xx).
+   */
+  outcome: RunOutcome;
   duration_ms: number;
   drops: DroppedLot[];
-}
+};
+
+export type RunOutcome =
+  | 'ok'
+  | 'descartados'
+  | 'parcial'
+  | 'bloqueada'
+  | 'timeout'
+  | 'parse_error'
+  | 'erro';

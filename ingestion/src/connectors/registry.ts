@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import sourcesFile from '../../sources.json';
 
 /**
@@ -115,7 +116,26 @@ export function loadRegistry(): Registry {
   const seen = new Set<string>();
   const valid: SourceSpec[] = [];
 
-  for (const spec of list) {
+  // Manifesto externo opcional (ARROBOI_SOURCES_MANIFEST=/caminho/extra.json):
+  // permite ligar/declarar fontes sem editar o sources.json do repo. Passa
+  // exatamente pelas mesmas validações e pelo mesmo bloqueio de placeholder.
+  const manifestPath = (process.env.ARROBOI_SOURCES_MANIFEST ?? '').trim();
+  let external: unknown[] = [];
+  if (manifestPath) {
+    try {
+      const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as { sources?: unknown };
+      external = Array.isArray(parsed.sources) ? parsed.sources : [];
+    } catch (error) {
+      problems.push({
+        id: '(manifesto)',
+        problem: `ARROBOI_SOURCES_MANIFEST inválido (${manifestPath}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      });
+    }
+  }
+
+  for (const spec of [...list, ...(external as SourceSpec[])]) {
     const id = String(spec?.id ?? '(sem id)');
     const notes: string[] = [];
     if (!spec?.id) notes.push('sem id');

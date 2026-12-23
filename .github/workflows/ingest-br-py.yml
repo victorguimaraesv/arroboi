@@ -1,23 +1,29 @@
-# Ingestão diária de leilões e vendas (BR + PY) do Arroboi.
-# 2 execuções por dia: 10:00 e 22:00 UTC = 06:00 e 18:00 em Campo Grande/MS (UTC-4).
+# Ingestão BR+PY do Arroboi — roda por grupo de agenda do registry.
+#
+# Padrão: DRY-RUN (só relatório; NÃO grava no Supabase).
+# Para gravar é preciso dispatch manual com dry_run=false + aprovação explícita.
 name: Ingestão BR+PY
 
 on:
   schedule:
+    # daily    — 10:00 UTC = 06:00 em Campo Grande/MS (UTC-4)
     - cron: '0 10 * * *'
-    - cron: '0 22 * * *'
+    # auctions — 14:00 UTC = 10:00 local
+    - cron: '0 14 * * *'
+    # weekly   — segunda 11:00 UTC = 07:00 local
+    - cron: '0 11 * * 1'
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Somente relatório (não escreve no banco) — marque apenas para simular'
+        description: 'Somente relatório (padrão). Mude para false só com aprovação para gravar'
         type: choice
         required: false
-        default: 'false'
+        default: 'true'
         options:
-          - 'false'
           - 'true'
+          - 'false'
       group:
-        description: 'Grupo de agenda do registry (daily / auctions / weekly / ALL)'
+        description: 'Grupo de agenda do registry (ALL / daily / auctions / weekly)'
         type: choice
         required: false
         default: 'ALL'
@@ -35,7 +41,6 @@ on:
           - 'false'
           - 'true'
 
-# Nunca sobrepõe execuções: uma fila por vez.
 concurrency:
   group: ingest-br-py
   cancel-in-progress: false
@@ -53,16 +58,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      # Agendado e manual GRAVAM por padrão (`--online --write`); dry_run=true só
-      # quando marcado explicitamente no workflow_dispatch. Antes o input nascia
-      # com 'true' e o job rodava sempre em simulação sem gravar nada.
-      DRY_RUN: ${{ inputs.dry_run || 'false' }}
-      GROUP: ${{ inputs.group || 'ALL' }}
+      # Agendado = sempre dry-run. Manual = input do dispatch (padrão 'true').
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'true' }}
+      INPUT_GROUP: ${{ inputs.group || 'ALL' }}
+      SCHEDULE: ${{ github.event.schedule }}
       WITH_BROWSER: ${{ inputs.with_browser || 'false' }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ARROBOI_LOG_DIR: logs
-      # Playwright fica fora do fluxo padrão: só liga com with_browser=true.
       ARROBOI_BROWSER: ${{ inputs.with_browser == 'true' && '1' || '0' }}
     steps:
       - name: Checkout
@@ -81,10 +84,26 @@ jobs:
       - name: Typecheck da ingestão
         run: npm run typecheck
 
-      - name: Conferir credenciais do Supabase
+      - name: Definir scheduleGroup
+        run: |
+          case "${SCHEDULE}" in
+            '0 10 * * *') GROUP=daily ;;
+            '0 14 * * *') GROUP=auctions ;;
+            '0 11 * * 1') GROUP=weekly ;;
+            *) GROUP="${INPUT_GROUP:-ALL}" ;;
+          esac
+          echo "GROUP=${GROUP}" >> "$GITHUB_ENV"
+          echo "scheduleGroup=${GROUP} (evento=${GITHUB_EVENT_NAME})"
+
+      - name: Mapa do registry (--check)
+        run: |
+          echo "== ingest --check (fontes, URL resolvida, status) =="
+          npx tsx src/cli.ts --check
+
+      - name: Trava de credenciais (service_role)
         run: |
           if [ "${DRY_RUN}" = "true" ]; then
-            echo "dry_run=true: rodando só relatório, sem escrever no Supabase."
+            echo "dry_run=true: somente relatório — nenhuma escrita será feita e a service_role não é exigida."
             exit 0
           fi
           missing=""
@@ -102,7 +121,7 @@ jobs:
               exit 1
               ;;
           esac
-          echo "credenciais ok: gravando com a service_role."
+          echo "credenciais ok: gravando com a service_role (--write)."
 
       - name: Playwright (somente quando with_browser=true)
         if: ${{ inputs.with_browser == 'true' }}
@@ -114,9 +133,7 @@ jobs:
 
       - name: Rodar ingestão
         run: |
-          # Grava por padrão: --online --write (dryRun=não).
-          # O registry (ingestion/sources.json) decide quais fontes rodam; fontes
-          # com URL placeholder (example.com) e pendentes (enabled: false) ficam fora.
+          # Padrão é dry-run; --write só quando DRY_RUN=false (dispatch manual).
           FLAGS="--online --country=ALL --group=${GROUP:-ALL}"
           if [ "${DRY_RUN}" = "true" ]; then
             FLAGS="${FLAGS} --dry-run"
@@ -128,6 +145,10 @@ jobs:
           fi
           echo "arroboi ingest ${FLAGS} (DRY_RUN=${DRY_RUN} GROUP=${GROUP})"
           npm run ingest -- ${FLAGS}
+
+      - name: Resumo da execução (step summary)
+        if: always()
+        run: node scripts/step-summary.mjs
 
       - name: Publicar logs (14 dias)
         if: always()

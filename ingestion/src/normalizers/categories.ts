@@ -38,12 +38,14 @@ const RULES: { category: NormalizedCategory; patterns: RegExp }[] = [
   { category: 'touro_po', patterns: /(touro|toro|reproductor|reprodutor|\bpo\b|puro de origem)/ },
   { category: 'matriz', patterns: /(matriz|matrices|prenhe|preñada|parida|vaca de cria)/ },
   { category: 'touro', patterns: /(touro|toro|reproductor|reprodutor)/ },
-  { category: 'boi_gordo', patterns: /(boi gordo|novillo gordo|pronto (para )?abate|terminad)/ },
+  // Fases de produção: "engorda/terminação" é boi gordo; "recria" entra como
+  // novilho (fêmea de recria deve vir declarada como novilha/matriz).
+  { category: 'boi_gordo', patterns: /(boi gordo|novillo gordo|pronto (para )?abate|terminad|engorda)/ },
   { category: 'confinamento', patterns: /(confinamento|confinamiento|feedlot|terminacao|terminacion)/ },
   { category: 'vaca_invernada', patterns: /(vaca|matriz|vacas)/ },
   { category: 'novilha', patterns: /(novilha|vaquilla|ternera)/ },
-  { category: 'novilho', patterns: /(novilho|novillo|garrote|novillito)/ },
-  { category: 'bezerro', patterns: /(bezerro|ternero|bezerra|ternera|guacho)/ },
+  { category: 'novilho', patterns: /(novilho|novillo|garrote|novillito|recria|recría)/ },
+  { category: 'bezerro', patterns: /(bezerro|ternero|bezerra|ternera|guacho|\bcria\b)/ },
   { category: 'pequeno_lote', patterns: /(pequeno lote|pocas cabezas|pequeño lote)/ },
 ];
 

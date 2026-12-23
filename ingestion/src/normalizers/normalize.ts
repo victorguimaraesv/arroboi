@@ -58,11 +58,15 @@ export function normalizeRawLot(
     currency: raw.currency,
     text: `${raw.title} ${raw.description ?? ''}`,
   });
-  const price = parsedPrice.price;
-  if (!price || !Number.isFinite(price) || price <= 0 || price > 1_000_000_000) {
-    return {
-      drop: { title, raw, reason: 'preco_invalido', detail: `price=${String(raw.price)}` },
-    };
+  // "A combinar": aceita anúncio sem preço (price 0 + price_on_request).
+  const priceOnRequest = Boolean(raw.priceOnRequest);
+  const price = parsedPrice.price ?? 0;
+  if (!priceOnRequest) {
+    if (!price || !Number.isFinite(price) || price <= 0 || price > 1_000_000_000) {
+      return {
+        drop: { title, raw, reason: 'preco_invalido', detail: `price=${String(raw.price)}` },
+      };
+    }
   }
   const currency = parsedPrice.currency;
   const priceUnit = normalizePriceUnit(raw.priceUnit);
@@ -128,9 +132,10 @@ export function normalizeRawLot(
       fallbackCategory: category.category,
     }),
     price,
+    price_on_request: priceOnRequest,
     price_unit: priceUnit,
     currency,
-    price_brl_est: priceToBrl(price, currency),
+    price_brl_est: priceOnRequest ? 0 : priceToBrl(price, currency),
     country_code: raw.country,
     state,
     city,

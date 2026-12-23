@@ -198,6 +198,74 @@ listado em `ADAPTER_IMPLS` (`src/connectors/index.ts`).
 | `ganadera-concepcion-py` | `connectors/py/ganadera-concepcion.ts` (JSON) | `ARROBOI_SOURCE_GANADERA_CONCEPCION_URL` | não | `daily` |
 | `feria-concepcion-py` | `connectors/py/feria-concepcion.ts` (HTML renderizado) | `ARROBOI_SOURCE_FERIA_CONCEPCION_URL` | **sim** | `weekly` |
 
+### Relatório por fonte (`outcome`)
+
+Cada conector é julgado só pelos próprios erros/descartes (uma fonte que cai
+não derruba as outras). O CLI e o log JSON trazem `outcome`:
+
+| `outcome` | Significado |
+| --- | --- |
+| `ok` | coletou, normalizou e (simularia) gravar sem erro |
+| `descartados` | rodou tudo, mas houve descarte de qualidade (ex.: preço ausente) |
+| `parcial` | parte coletada/normalizada, parte falhou ou foi descartada |
+| `bloqueada` | 401/403/robots.txt/permissão negada |
+| `timeout` | estourou `ARROBOI_CONNECTOR_TIMEOUT_MS` |
+| `parse_error` | HTML/JSON mudou de formato, JSON inválido ou HTML inicial vazio |
+| `erro` | outra falha (rede, 429 esgotado, 5xx) |
+
+### Manifesto externo (`ARROBOI_SOURCES_MANIFEST`)
+
+Para declarar/ligar fontes sem editar `sources.json`, aponte a env para um JSON
+com o mesmo formato (`{ "sources": [ … ] }`). Ele passa **pelas mesmas
+validações** e pelo **mesmo bloqueio de placeholder** — um manifesto com
+`example.com` continua `fora: placeholder_url`, e entradas inválidas aparecem em
+“Problemas no registry”. Use só com URLs reais e autorizadas.
+
+### `price_history`: consolidação mensal
+
+`LotRepository.syncPriceHistory()` agrega os lotes ativos dos últimos 12 meses
+por `(country_code, state, category, month)` — média de `price_brl_est` e do
+preço local, moeda predominante, `sample_size` — e faz upsert no fim de cada
+execução. O banco tem `unique (country_code, state, category, month)`, então
+rodar de novo atualiza a linha em vez de duplicar. Em `--dry-run` só lê e
+informa quantas linhas seriam gravadas; lotes “a combinar” e inativos ficam fora.
+
+### Triagem por fonte (antes de definir a URL real)
+
+Pedir/confirmar com cada parceiro, nesta ordem — **nada de adivinhar URL ou
+endpoint**:
+
+1. **Formato e endpoint**: URL exata da listagem (HTML, JSON ou RSS), se a API é
+   oficial/documentada, método e headers exigidos (ex.: `X-Requested-With`) e se
+   há chave/token.
+2. **Paginação**: parâmetro (`?pagina=`, `?page=`, cursor), tamanho da página e
+   total máximo de itens por coleta.
+3. **Bloqueio e limites**: `robots.txt` do domínio, rate limit documentado,
+   exigência de `User-Agent`/contato, se há 403/Cloudflare/WAF.
+4. **Termos de uso**: autorização formal para reaproveitar os dados, atribuição
+   exigida (nome/fonte/link), restrição de imagem (não copiar fotos sem licença).
+5. **Mapeamento de campos**: id externo estável, título, descrição, raça,
+   categoria/fase (cria/recria/engorda, leiteira, matrizes, sêmen/reprodutor),
+   sexo, quantidade, peso (@ ou kg), idade, preço + moeda (BRL/USD/PYG) +
+   unidade (cabeça/arroba/dose), cidade/UF-departamento, fazenda, leiloeira,
+   nº do lote, data do evento, status (ao vivo/próximo/encerrado), link do
+   anúncio e fotos.
+6. **Validade**: data do leilão/expiração (para `event_at`/`expires_at`) e
+   frequência de atualização.
+
+### Plano de 3 ondas
+
+- **Onda 1 — JSON/API simples** (`portal-pecuaria-br`, `regional-br-norte-mg-ne`,
+  `ganadera-concepcion-py`): adapter JSON, sem paginação complexa, menor risco
+  de parse. Ligar via env, rodar `--offline`, depois `--online --dry-run`, e só
+  então `--write`.
+- **Onda 2 — HTML estável** (`programa-leiloes-br`, `leiloeira-vale-parana-br`,
+  `consignataria-del-este-py`): cheerio com seletores documentados; incluir
+  paginação; validar `parse_error` no `outcome` quando o layout mudar.
+- **Onda 3 — SPA/browser ou curadoria** (`feria-concepcion-py` com Playwright
+  via `--browser`/`with_browser=true`) e, quando não houver autorização de
+  fonte, curadoria/publicação direta pelo app (custo zero, sem scrape).
+
 ### Checklist: ativar 1 fonte por vez
 
 1. `npm run ingest -- --check` — confirme adaptador, URL resolvida (env ou

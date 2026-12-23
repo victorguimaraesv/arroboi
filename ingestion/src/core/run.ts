@@ -128,6 +128,7 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
       : drops.length > 0
         ? 'partial'
         : 'success';
+    const outcome = classifyOutcome({ status, dropped: drops.length, errors });
 
     const result: ConnectorRunResult = {
       connector: connector.name,
@@ -138,6 +139,7 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
       items_dropped: drops.length,
       errors,
       status,
+      outcome,
       duration_ms: Date.now() - startedAt.getTime(),
       drops,
     };
@@ -145,13 +147,43 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
     results.push(result);
     await repository.finishRun(runId, result);
     connectorLog.info(
-      `concluído: ${inserted} novos, ${updated} atualizados, ${drops.length} descartados em ${result.duration_ms}ms`,
+      `concluído: ${inserted} novos, ${updated} atualizados, ${drops.length} descartados em ${result.duration_ms}ms [${outcome}]`,
     );
   }
 
   const expired = dryRun ? 0 : await repository.expireStale();
-  await persistLog(results, dryRun, repository.enabled, expired, options.skipped ?? []);
+  let priceHistory = { rows: 0, written: false };
+  try {
+    priceHistory = await repository.syncPriceHistory(dryRun);
+  } catch (error) {
+    rootLogger.warn(
+      `falha ao consolidar price_history: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  await persistLog(results, dryRun, repository.enabled, expired, options.skipped ?? [], priceHistory);
   return results;
+}
+
+/**
+ * Traduz o resultado bruto da fonte num motivo legível para o relatório
+ * (`ok`, `parcial`, `descartados`, `bloqueada`, `timeout`, `parse_error`, `erro`).
+ * A falha de uma fonte nunca muda o status das outras — cada uma é julgada só
+ * pelos próprios erros/descartes.
+ */
+export function classifyOutcome(input: {
+  status: ConnectorRunResult['status'];
+  dropped: number;
+  errors: string[];
+}): ConnectorRunResult['outcome'] {
+  const message = input.errors.join(' | ').toLowerCase();
+  if (input.status === 'success') return input.dropped > 0 ? 'descartados' : 'ok';
+  if (input.status === 'partial') return 'parcial';
+  if (/(robots|403|401|forbidden|permission denied|unauthorized)/.test(message)) return 'bloqueada';
+  if (/excedeu .*cancelado|timeout|etimedout|aborted/.test(message)) return 'timeout';
+  if (/(json|parse|unexpected token|html inicial sem conteudo|nenhum .* encontrado)/.test(message)) {
+    return 'parse_error';
+  }
+  return 'erro';
 }
 
 async function persistLog(
@@ -160,6 +192,7 @@ async function persistLog(
   supabaseEnabled: boolean,
   expired = 0,
   skipped: { id: string; reason: string; detail: string }[] = [],
+  priceHistory: { rows: number; written: boolean } = { rows: 0, written: false },
 ): Promise<void> {
   try {
     await mkdir(CONFIG.logDir, { recursive: true });
@@ -174,6 +207,7 @@ async function persistLog(
           dry_run: dryRun,
           supabase: supabaseEnabled ? 'enabled' : 'disabled',
           expired,
+          price_history: priceHistory,
           totals: results.reduce(
             (acc, result) => ({
               found: acc.found + result.items_found,

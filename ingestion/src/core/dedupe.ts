@@ -10,16 +10,23 @@ const clean = (value: string): string =>
     .trim();
 
 /**
- * Hash determinístico para deduplicação:
- *  - com external_id: source + país + id externo
- *  - sem external_id: source + título + cidade + preço + data (fallback exigido)
+ * Hash determinístico para deduplicação — chave estável por fonte:
+ *  1. com `externalId`: `source_id | país | externalId` (o caso ideal);
+ *  2. sem id, com URL do anúncio: `source_id | país | url` normalizada;
+ *  3. fallback: `source_id | país | título | cidade | nº do lote | preço | data`.
+ *
+ * O `source_id` é o `id` do registry (ex.: `programa-leiloes-br`), então duas
+ * fontes nunca colidem entre si e o mesmo anúncio reingetido mantém a chave.
  */
 export function buildSourceHash(connector: string, country: string, raw: RawLot): string {
+  const url = (raw.rawUrl ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[?#].*$/, '');
   const identity = raw.externalId
-    ? `${connector}|${country}|${raw.externalId}`
-    : `${connector}|${country}|${clean(raw.title)}|${clean(raw.city ?? '')}|${String(
-        raw.price ?? '',
-      )}|${(raw.rawDate ?? '').slice(0, 10)}`;
+    ? `${connector}|${country}|id:${raw.externalId.trim()}`
+    : url
+      ? `${connector}|${country}|url:${url}`
+      : `${connector}|${country}|${clean(raw.title)}|${clean(raw.city ?? '')}|${clean(
+          raw.lotNumber ?? '',
+        )}|${String(raw.price ?? '')}|${(raw.rawDate ?? '').slice(0, 10)}`;
   return createHash('sha256').update(identity).digest('hex').slice(0, 40);
 }
 

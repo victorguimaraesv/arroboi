@@ -131,6 +131,7 @@ function printSummary(
     descartados: result.items_dropped,
     erros: result.errors.length,
     status: result.status,
+    motivo: result.outcome,
     ms: result.duration_ms,
   }));
   if (rows.length) console.table(rows);
@@ -146,8 +147,13 @@ function printSummary(
   const ok = results.filter((r) => r.status === 'success').length;
   const partial = results.filter((r) => r.status === 'partial').length;
   const failed = results.filter((r) => r.status === 'failed').length;
+  const outcomes = new Map<string, number>();
+  for (const result of results) outcomes.set(result.outcome, (outcomes.get(result.outcome) ?? 0) + 1);
   console.log(
     `\nResumo: ${ok} ok · ${partial} parcial(is) · ${failed} falhou(aram) · ${skipped.length} fonte(s) fora`,
+  );
+  console.log(
+    `Motivos por fonte: ${[...outcomes.entries()].map(([key, value]) => `${key}=${value}`).join(' · ') || '-'}`,
   );
 }
 

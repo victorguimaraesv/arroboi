@@ -3,6 +3,7 @@ import { CONFIG, canWriteSupabase, supabaseWriteProblem } from '../config';
 import type { Logger } from '../core/logger';
 import type { Connector } from '../connectors/types';
 import type { ConnectorRunResult, NormalizedLot } from '../types';
+import { buildPriceHistoryRows, pricePointsFromLots } from './priceHistory';
 
 export interface SyncResult {
   inserted: number;
@@ -296,5 +297,51 @@ export class LotRepository {
       );
     }
     return deactivated;
+  }
+
+  /**
+   * Consolida `price_history` (média mensal por país/estado/categoria) a partir
+   * dos lotes ativos dos últimos `months` meses. Idempotente: o banco tem
+   * `unique (country_code, state, category, month)`, então o upsert atualiza a
+   * linha do mês em vez de duplicar. Em dry-run só lê e informa quantas linhas
+   * seriam gravadas.
+   */
+  async syncPriceHistory(
+    dryRun: boolean,
+    months = 12,
+  ): Promise<{ rows: number; written: boolean }> {
+    if (!this.client) return { rows: 0, written: false };
+    const since = new Date();
+    since.setMonth(since.getMonth() - months);
+    const { data, error } = await this.client
+      .from('lots')
+      .select('country_code,state,category,price,price_brl_est,currency,created_at,is_active,price_on_request')
+      .eq('is_active', true)
+      .gte('created_at', since.toISOString())
+      .limit(5000);
+    if (error) {
+      this.log.warn(`falha ao ler lotes para price_history: ${error.message}`);
+      return { rows: 0, written: false };
+    }
+    const rows = buildPriceHistoryRows(pricePointsFromLots((data ?? []) as never));
+    if (!rows.length) {
+      this.log.info('price_history: nenhum lote elegível ainda (nada a consolidar)');
+      return { rows: 0, written: false };
+    }
+    if (dryRun) {
+      this.log.info(`price_history: simulação (dry-run) — ${rows.length} linha(s) mensais seriam gravadas`);
+      return { rows: rows.length, written: false };
+    }
+    for (const group of chunk(rows, 200)) {
+      const { error: upError } = await this.client
+        .from('price_history')
+        .upsert(group, { onConflict: 'country_code,state,category,month' });
+      if (upError) {
+        this.log.warn(`falha ao gravar price_history: ${upError.message}`);
+        return { rows: rows.length, written: false };
+      }
+    }
+    this.log.info(`price_history: ${rows.length} linha(s) mensais consolidadas`);
+    return { rows: rows.length, written: true };
   }
 }
