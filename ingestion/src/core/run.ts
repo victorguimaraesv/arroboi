@@ -121,14 +121,22 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
       connectorLog.error(`falha na fonte (isolada): ${message}`);
     }
 
+    // Fonte respondeu mas o extrator não achou NADA: seletor quebrado não pode
+    // sair como `ok`/`success`. Fica `partial` + `empty_source`, com aviso.
+    const emptySource = found === 0 && errors.length === 0 && drops.length === 0;
     const status: ConnectorRunResult['status'] = errors.length
       ? found > 0
         ? 'partial'
         : 'failed'
-      : drops.length > 0
+      : drops.length > 0 || emptySource
         ? 'partial'
         : 'success';
-    const outcome = classifyOutcome({ status, dropped: drops.length, errors });
+    const outcome = classifyOutcome({ status, dropped: drops.length, errors, found });
+    if (emptySource) {
+      connectorLog.warn(
+        'nenhum item extraído da fonte (0 brutos, 0 descartes, 0 erros) — confira os seletores do parser',
+      );
+    }
 
     const result: ConnectorRunResult = {
       connector: connector.name,
@@ -174,9 +182,15 @@ export function classifyOutcome(input: {
   status: ConnectorRunResult['status'];
   dropped: number;
   errors: string[];
+  /** Itens brutos coletados. 0 com status parcial = extrator vazio. */
+  found?: number;
 }): ConnectorRunResult['outcome'] {
   const message = input.errors.join(' | ').toLowerCase();
   if (input.status === 'success') return input.dropped > 0 ? 'descartados' : 'ok';
+  // 0 brutos, sem erro e sem descarte: a fonte respondeu, o seletor não casou.
+  if (input.status === 'partial' && (input.found ?? 1) === 0 && input.dropped === 0) {
+    return 'empty_source';
+  }
   if (input.status === 'partial') return 'parcial';
   if (/(robots|403|401|forbidden|permission denied|unauthorized)/.test(message)) return 'bloqueada';
   if (/excedeu .*cancelado|timeout|etimedout|aborted/.test(message)) return 'timeout';

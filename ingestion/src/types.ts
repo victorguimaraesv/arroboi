@@ -138,4 +138,6 @@ export type RunOutcome =
   | 'bloqueada'
   | 'timeout'
   | 'parse_error'
+  /** Fonte respondeu 200 mas o extrator não achou nenhum item (seletor quebrado). */
+  | 'empty_source'
   | 'erro';

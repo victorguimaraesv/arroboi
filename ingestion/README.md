@@ -281,6 +281,31 @@ endpoint**:
   via `--browser`/`with_browser=true`) e, quando não houver autorização de
   fonte, curadoria/publicação direta pelo app (custo zero, sem scrape).
 
+### Mídia de fallback e regra de substituição em `/media/`
+
+`src/normalizers/media.ts` espelha `src/lib/media.ts` do app (mesmas pools,
+mesma faixa de quantidade, mesmo FNV-1a): a chave é
+`${source_id}:${externalId || rawUrl || title}` — reingerir o mesmo anúncio
+mantém a capa, e títulos iguais não colidem.
+
+Regra de substituição (não-destrutiva) do acervo `public/media/*.webp`:
+
+1. **Nunca sobrescrever** um arquivo existente com outro conteúdo — o SW guarda
+   `/media/*` em `arroboi-media-v1` (stale-while-revalidate) e o `_headers` usa
+   `max-age=86400`, então o mesmo nome continua servindo a imagem antiga por
+   pelo menos 1 visita (e o bump de versão do SW só limpa `SHELL_CACHE`).
+2. Para trocar uma foto, publicar com **nome novo/versionado**
+   (`nelore-lote-02.webp`, ou sufixo `-v2`) e apontar o pool para o novo nome.
+3. Arquivos em `/assets/*` têm hash do Vite e são `immutable`: não são afetados.
+4. Imagem remota (da fonte) não entra no cache do SW (cross-origin) e o
+   `MediaImage` cai para `/media/fallback-gado.webp` em erro de carregamento.
+
+### Observabilidade: `empty_source`
+
+Fonte que responde 200 mas não rende item nenhum (`found = 0`, sem erro e sem
+descarte) é reportada como **`partial` + `outcome=empty_source`** — nunca `ok`.
+É o sinal de seletor quebrado; o log traz `nenhum item extraído da fonte`.
+
 ### Checklist: ativar 1 fonte por vez
 
 1. `npm run ingest -- --check` — confirme adaptador, URL resolvida (env ou

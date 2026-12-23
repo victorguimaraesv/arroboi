@@ -29,6 +29,33 @@ export interface PriceHistoryRow {
   sample_size: number;
 }
 
+/**
+ * Unidade de preço esperada por categoria — espelha `priceUnitOf` em
+ * `src/lib/prices.ts`. Serve para não misturar R$/@ (boi gordo) com R$/cab. na
+ * mesma linha de `price_history` (a tabela não tem coluna de unidade).
+ */
+export function expectedPriceUnit(category: string): 'arroba' | 'cabeca' | 'dose' {
+  if (category === 'boi_gordo') return 'arroba';
+  if (category === 'semen') return 'dose';
+  return 'cabeca';
+}
+
+/**
+ * Normaliza a praça antes do upsert: UF brasileira em maiúsculas (MS, GO) e
+ * departamento paraguaio em Title Case (Amambay, Concepción). Sem isso a mesma
+ * praça vira duas séries ("Amambay" x "AMAMBAY").
+ */
+export function canonicalState(country: CountryCode, state: string): string {
+  const clean = (state ?? '').trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  if (country === 'BR') return clean.toUpperCase().slice(0, 2);
+  return clean
+    .toLowerCase()
+    .split(' ')
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : part))
+    .join(' ');
+}
+
 const slug = (value: string): string =>
   value
     .normalize('NFD')
@@ -54,20 +81,28 @@ type LotLike = Pick<
   | 'currency'
   | 'created_at'
   | 'is_active'
-> & { price_on_request?: boolean };
+> & { price_on_request?: boolean; price_unit?: string };
 
-/** Converte lotes em pontos brutos (um por lote elegível). */
+/**
+ * Converte lotes em pontos brutos (um por lote elegível).
+ * Lotes cuja unidade não é a esperada para a categoria (ex.: boi gordo vendido
+ * por cabeça dentro da série R$/@) ficam de fora: série de gráfico não pode
+ * misturar unidades.
+ */
 export function pricePointsFromLots(lots: LotLike[]): PricePointInput[] {
   const points: PricePointInput[] = [];
   for (const lot of lots) {
     if (lot.is_active === false || lot.price_on_request) continue;
     if (!Number.isFinite(lot.price) || lot.price <= 0) continue;
     if (!Number.isFinite(lot.price_brl_est) || lot.price_brl_est <= 0) continue;
+    if (lot.price_unit && lot.price_unit !== expectedPriceUnit(lot.category)) continue;
+    const state = canonicalState(lot.country_code, lot.state);
+    if (!state) continue;
     const month = monthOf(lot.created_at);
     if (!month) continue;
     points.push({
       country_code: lot.country_code,
-      state: lot.state,
+      state,
       category: lot.category,
       month,
       price: lot.price,
@@ -90,11 +125,15 @@ export function buildPriceHistoryRows(points: PricePointInput[]): PriceHistoryRo
       const first = rows[0];
       const size = rows.length;
       const avgBrl = rows.reduce((sum, row) => sum + row.price_brl, 0) / size;
-      const avgLocal = rows.reduce((sum, row) => sum + row.price, 0) / size;
-      // Moeda predominante do grupo (empate fica com a do primeiro lote).
+      // Moeda predominante do bucket (empate fica com a do primeiro lote).
       const counts = new Map<CurrencyCode, number>();
       for (const row of rows) counts.set(row.currency, (counts.get(row.currency) ?? 0) + 1);
       const currency = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? first.currency;
+      // `avg_price_local` só considera linhas da moeda predominante: média de
+      // BRL com USD no mesmo campo não significa nada. `avg_price_brl` segue
+      // usando todos os lotes (já convertidos para BRL).
+      const localRows = rows.filter((row) => row.currency === currency);
+      const avgLocal = localRows.reduce((sum, row) => sum + row.price, 0) / localRows.length;
       return {
         id: `ph_${first.country_code}_${slug(first.state)}_${first.category}_${first.month}`,
         country_code: first.country_code,

@@ -12,15 +12,8 @@ import { priceToBrl, parsePrice, normalizePriceUnit } from './currency';
 import { coordinatesFor } from './geo';
 import { cleanText, deburr, normalizeState, titleCaseCity } from './text';
 import { normalizeAgeMonths, normalizeQuantity, normalizeWeight } from './units';
-
-const DEFAULT_MEDIA = [
-  '/media/nelore-pasto-01.webp',
-  '/media/nelore-bezerros-01.webp',
-  '/media/nelore-lote-01.webp',
-  '/media/novilhas-angus-01.webp',
-  '/media/touros-brahman-01.webp',
-  '/media/confinamento-01.webp',
-];
+// Fallback de mídia determinístico (mesmas pools/hash do app: src/lib/media.ts).
+import { fallbackMediaFor } from './media';
 
 function normalizeAuctionStatus(value: string | undefined, sourceType: SourceType): AuctionStatus | null {
   const raw = deburr(value ?? '');
@@ -69,7 +62,7 @@ export function normalizeRawLot(
     }
   }
   const currency = parsedPrice.currency;
-  const priceUnit = normalizePriceUnit(raw.priceUnit);
+  let priceUnit = normalizePriceUnit(raw.priceUnit);
 
   const quantity = normalizeQuantity({ quantity: raw.quantity, text: `${raw.title} ${raw.description ?? ''}` });
   if (!quantity || quantity < 1 || quantity > 100_000) {
@@ -92,6 +85,13 @@ export function normalizeRawLot(
     text: `${raw.title} ${raw.description ?? ''}`,
     fallbackCategory: category.category,
   });
+  // Boi gordo é cotado por arroba. Se a fonte não informou "@" e o valor é de
+  // arroba (<= 1000), corrige a unidade; preço por cabeça (milhares) fica como
+  // `cabeca`. Sem isso, a série `boi_gordo` do `price_history` misturaria R$/@
+  // com R$/cab. no mesmo bucket.
+  if (priceUnit === 'cabeca' && category.category === 'boi_gordo' && price > 0 && price <= 1000) {
+    priceUnit = 'arroba';
+  }
   if (weight.weightKg < 40 || weight.weightKg > 2000) {
     return {
       drop: {
@@ -113,7 +113,16 @@ export function normalizeRawLot(
   const media =
     raw.mediaUrls?.filter(Boolean).slice(0, 4) ??
     [];
-  const fallbackMedia = DEFAULT_MEDIA[deburr(title).length % DEFAULT_MEDIA.length];
+  // Fallback determinístico (FNV-1a de source_id + id/url/título, pool por
+  // faixa de quantidade × categoria) — espelha a escolha de capa do app.
+  const fallbackMedia = fallbackMediaFor({
+    sourceId: connector,
+    externalId: raw.externalId,
+    rawUrl: raw.rawUrl,
+    title,
+    category: category.category,
+    quantity,
+  });
 
   const lot: NormalizedLot = {
     external_id: raw.externalId ?? '',

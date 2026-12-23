@@ -315,7 +315,7 @@ export class LotRepository {
     since.setMonth(since.getMonth() - months);
     const { data, error } = await this.client
       .from('lots')
-      .select('country_code,state,category,price,price_brl_est,currency,created_at,is_active,price_on_request')
+      .select('country_code,state,category,price,price_unit,price_brl_est,currency,created_at,is_active,price_on_request')
       .eq('is_active', true)
       .gte('created_at', since.toISOString())
       .limit(5000);
