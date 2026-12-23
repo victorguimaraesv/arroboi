@@ -423,3 +423,15 @@ export interface AiAnswer {
   news?: NewsItem[];
   source: 'openai' | 'local';
 }
+
+/**
+ * Visita ao perfil (`profile_views`): uma linha por (perfil, visitante) com
+ * contador e última visita. Só o dono do perfil lê essas linhas.
+ */
+export interface ProfileView {
+  profile_id: string;
+  viewer_id: string;
+  views_count: number;
+  first_viewed_at: string;
+  last_viewed_at: string;
+}

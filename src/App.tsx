@@ -12,6 +12,7 @@ import More from './pages/More';
 import LotDetail from './pages/LotDetail';
 import Messages from './pages/Messages';
 import ProfilePage from './pages/Profile';
+import PublicProfile from './pages/PublicProfile';
 import Saved from './pages/Saved';
 import Alerts from './pages/Alerts';
 import News from './pages/News';
@@ -98,6 +99,7 @@ function Shell() {
           <Route path="/mensagens" element={<Messages />} />
           <Route path="/mensagens/:id" element={<Messages />} />
           <Route path="/perfil" element={<ProfilePage />} />
+          <Route path="/perfil/:id" element={<PublicProfile />} />
           <Route path="/salvos" element={<Saved />} />
           <Route path="/alertas" element={<Alerts />} />
           <Route path="/noticias" element={<News />} />

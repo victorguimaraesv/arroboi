@@ -74,6 +74,15 @@ function parseArgs(argv: string[]): CliOptions {
  * adaptador faz o parsing, de onde vem a URL (env > baseUrl) e por que ela
  * está fora agora. Não faz requisição nem fala com o Supabase.
  */
+/** Rótulo curto e objetivo do estado de uma fonte (registry vs falta de URL). */
+function sourceStatusLabel(source: ResolvedSource): string {
+  if (source.runnable) return 'PRONTA';
+  if (source.skip === 'disabled') return 'DESATIVADA (registry)';
+  if (source.skip === 'placeholder_url') return 'BLOQUEADA (sem URL real)';
+  if (source.skip === 'requires_browser') return 'PRONTA c/ --browser';
+  return `fora: ${source.skip}`;
+}
+
 function printRegistryCheck(browser: boolean): void {
   const sources = resolveSources({ browser });
   const rows = sources.map((source) => {
@@ -84,10 +93,11 @@ function printRegistryCheck(browser: boolean): void {
       fonte: source.kind,
       adaptador: source.adapter,
       habilitada: source.enabled ? 'sim' : 'não',
+      env: source.envUrl ? (fromEnv ? 'definida' : 'ausente') : '-',
       browser: source.requiresBrowser ? 'sim' : 'não',
       grupo: source.scheduleGroup,
       url: `${fromEnv ? `env ${source.envUrl}` : 'baseUrl'} → ${source.url}`,
-      status: source.runnable ? 'PRONTA' : `fora: ${source.skip}`,
+      status: sourceStatusLabel(source),
     };
   });
   console.table(rows);
@@ -97,16 +107,31 @@ function printRegistryCheck(browser: boolean): void {
     console.log('\nProblemas no registry (corrija sources.json antes de ativar):');
     for (const problem of problems) console.log(`  - ${problem.id}: ${problem.problem}`);
   }
-  const ready = rows.filter((row) => row.status === 'PRONTA').length;
+
+  const byStatus = (skip: ResolvedSource['skip']) =>
+    sources.filter((source) => !source.runnable && source.skip === skip);
+  const ready = sources.filter((source) => source.runnable);
+  const blocked = byStatus('placeholder_url');
+  const disabled = byStatus('disabled');
+  const browserOnly = byStatus('requires_browser');
+
   console.log(
-    `\n${ready} fonte(s) pronta(s) · ${rows.length} no registry · browser=${browser ? 'sim' : 'não'}`,
+    `\n${ready.length} pronta(s) · ${blocked.length} bloqueada(s) por falta de URL real · ${disabled.length} desativada(s) no registry · ${browserOnly.length} só com --browser · ${rows.length} no registry · browser=${browser ? 'sim' : 'não'}`,
   );
-  const pending = sources.filter((source) => source.skip === 'disabled' || source.skip === 'placeholder_url');
-  if (pending.length) {
-    console.log('\nPendentes (URL/parser real):');
-    for (const source of pending) {
-      console.log(`  - ${source.id}: ${source.envUrl ?? '(sem envUrl)'} · ${source.pending ?? ''}`);
+
+  if (blocked.length) {
+    console.log('\nBLOQUEADAS — habilitadas/pedidas, mas sem URL real (defina a env):');
+    for (const source of blocked) console.log(`  - ${source.id}: ${source.skipDetail}`);
+  }
+  if (disabled.length) {
+    console.log('\nDESATIVADAS no registry (enabled: false) — ligam ao definir a env:');
+    for (const source of disabled) {
+      console.log(`  - ${source.id}: ${source.envUrl ?? '(sem envUrl)'}${source.pending ? ` · ${source.pending}` : ''}`);
     }
+  }
+  if (browserOnly.length) {
+    console.log('\nSPA/JS — precisam de --browser (Playwright):');
+    for (const source of browserOnly) console.log(`  - ${source.id}: ${source.skipDetail}`);
   }
 }
 
@@ -174,9 +199,10 @@ async function main(): Promise<void> {
     country: options.country,
     group: options.group,
     browser: options.browser,
-    // Fonte desabilitada só entra quando pedida por id + offline (teste com
-    // snapshot local). Online nunca: o guard de URL placeholder continua valendo.
-    includeDisabled: options.includeDisabled || (explicit && options.offline),
+    // Fonte desabilitada entra quando pedida por id (`--connector=<id>`): o
+    // operador pediu explicitamente. Online o guard de URL placeholder continua
+    // valendo — sem URL real o motivo vira "bloqueada: falta URL real".
+    includeDisabled: options.includeDisabled || explicit,
     offline: options.offline,
     ids: explicit ? resolveSourceIds(options.connectors) : undefined,
   });

@@ -21,6 +21,9 @@
    **Perfil — raças em destaque:** aplique também `database/migrations/20261224_perfil_racas.sql`
    (`profiles.breeds text[]`). O app reenvia o upsert sem a coluna caso ela não exista, então nada
    quebra sem a migration — o campo só não sincroniza.
+   **Visitas ao perfil:** `database/migrations/20261225_profile_views.sql` (tabela
+   `profile_views` + RPC `increment_profile_view`; só o dono lê quem o visitou).
+   Sem ela o card “Quem viu meu perfil” mostra estado vazio — nada quebra.
 7. **Obrigatório — feed público:** aplique `database/migrations/20261223_grants_feed_publico.sql`.
    O `schema.sql` só concedia `grant execute` nas funções; sem `grant select/insert/update/delete`
    nas tabelas o PostgREST responde `42501 permission denied for table …` (HTTP 401) **antes** de

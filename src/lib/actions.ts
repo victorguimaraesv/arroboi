@@ -16,11 +16,13 @@ import type {
   LotComment,
   Message,
   Profile,
+  ProfileView,
 } from '../types';
 import { store, type NewLotInput, type NewPostInput, type ThemeMode } from './store';
 import { runRemote, supabase } from './supabase';
 import { toBrl } from './format';
 import { normalizeWhatsApp } from './commercial';
+import { markCountedThisSession, shouldCountView } from './profileViews';
 import {
   groupCategoryLabel,
   handleInUse,
@@ -1127,4 +1129,31 @@ export function disconnectProfile(targetId: string): ActionResult {
     });
   }
   return { ok: true };
+}
+
+/** Visitas ao meu perfil (linhas de `profile_views` já decoradas na UI). */
+export function myProfileViews(): ProfileView[] {
+  return store.state.profileViews;
+}
+
+/**
+ * Registra uma visita ao perfil de outra pessoa (`profile_views`).
+ *
+ * Regras (todas no cliente E no banco):
+ *  - anônimo: não conta nada — a leitura pública continua funcionando;
+ *  - dono visitando o próprio perfil: não conta;
+ *  - uma vez por sessão do navegador (`sessionStorage`), então recarregar a
+ *    página não infla o contador;
+ *  - o incremento é atômico na RPC `increment_profile_view`, onde o visitante
+ *    sai de `auth.uid()` (o cliente não escolhe quem é o visitante).
+ */
+export async function recordProfileView(profileId: string): Promise<boolean> {
+  const viewerId = store.state.authUserId;
+  if (!profileId || !shouldCountView({ viewerId, profileId })) return false;
+  markCountedThisSession(profileId);
+  if (!supabase) return false;
+  const { error } = await supabase.rpc('increment_profile_view', {
+    p_profile_id: profileId,
+  });
+  return !error;
 }

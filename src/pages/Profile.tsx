@@ -7,6 +7,8 @@ import { Avatar } from '../components/PriceSparkline';
 import { LegalNotice } from '../components/LegalNotice';
 import { MediaImage } from '../components/MediaImage';
 import { ConnectionsSheet } from '../components/ConnectionsSheet';
+import { ProfileViewsSheet } from '../components/ProfileViewsSheet';
+import { totalProfileViews } from '../lib/profileViews';
 import { ImageCropSheet, type CropKind } from '../components/ImageCropSheet';
 import {
   deleteLot,
@@ -50,6 +52,7 @@ import {
   AlertIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  EyeIcon,
   HeartIcon,
   ImageIcon,
   MoonIcon,
@@ -107,6 +110,8 @@ export default function ProfilePage() {
   const [whatsappError, setWhatsappError] = useState('');
   const [busy, setBusy] = useState(false);
   const [connectionsOpen, setConnectionsOpen] = useState(false);
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const profileViewsTotal = totalProfileViews(state.profileViews);
   const [crop, setCrop] = useState<{ file: File; kind: CropKind } | null>(null);
   const avatarInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
@@ -515,6 +520,29 @@ export default function ProfilePage() {
             </p>
           </div>
         </section>
+
+        {/* Visitas ao perfil: números reais de `profile_views` (estado vazio honesto). */}
+        <button
+          type="button"
+          onClick={() => setViewsOpen(true)}
+          className="card mt-3 flex w-full items-center gap-2.5 p-3 text-left"
+          aria-label="Quem viu meu perfil"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line">
+            <EyeIcon size={15} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] font-semibold">Quem viu meu perfil</span>
+            <span className="block text-[10px] text-muted">
+              {profileViewsTotal
+                ? `${profileViewsTotal} ${profileViewsTotal === 1 ? 'visita' : 'visitas'} · ${
+                    state.profileViews.length
+                  } ${state.profileViews.length === 1 ? 'pessoa' : 'pessoas'}`
+                : 'Nenhuma visita registrada ainda'}
+            </span>
+          </span>
+          <ChevronRightIcon size={14} className="text-muted" />
+        </button>
 
         {/* 2. Identidade profissional: capa/foto ficam no topo; aqui ficam os campos. */}
         <section className="card mt-3 space-y-2.5 p-3">
@@ -1412,6 +1440,7 @@ export default function ProfilePage() {
         suggestions={suggestions}
         onToast={(message) => toast.show(message)}
       />
+      <ProfileViewsSheet open={viewsOpen} onClose={() => setViewsOpen(false)} />
       <ImageCropSheet
         open={Boolean(crop)}
         file={crop?.file ?? null}

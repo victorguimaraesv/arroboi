@@ -221,6 +221,21 @@ validações** e pelo **mesmo bloqueio de placeholder** — um manifesto com
 `example.com` continua `fora: placeholder_url`, e entradas inválidas aparecem em
 “Problemas no registry”. Use só com URLs reais e autorizadas.
 
+- Um manifesto com o **mesmo `id`** de uma fonte do repo **substitui** aquela
+  entrada (é o jeito de ligar `enabled: true` sem editar o `sources.json`) — e
+  continua sujeito ao bloqueio de placeholder.
+- O CLI carrega `ingestion/.env` automaticamente (se existir), sem sobrescrever
+  variáveis já definidas no ambiente. Em CI (sem `.env`) valem só as envs do
+  workflow.
+- `--check` separa **BLOQUEADA (sem URL real)** de **DESATIVADA (registry)**:
+
+  | status | significado |
+  | --- | --- |
+  | `PRONTA` | tem URL real (env ou `baseUrl`), adaptador e está habilitada |
+  | `BLOQUEADA (sem URL real)` | habilitada/pedida, mas a URL ainda é placeholder |
+  | `DESATIVADA (registry)` | `enabled: false` e nenhuma env com URL real foi definida |
+  | `PRONTA c/ --browser` | SPA: só roda com `--browser` (Playwright) |
+
 ### `price_history`: consolidação mensal
 
 `LotRepository.syncPriceHistory()` agrega os lotes ativos dos últimos 12 meses

@@ -17,6 +17,7 @@ import type {
   Message,
   PricePoint,
   Profile,
+  ProfileView,
   SellerPost,
   SourceType,
 } from '../types';
@@ -181,6 +182,8 @@ export interface AppState {
   /** Origem do histórico de preços (real do Postgres vs série de referência). */
   priceSource: PriceHistorySource;
   alerts: Alert[];
+  /** Visitas ao meu perfil (`profile_views`): só as linhas onde sou o dono. */
+  profileViews: ProfileView[];
   notifications: AppNotification[];
   /** Conexões (amigos) por perfil: `profileId -> [ids conectados]`. */
   connections: Record<string, string[]>;
@@ -218,6 +221,7 @@ export interface Persisted {
   conversations: Conversation[];
   messages: Record<string, Message[]>;
   alerts: Alert[];
+  profileViews?: ProfileView[];
   notifications: AppNotification[];
   connections: Record<string, string[]>;
   groups: CommunityGroup[];
@@ -257,6 +261,7 @@ function baseState(): AppState {
     priceHistory: SEED_PRICE_HISTORY,
     priceSource: 'referencia',
     alerts: SEED_ALERTS,
+    profileViews: [],
     notifications: SEED_NOTIFICATIONS,
     connections: {},
     groups: [],
@@ -343,6 +348,7 @@ class ArroboiStore {
       conversations: persisted.conversations ?? base.conversations,
       messages: { ...base.messages, ...(persisted.messages ?? {}) },
       alerts: persisted.alerts ?? base.alerts,
+      profileViews: persisted.profileViews ?? [],
       notifications: applyNotificationState(persisted.notifications ?? base.notifications, {
         notificationsClearedAt: persisted.notificationsClearedAt ?? null,
         notificationsReadIds: persisted.notificationsReadIds ?? [],
@@ -404,6 +410,7 @@ class ArroboiStore {
       conversations: s.conversations,
       messages: s.messages,
       alerts: s.alerts,
+      profileViews: s.profileViews.slice(0, 200),
       notifications: s.notifications,
       connections: s.connections,
       groups: s.groups,
@@ -567,9 +574,10 @@ class ArroboiStore {
       let liked: Record<string, boolean> = this.state.liked;
       let alerts = this.state.alerts;
       let notifications = this.state.notifications;
+      let profileViews = this.state.profileViews;
 
       if (authId) {
-        const [likesRes, convsRes, alertsRes, notificationsRes] = await Promise.all([
+        const [likesRes, convsRes, alertsRes, notificationsRes, viewsRes] = await Promise.all([
           client.from('lot_likes').select('lot_id').eq('profile_id', authId),
           client
             .from('conversations')
@@ -589,6 +597,13 @@ class ArroboiStore {
             .eq('profile_id', authId)
             .order('created_at', { ascending: false })
             .limit(100),
+          // Visitas ao meu perfil (RLS deixa o dono ler só as próprias linhas).
+          client
+            .from('profile_views')
+            .select('*')
+            .eq('profile_id', authId)
+            .order('last_viewed_at', { ascending: false })
+            .limit(200),
         ]);
         if (!alertsRes.error) {
           alerts = (alertsRes.data as unknown as Alert[] | null) ?? [];
@@ -598,6 +613,11 @@ class ArroboiStore {
             (notificationsRes.data as unknown as AppNotification[] | null) ?? [],
             this.state,
           );
+        }
+        // `profile_views` pode ainda não existir (migration não aplicada): erro é
+        // ignorado e a lista local continua — nada quebra no perfil.
+        if (!viewsRes.error) {
+          profileViews = (viewsRes.data as unknown as ProfileView[] | null) ?? [];
         }
         convsOk = !convsRes.error;
         likesOk = !likesRes.error;
@@ -727,6 +747,7 @@ class ArroboiStore {
           // certo (falha de rede não pode sumir com a conversa do lote).
           comments: commentsRes.error ? this.state.comments : groupedComments,
           alerts,
+          profileViews,
           notifications,
           connections,
           groups,

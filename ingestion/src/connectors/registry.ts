@@ -113,7 +113,6 @@ export function loadRegistry(): Registry {
   const raw = (sourcesFile as { sources?: unknown }).sources;
   const list = Array.isArray(raw) ? (raw as SourceSpec[]) : [];
   const problems: RegistryProblem[] = [];
-  const seen = new Set<string>();
   const valid: SourceSpec[] = [];
 
   // Manifesto externo opcional (ARROBOI_SOURCES_MANIFEST=/caminho/extra.json):
@@ -135,11 +134,9 @@ export function loadRegistry(): Registry {
     }
   }
 
-  for (const spec of [...list, ...(external as SourceSpec[])]) {
-    const id = String(spec?.id ?? '(sem id)');
+  const validate = (spec: SourceSpec): string[] => {
     const notes: string[] = [];
     if (!spec?.id) notes.push('sem id');
-    if (seen.has(id)) notes.push('id duplicado');
     if (spec?.country !== 'BR' && spec?.country !== 'PY') {
       notes.push(`country inválido (${spec?.country})`);
     }
@@ -150,14 +147,41 @@ export function loadRegistry(): Registry {
     if (!spec?.baseUrl) notes.push('sem baseUrl');
     if (typeof spec?.requiresBrowser !== 'boolean') notes.push('requiresBrowser ausente');
     if (typeof spec?.enabled !== 'boolean') notes.push('enabled ausente');
+    return notes;
+  };
 
-    if (notes.length) {
-      problems.push({ id, problem: notes.join('; ') });
-      continue;
+  const index = new Map<string, number>();
+  const origin = new Map<string, 'repo' | 'manifest'>();
+
+  const ingest = (specs: unknown[], source: 'repo' | 'manifest') => {
+    for (const spec of specs as SourceSpec[]) {
+      const id = String(spec?.id ?? '(sem id)');
+      const notes = validate(spec);
+      if (notes.length) {
+        problems.push({ id, problem: notes.join('; ') });
+        continue;
+      }
+      const existing = index.get(id);
+      // Manifesto com o mesmo `id` do repo SOBRESCREVE a entrada do repo (é assim
+      // que se liga uma fonte sem editar o sources.json) — e continua passando
+      // pelo bloqueio de placeholder. Duplicar dentro da mesma origem é erro.
+      if (existing !== undefined && origin.get(id) === source) {
+        problems.push({ id, problem: 'id duplicado' });
+        continue;
+      }
+      if (existing !== undefined) {
+        valid[existing] = spec;
+        origin.set(id, source);
+        continue;
+      }
+      index.set(id, valid.length);
+      origin.set(id, source);
+      valid.push(spec);
     }
-    seen.add(id);
-    valid.push(spec);
-  }
+  };
+
+  ingest(list, 'repo');
+  ingest(external, 'manifest');
 
   return { sources: valid, problems };
 }
@@ -194,11 +218,18 @@ export function resolveSources(
       skip = 'adapter_missing';
       skipDetail = `adaptador "${spec.adapter}" não implementado`;
     } else if (!wants) {
+      // Diferente de "bloqueada": aqui a fonte está DESATIVADA no registry
+      // (`enabled: false`) e ninguém pediu por ela — não é falta de URL.
       skip = 'disabled';
-      skipDetail = spec.pending ?? 'fonte pendente (enabled: false)';
+      skipDetail = spec.envUrl
+        ? `desativada no registry (enabled: false) — ligue com ${spec.envUrl}=<URL real>${spec.pending ? ` · ${spec.pending}` : ''}`
+        : `desativada no registry (enabled: false)${spec.pending ? ` · ${spec.pending}` : ''}`;
     } else if (placeholderUrl && !offline) {
+      // Aqui sim: a fonte está habilitada/pedida, mas BLOQUEADA por falta de URL real.
       skip = 'placeholder_url';
-      skipDetail = `URL placeholder (${url}) — defina ${spec.envUrl ?? 'baseUrl'} com a URL real`;
+      skipDetail = envValue
+        ? `bloqueada: a URL de ${spec.envUrl} também é placeholder (${url})`
+        : `bloqueada: falta URL real — ${spec.envUrl ?? 'baseUrl'} não definida (baseUrl é placeholder: ${url})`;
     } else if (spec.requiresBrowser && !browser && !offline) {
       skip = 'requires_browser';
       skipDetail = 'SPA/JS: rode com --browser (ARROBOI_BROWSER=1) para instalar o Playwright';
