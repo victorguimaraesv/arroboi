@@ -128,9 +128,20 @@ export interface FeedDiagnostics {
   runs: QueryStatus;
   /** `remoto` = feed veio do Postgres; `local` = sem Supabase (offline) ou hidratação falhou. */
   feedSource: 'remoto' | 'local';
+  /** Origem do histórico de preços exibido nos gráficos. */
+  priceSource: PriceHistorySource;
   /** Resumo legível da causa. Vazio quando está tudo certo e há lotes. */
   message: string;
 }
+
+/**
+ * De onde vem a série de preços dos gráficos:
+ *  - `remoto`: linhas reais de `public.price_history` (Supabase);
+ *  - `referencia`: série de demonstração/referência embutida no app
+ *    (`SEED_PRICE_HISTORY`) — usada só enquanto a tabela está vazia.
+ * A UI precisa rotular os dois casos de forma diferente.
+ */
+export type PriceHistorySource = 'remoto' | 'referencia';
 
 const okStatus = (rows: number): QueryStatus => ({ ok: true, rows, error: null });
 const emptyStatus = (error: string | null = null): QueryStatus => ({
@@ -151,6 +162,7 @@ export function emptyDiagnostics(): FeedDiagnostics {
     banners: emptyStatus(),
     runs: emptyStatus(),
     feedSource: 'local',
+    priceSource: 'referencia',
     message: '',
   };
 }
@@ -166,6 +178,8 @@ export interface AppState {
   messages: Record<string, Message[]>;
   banners: AdBanner[];
   priceHistory: PricePoint[];
+  /** Origem do histórico de preços (real do Postgres vs série de referência). */
+  priceSource: PriceHistorySource;
   alerts: Alert[];
   notifications: AppNotification[];
   /** Conexões (amigos) por perfil: `profileId -> [ids conectados]`. */
@@ -241,6 +255,7 @@ function baseState(): AppState {
     messages: SEED_MESSAGES,
     banners: SEED_BANNERS,
     priceHistory: SEED_PRICE_HISTORY,
+    priceSource: 'referencia',
     alerts: SEED_ALERTS,
     notifications: SEED_NOTIFICATIONS,
     connections: {},
@@ -685,9 +700,12 @@ class ArroboiStore {
       }
       if (!diag.lots.error && diag.lots.rows === 0) {
         problems.push(
-          'lotes: consulta OK, mas public.lots está vazia para o role atual (is_active = true) — rode a ingestão com DRY_RUN=false e SUPABASE_SERVICE_ROLE_KEY',
+          'lotes: consulta OK (0 linhas) — NÃO é RLS/GRANT nem erro de API; public.lots está vazia. ' +
+            'Nenhuma fonte de ingestão está habilitada (ingestion/sources.json: todas com enabled:false e URL placeholder) ' +
+            'ou a ingestão nunca rodou com --write (SUPABASE_SERVICE_ROLE_KEY). Confira com `npm run ingest -- --check`.',
         );
       }
+      diag.priceSource = diag.prices.error || diag.prices.rows === 0 ? 'referencia' : 'remoto';
       diag.at = new Date().toISOString();
       diag.feedSource = 'remoto';
       diag.message = problems.join(' • ');
@@ -727,6 +745,7 @@ class ArroboiStore {
             priceRes.error ? null : (priceRes.data as unknown as PricePoint[] | null),
             this.state.priceHistory,
           ),
+          priceSource: diag.priceSource,
           diagnostics: diag,
           hydrated: true,
           remote: true,

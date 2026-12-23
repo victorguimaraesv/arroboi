@@ -449,6 +449,12 @@ function FeedDiagnosticsPanel({
         </p>
       ) : null}
 
+      <p className="mt-1.5 text-[9px] leading-relaxed text-faint">
+        Gráficos de preço: {diagnostics.priceSource === 'remoto'
+          ? 'histórico real (price_history)'
+          : 'série de referência (demo) — price_history vazia'}.
+      </p>
+
       <button
         type="button"
         onClick={() => {

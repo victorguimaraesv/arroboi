@@ -3,12 +3,16 @@ import type { CountryCode, LotCategory, PricePoint } from '../types';
 import { PriceSparkline } from './PriceSparkline';
 import { SegmentedTabs } from './SegmentedTabs';
 import { formatMoney, formatNumber } from '../lib/format';
+import type { PriceHistorySource } from '../lib/store';
 import {
   PRICE_PERIODS,
+  PRICE_UNIT_LABEL,
   buildCategorySeries,
   monthLabel,
+  priceUnitOf,
   referenceCategoryFor,
   summarizeSeries,
+  usdFromBrl,
   type PricePeriod,
 } from '../lib/prices';
 import { CATEGORY_LABEL } from '../data/categories';
@@ -26,11 +30,14 @@ export function PriceChartPanel({
   category,
   lotRegion,
   compact = false,
+  source = 'referencia',
 }: {
   history: PricePoint[];
   category: LotCategory;
   lotRegion: CountryCode;
   compact?: boolean;
+  /** `remoto` = histórico real do Supabase; `referencia` = série demo embutida. */
+  source?: PriceHistorySource;
 }) {
   const [period, setPeriod] = useState<PricePeriod>('12m');
   const [region, setRegion] = useState<CountryCode>(lotRegion);
@@ -61,6 +68,8 @@ export function PriceChartPanel({
     summary && otherSummary && summary.averageBrl > 0
       ? ((otherSummary.averageBrl - summary.averageBrl) / summary.averageBrl) * 100
       : null;
+  const unit = priceUnitOf(reference.category);
+  const isReal = source === 'remoto';
 
   return (
     <div>
@@ -93,10 +102,17 @@ export function PriceChartPanel({
             />
             <div className="mt-1.5 grid grid-cols-2 gap-1.5">
               <div className="rounded-lg border border-line px-2 py-1.5">
-                <p className="label">Média {REGION_LABEL[region]}</p>
+                <p className="label">
+                  Média {REGION_LABEL[region]} ({PRICE_UNIT_LABEL[unit]})
+                </p>
                 <p className="text-[12px] font-semibold">
                   {formatMoney(summary.averageBrl, 'BRL')}
                 </p>
+                {unit === 'arroba' ? (
+                  <p className="text-[8.5px] text-faint">
+                    ≈ US$ {usdFromBrl(summary.averageBrl).toFixed(2)}/@ (câmbio ref.)
+                  </p>
+                ) : null}
                 <p className="text-[9px] text-faint">
                   {summary.months} meses • {monthLabel(summary.firstMonth)}–
                   {monthLabel(summary.lastMonth)}
@@ -129,7 +145,9 @@ export function PriceChartPanel({
               CATEGORY_LABEL[category] ?? 'esta categoria'
             }). `
           : ''}
-        Histórico mensal do preço médio por cabeça nos anúncios do Arroboi
+        {isReal ? 'Histórico real (price_history)' : 'Série de referência (demo)'} — média mensal
+        {unit === 'arroba' ? ' da arroba' : unit === 'dose' ? ' da dose' : ' por cabeça'} nos anúncios
+        do Arroboi
         {summary ? ` (${formatNumber(summary.sample)} no período)` : ''}. Pontilhado: média{' '}
         {REGION_LABEL[other]}. Não é cotação oficial nem preço em tempo real.
       </p>

@@ -27,6 +27,69 @@ export const PRICE_REGIONS: { key: PriceRegion; label: string }[] = [
   { key: 'PY', label: 'Paraguai' },
 ];
 
+/**
+ * Blocos de mercado do painel de cotações. Cada bloco agrupa categorias de
+ * `price_history`; a série continua extensível — incluir uma categoria nova
+ * aqui já a coloca no seletor do painel.
+ */
+export type MarketGroupKey = 'corte' | 'leiteira' | 'matrizes' | 'genetica';
+
+export interface MarketGroup {
+  key: MarketGroupKey;
+  label: string;
+  hint: string;
+  categories: LotCategory[];
+}
+
+export const MARKET_GROUPS: MarketGroup[] = [
+  {
+    key: 'corte',
+    label: 'Gado de corte',
+    hint: 'Arroba (R$/@) no Brasil e referência em US$/@ no Paraguai',
+    categories: ['boi_gordo', 'novilho', 'desmama', 'bezerro', 'confinamento', 'pequeno_lote'],
+  },
+  {
+    key: 'leiteira',
+    label: 'Leiteira',
+    hint: 'Vaca/novilha leiteira (valor por cabeça)',
+    categories: ['leite'],
+  },
+  {
+    key: 'matrizes',
+    label: 'Matrizes',
+    hint: 'Matrizes e recria',
+    categories: ['matriz', 'novilha', 'vaca_invernada'],
+  },
+  {
+    key: 'genetica',
+    label: 'Genética & Reprodução',
+    hint: 'Sêmen (R$/dose) vs reprodutor/touro (R$/cab.)',
+    categories: ['semen', 'touro', 'touro_po'],
+  },
+];
+
+/** Unidade de um ponto de `price_history`, derivada da categoria. */
+export type PriceUnit = 'arroba' | 'cabeca' | 'dose';
+
+export const PRICE_UNIT_LABEL: Record<PriceUnit, string> = {
+  arroba: 'R$/@',
+  cabeca: 'R$/cab.',
+  dose: 'R$/dose',
+};
+
+export function priceUnitOf(category: LotCategory): PriceUnit {
+  if (category === 'boi_gordo') return 'arroba';
+  if (category === 'semen') return 'dose';
+  return 'cabeca';
+}
+
+/** Câmbio de referência usado só para converter o eixo em US$ (não é cotação). */
+export const USD_BRL_REFERENCE = 5.45;
+
+export function usdFromBrl(valueBrl: number): number {
+  return Math.round((valueBrl / USD_BRL_REFERENCE) * 100) / 100;
+}
+
 export function monthsFor(period: PricePeriod): number {
   return PRICE_PERIODS.find((item) => item.key === period)?.months ?? 12;
 }
@@ -109,6 +172,34 @@ export function buildPriceSeries(
       return b.sample - a.sample;
     })
     .slice(0, limit);
+}
+
+/** Grupo de mercado de uma categoria (null quando ela não está em nenhum bloco). */
+export function marketGroupOf(category: LotCategory): MarketGroupKey | null {
+  const group = MARKET_GROUPS.find((item) => item.categories.includes(category));
+  return group?.key ?? null;
+}
+
+/**
+ * Séries de um bloco de mercado (corte, leiteira, matrizes, genética).
+ * Reaproveita `buildPriceSeries`: mesma ordenação, mesmo corte mínimo de 2 meses.
+ */
+export function buildMarketSeries(
+  history: PricePoint[],
+  location: LocationFilter,
+  group: MarketGroupKey,
+  limit = 6,
+  region: PriceRegion = 'ALL',
+): PriceSeries[] {
+  const categories = new Set(
+    MARKET_GROUPS.find((item) => item.key === group)?.categories ?? [],
+  );
+  return buildPriceSeries(
+    history.filter((point) => categories.has(point.category)),
+    location,
+    limit,
+    region,
+  );
 }
 
 /**

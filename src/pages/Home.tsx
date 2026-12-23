@@ -253,7 +253,12 @@ export default function Home() {
             }
             if (block.kind === 'price') {
               return (
-                <PriceBoard key={`price-${index}`} history={state.priceHistory} location={state.location} />
+                <PriceBoard
+                  key={`price-${index}`}
+                  history={state.priceHistory}
+                  location={state.location}
+                  source={state.priceSource}
+                />
               );
             }
             if (block.kind === 'genetic') {

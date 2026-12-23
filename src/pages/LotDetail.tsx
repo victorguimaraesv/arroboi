@@ -417,6 +417,7 @@ export default function LotDetail() {
               history={state.priceHistory}
               category={lot.category}
               lotRegion={lot.country_code}
+              source={state.priceSource}
             />
           </div>
         </section>

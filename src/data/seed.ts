@@ -315,13 +315,22 @@ const PRICE_SERIES: {
   currency: PricePoint['currency'];
   base: number;
 }[] = [
+  // ---- Gado de corte -------------------------------------------------------
   { country_code: 'BR', state: 'MS', category: 'desmama', currency: 'BRL', base: 2380 },
+  // boi_gordo em R$/@ (a UI rotula a unidade pela categoria — ver lib/prices.ts).
   { country_code: 'BR', state: 'MS', category: 'boi_gordo', currency: 'BRL', base: 328 },
   { country_code: 'BR', state: 'MS', category: 'novilha', currency: 'BRL', base: 3650 },
   { country_code: 'BR', state: 'MT', category: 'bezerro', currency: 'BRL', base: 2250 },
   { country_code: 'PY', state: 'Amambay', category: 'novilho', currency: 'USD', base: 505 },
   { country_code: 'PY', state: 'Concepción', category: 'confinamento', currency: 'USD', base: 665 },
   { country_code: 'PY', state: 'Boquerón', category: 'vaca_invernada', currency: 'USD', base: 420 },
+  // ---- Leiteira (referência: vaca leiteira, R$/cabeça) ---------------------
+  { country_code: 'BR', state: 'MS', category: 'leite', currency: 'BRL', base: 6400 },
+  // ---- Matrizes / recria (referência: matriz, R$/cabeça) -------------------
+  { country_code: 'BR', state: 'MS', category: 'matriz', currency: 'BRL', base: 4200 },
+  // ---- Genética e reprodução (referência: reprodutor R$/cab, sêmen R$/dose) -
+  { country_code: 'BR', state: 'MS', category: 'touro', currency: 'BRL', base: 9800 },
+  { country_code: 'BR', state: 'MS', category: 'semen', currency: 'BRL', base: 42 },
 ];
 
 export const SEED_PRICE_HISTORY: PricePoint[] = PRICE_SERIES.flatMap((series, si) =>
