@@ -323,7 +323,9 @@ export default function Home() {
           </div>
         ) : null}
 
-        {feed.length ? <CommercialSlots /> : null}
+        {/* Vitrine de publicidade: inventário da casa (src/data/sponsors.ts), não depende
+            de haver lote no ar — esconder quando o catálogo está vazio sumia com o bloco. */}
+        <CommercialSlots />
 
         <div className="mt-4 space-y-2 pb-2">
           <p className="text-[9.5px] uppercase tracking-wider text-faint">

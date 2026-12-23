@@ -398,29 +398,31 @@ export default function ProfilePage() {
           />
 
           <div className="px-3 pb-2.5">
-            <div className="flex items-end gap-2">
-              {/* Avatar circular clicável sobreposto ao banner (sem botão "Foto" por cima). */}
+            <div className="flex items-end gap-2.5">
+              {/* Avatar circular clicável sobreposto ao banner (sem botão "Foto" por cima).
+                  `relative z-10` é obrigatório: o banner é um botão com `position: relative`,
+                  então sem z-index ele pintava por cima e cortava o topo do círculo. */}
               <button
                 type="button"
                 onClick={() => avatarInput.current?.click()}
                 aria-label="Trocar foto de perfil"
                 title="Trocar foto de perfil"
-                className="-mt-7 shrink-0 overflow-hidden rounded-full border-2 border-app bg-app active:scale-[0.98]"
+                className="relative z-10 -mt-8 shrink-0 overflow-hidden rounded-full border-2 border-app bg-app shadow-none active:scale-[0.98]"
               >
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
                     alt="Foto de perfil"
-                    className="h-[62px] w-[62px] rounded-full object-cover"
+                    className="h-16 w-16 rounded-full object-cover"
                     style={{ objectFit: 'cover' }}
                   />
                 ) : (
-                  <Avatar name={displayName} size={62} />
+                  <Avatar name={displayName} size={64} />
                 )}
               </button>
-              <div className="min-w-0 flex-1 pb-0.5">
+              <div className="min-w-0 flex-1 pb-1 pl-0.5">
                 <p className="truncate text-[14px] font-semibold leading-tight">{displayName}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted">
+                <p className="mt-1 flex items-center gap-1 text-[10px] text-muted">
                   <span className="min-w-0 truncate">{handleLabel}</span>
                   <span
                     className="shrink-0 rounded border border-line-strong px-1 py-[1px] text-[8px] font-semibold tracking-wide text-ink"
@@ -440,7 +442,7 @@ export default function ProfilePage() {
               />
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-1">
+            <div className="mt-2.5 flex flex-wrap items-center gap-1">
               {professionBadges.length ? (
                 professionBadges.map((profession, index) => (
                   <span
