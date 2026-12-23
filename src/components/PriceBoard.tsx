@@ -9,9 +9,8 @@ import {
   MARKET_GROUPS,
   PRICE_PERIODS,
   PRICE_REGIONS,
-  PRICE_UNIT_LABEL,
   buildMarketSeries,
-  monthLabel,
+  priceLockLabel,
   priceUnitOf,
   summarizeSeries,
   usdFromBrl,
@@ -60,6 +59,24 @@ export function PriceBoard({
   const summary = active ? summarizeSeries(active, period) : null;
   const unit = active ? priceUnitOf(active.category) : 'cabeca';
   const isReal = source === 'remoto';
+  const unitShort = unit === 'arroba' ? '@' : unit === 'dose' ? 'dose' : 'cab.';
+  const currency = summary?.currency ?? 'BRL';
+  const lock = priceLockLabel(currency, unit);
+  // Série em moeda estrangeira é lida na moeda da praça; a curva acompanha a mesma base.
+  const basis = currency === 'BRL' ? 'brl' : 'local';
+  const shownAverage = summary
+    ? currency === 'BRL'
+      ? summary.averageBrl
+      : summary.averageLocal
+    : 0;
+  const shownMin = summary ? (currency === 'BRL' ? summary.minBrl : summary.minLocal) : 0;
+  const shownMax = summary ? (currency === 'BRL' ? summary.maxBrl : summary.maxLocal) : 0;
+  const shownPrevious = summary
+    ? currency === 'BRL'
+      ? summary.previousAverageBrl
+      : summary.previousAverageLocal
+    : null;
+  const periodLabel = PRICE_PERIODS.find((item) => item.key === period)?.label ?? '';
 
   return (
     <section id="cotacoes" className="card mt-3 scroll-mt-3 p-3" aria-label="Cotações da pecuária">
@@ -138,38 +155,91 @@ export function PriceBoard({
             ))}
           </div>
 
-          <div className="mt-1.5">
-            <PriceSparkline points={summary.points} average={summary.averageBrl} />
+          <div className="mt-1.5 flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold">Preço médio da praça</p>
+              <p className="mt-0.5 text-[8.5px] uppercase tracking-wide text-faint">
+                Últimos {summary.months} meses · {summary.firstMonth}–{summary.lastMonth}
+              </p>
+            </div>
+            {/* Trava de unidade × moeda: a série só pode ser lida nesta combinação. */}
+            <span
+              className="shrink-0 rounded-full border border-line px-1.5 py-[1px] text-[8.5px] font-semibold uppercase tracking-wide text-muted"
+              title="Unidade e moeda desta série — séries incompatíveis não são misturadas"
+            >
+              {lock}
+            </span>
           </div>
 
-          <div className="mt-1 grid grid-cols-3 gap-1.5">
+          <div className="mt-1">
+            <PriceSparkline
+              points={summary.points}
+              average={shownAverage}
+              unitLabel={unitShort}
+              currency={currency}
+              basis={basis}
+            />
+          </div>
+
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
             <div className="rounded-lg border border-line px-2 py-1.5">
               <p className="label">
-                Média {PRICE_PERIODS.find((p) => p.key === period)?.label} ({PRICE_UNIT_LABEL[unit]})
+                Média {periodLabel} ({lock})
               </p>
-              <p className="text-[11.5px] font-semibold">{formatMoney(summary.averageBrl, 'BRL')}</p>
-              {unit === 'arroba' ? (
+              <p className="text-[11.5px] font-semibold">
+                {formatMoney(shownAverage, currency)}
+              </p>
+              {summary.currency !== 'BRL' ? (
+                <p className="text-[8.5px] text-faint">
+                  ≈ {formatMoney(summary.averageBrl, 'BRL')} (convertido)
+                </p>
+              ) : unit === 'arroba' ? (
                 <p className="text-[8.5px] text-faint">
                   ≈ US$ {usdFromBrl(summary.averageBrl).toFixed(2)}/@ (câmbio ref. 5,45)
                 </p>
               ) : null}
             </div>
+
             <div className="rounded-lg border border-line px-2 py-1.5">
-              <p className="label">Variação</p>
+              <p className="label">vs. período anterior</p>
               <p className="text-[11.5px] font-semibold">
-                {summary.deltaPercent > 0 ? '+' : ''}
+                {summary.deltaVsPreviousPercent === null
+                  ? '—'
+                  : `${summary.deltaVsPreviousPercent > 0 ? '+' : ''}${summary.deltaVsPreviousPercent.toFixed(1)}%`}
+              </p>
+              <p className="text-[8.5px] text-faint">
+                {summary.deltaVsPreviousPercent === null
+                  ? 'sem base anterior'
+                  : `média anterior ${formatMoney(shownPrevious ?? 0, currency)}`}
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-line px-2 py-1.5">
+              <p className="label">Faixa (mín–máx) ({lock})</p>
+              <p className="text-[11px] font-semibold">
+                {formatMoney(shownMin, currency)} – {formatMoney(shownMax, currency)}
+              </p>
+              <p className="text-[8.5px] text-faint">
+                variação no período {summary.deltaPercent > 0 ? '+' : ''}
                 {summary.deltaPercent.toFixed(1)}%
               </p>
             </div>
+
             <div className="rounded-lg border border-line px-2 py-1.5">
               <p className="label">Amostra</p>
-              <p className="text-[11.5px] font-semibold">{formatNumber(summary.sample)}</p>
+              <p className="text-[11.5px] font-semibold">
+                {formatNumber(summary.sample)} {summary.sample === 1 ? 'lote' : 'lotes'}
+              </p>
+              <p className="text-[8.5px] text-faint">{summary.months} meses nesta janela</p>
             </div>
           </div>
 
           <p className="mt-1.5 text-[9px] leading-relaxed text-faint">
-            {active.label} em {active.place} • {monthLabel(summary.firstMonth)}–
-            {monthLabel(summary.lastMonth)}. Tracejado: média do período.
+            {active.label} em {active.place} • últimos {summary.months} meses ({summary.firstMonth}–
+            {summary.lastMonth}) em {lock}.{' '}
+            <span className="font-medium text-muted">Média estimada / referência</span> — não é
+            cotação oficial nem preço em tempo real. Tracejado: média do período; linhas finas:
+            mín–máx.
           </p>
         </>
       ) : (

@@ -6,9 +6,9 @@ import { formatMoney, formatNumber } from '../lib/format';
 import type { PriceHistorySource } from '../lib/store';
 import {
   PRICE_PERIODS,
-  PRICE_UNIT_LABEL,
   buildCategorySeries,
   monthLabel,
+  priceLockLabel,
   priceUnitOf,
   referenceCategoryFor,
   summarizeSeries,
@@ -69,6 +69,8 @@ export function PriceChartPanel({
       ? ((otherSummary.averageBrl - summary.averageBrl) / summary.averageBrl) * 100
       : null;
   const unit = priceUnitOf(reference.category);
+  const lock = priceLockLabel('BRL', unit);
+  const unitShort = unit === 'arroba' ? '@' : unit === 'dose' ? 'dose' : 'cab.';
   const isReal = source === 'remoto';
 
   return (
@@ -99,11 +101,14 @@ export function PriceChartPanel({
               average={summary.averageBrl}
               compare={otherSummary?.points}
               height={compact ? 56 : 72}
+              unitLabel={unitShort}
+              currency="BRL"
+              basis="brl"
             />
             <div className="mt-1.5 grid grid-cols-2 gap-1.5">
               <div className="rounded-lg border border-line px-2 py-1.5">
                 <p className="label">
-                  Média {REGION_LABEL[region]} ({PRICE_UNIT_LABEL[unit]})
+                  Média {REGION_LABEL[region]} ({lock})
                 </p>
                 <p className="text-[12px] font-semibold">
                   {formatMoney(summary.averageBrl, 'BRL')}
@@ -111,6 +116,12 @@ export function PriceChartPanel({
                 {unit === 'arroba' ? (
                   <p className="text-[8.5px] text-faint">
                     ≈ US$ {usdFromBrl(summary.averageBrl).toFixed(2)}/@ (câmbio ref.)
+                  </p>
+                ) : null}
+                {summary.deltaVsPreviousPercent !== null ? (
+                  <p className="text-[9px] text-faint">
+                    vs. período anterior {summary.deltaVsPreviousPercent > 0 ? '+' : ''}
+                    {summary.deltaVsPreviousPercent.toFixed(1)}%
                   </p>
                 ) : null}
                 <p className="text-[9px] text-faint">
@@ -145,7 +156,8 @@ export function PriceChartPanel({
               CATEGORY_LABEL[category] ?? 'esta categoria'
             }). `
           : ''}
-        {isReal ? 'Histórico real (price_history)' : 'Série de referência (demo)'} — média mensal
+        {isReal ? 'Histórico real (price_history)' : 'Série de referência (demo)'} — média mensal em
+        R$ ({lock})
         {unit === 'arroba' ? ' da arroba' : unit === 'dose' ? ' da dose' : ' por cabeça'} nos anúncios
         do Arroboi
         {summary ? ` (${formatNumber(summary.sample)} no período)` : ''}. Pontilhado: média{' '}

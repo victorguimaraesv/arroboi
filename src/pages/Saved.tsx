@@ -1,16 +1,21 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Lot } from '../types';
 import { useAppState } from '../hooks/useAppState';
 import { LotCard } from '../components/LotCard';
 import { CommentsSheet } from '../components/CommentsSheet';
 import { ChevronLeftIcon } from '../components/Icons';
+import { diverseLotCovers } from '../lib/media';
 
 export default function Saved() {
   const state = useAppState();
   const navigate = useNavigate();
   const [commentLot, setCommentLot] = useState<Lot | null>(null);
-  const saved = state.lots.filter((lot) => state.liked[lot.id] && lot.is_active);
+  const saved = useMemo(
+    () => state.lots.filter((lot) => state.liked[lot.id] && lot.is_active),
+    [state.lots, state.liked],
+  );
+  const covers = useMemo(() => diverseLotCovers(saved), [saved]);
 
   return (
     <>
@@ -38,6 +43,7 @@ export default function Saved() {
               key={lot.id}
               lot={lot}
               location={state.location}
+              coverSrc={covers[lot.id]}
               onOpenComments={(selected) => setCommentLot(selected)}
             />
           ))}

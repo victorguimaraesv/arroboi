@@ -104,9 +104,12 @@ export function fallbackMediaFor(input: {
   title: string;
   category: string;
   quantity?: number | null;
+  breed?: string;
 }): string {
   const identity = input.externalId?.trim() || input.rawUrl?.trim() || input.title.trim();
-  const key = `${input.sourceId}:${identity}`;
+  const key = `${input.sourceId}:${identity}|${sizeBand(input.quantity ?? null)}|${input.category}|${
+    input.breed ?? ''
+  }`;
   const pool = bandPool(input.category, input.quantity ?? null);
   if (!pool.length) return FALLBACK_PHOTO;
   return pool[fnv1a(key) % pool.length] ?? FALLBACK_PHOTO;

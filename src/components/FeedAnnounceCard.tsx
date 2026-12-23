@@ -15,13 +15,13 @@ export function FeedAnnounceCard() {
             Venda direta, leilão ou aviso: publicar é grátis e não tem comissão sobre a venda.
           </p>
         </div>
-        <span className="shrink-0 rounded-full border border-line px-1.5 py-0.5 text-[8px] uppercase tracking-wide text-muted">
-          grátis
-        </span>
       </div>
 
-      <Link to="/publicar" className="btn-primary mt-2 w-full text-[11.5px]">
-        <PlusIcon size={14} /> ANUNCIAR MEU GADO
+      <Link
+        to="/publicar"
+        className="btn-primary mt-2 w-full px-2 text-[10.5px] leading-tight"
+      >
+        <PlusIcon size={14} /> ANUNCIAR MEU GADO (1 a 1000+ cab.) · GRÁTIS
       </Link>
 
       <div className="mt-1.5 grid grid-cols-3 gap-1.5">

@@ -9,6 +9,7 @@ import { LegalNotice } from '../components/LegalNotice';
 import { useAppState } from '../hooks/useAppState';
 import { matchesLocation, sortFeed } from '../lib/geo';
 import { isLotVisible, isExpired } from '../lib/lotStatus';
+import { diverseLotCovers } from '../lib/media';
 import { formatNumber } from '../lib/format';
 import { GavelIcon } from '../components/Icons';
 
@@ -43,6 +44,8 @@ export default function Auctions() {
   ).length;
 
   const visibleCount = state.lots.filter((lot) => isLotVisible(lot)).length;
+  // Cards vizinhos não repetem a mesma foto (mesma regra do feed).
+  const covers = useMemo(() => diverseLotCovers(auctions), [auctions]);
 
   return (
     <>
@@ -125,6 +128,7 @@ export default function Auctions() {
               <LotCard
                 lot={lot}
                 location={state.location}
+                coverSrc={covers[lot.id]}
                 onOpenComments={(selected) => setCommentLot(selected)}
               />
             </div>

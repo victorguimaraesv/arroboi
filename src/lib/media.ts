@@ -185,8 +185,12 @@ export function realPhotos(lot: Pick<Lot, 'media_urls'>): string[] {
  * sem imagem gerada, sem repetir o mesmo arquivo entre lotes vizinhos quando
  * `diverseLotCovers` está em uso.
  */
-export function lotFallbackPhoto(lot: Pick<Lot, 'id' | 'quantity' | 'category'>): string {
-  const pool = rotated(bandPoolFor(lot), hash(`${lot.id}|${lotSizeBand(lot.quantity)}|${lot.category}`));
+export function lotFallbackPhoto(
+  lot: Pick<Lot, 'id' | 'quantity' | 'category' | 'breed'>,
+): string {
+  // Chave determinística: id + faixa de quantidade + categoria + raça.
+  const key = `${lot.id}|${lotSizeBand(lot.quantity)}|${lot.category}|${lot.breed ?? ''}`;
+  const pool = rotated(bandPoolFor(lot), hash(key));
   return pool[0] ?? FALLBACK_PHOTO;
 }
 
@@ -196,7 +200,9 @@ export function lotFallbackPhoto(lot: Pick<Lot, 'id' | 'quantity' | 'category'>)
  *   2. fallback por faixa de quantidade × categoria (determinístico);
  *   3. fallback neutro local (`fallback-gado.webp`).
  */
-export function lotCover(lot: Pick<Lot, 'id' | 'quantity' | 'category' | 'media_urls'>): string {
+export function lotCover(
+  lot: Pick<Lot, 'id' | 'quantity' | 'category' | 'media_urls' | 'breed'>,
+): string {
   return realPhotos(lot)[0] ?? lotFallbackPhoto(lot);
 }
 

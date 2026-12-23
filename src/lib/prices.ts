@@ -1,4 +1,10 @@
-import type { CountryCode, LocationFilter, LotCategory, PricePoint } from '../types';
+import type {
+  CountryCode,
+  CurrencyCode,
+  LocationFilter,
+  LotCategory,
+  PricePoint,
+} from '../types';
 import { CATEGORY_LABEL } from '../data/categories';
 
 export interface PriceSeries {
@@ -8,6 +14,8 @@ export interface PriceSeries {
   place: string;
   country: CountryCode;
   state: string;
+  /** Moeda da série: uma curva nunca mistura BRL/USD/PYG. */
+  currency: CurrencyCode;
   points: PricePoint[];
   sample: number;
 }
@@ -83,6 +91,23 @@ export function priceUnitOf(category: LotCategory): PriceUnit {
   return 'cabeca';
 }
 
+/**
+ * Trava de unidade × moeda (`R$/@`, `R$/cab`, `USD/cab`, `PYG/cab`, ...).
+ * Exibida junto ao gráfico e aos cards de resumo para o leitor saber exatamente
+ * o que a série mede — séries de moedas/unidades diferentes nunca são somadas
+ * na mesma curva (ver chave de série em `buildPriceSeries`).
+ */
+export const PRICE_LOCK_LABEL: Record<CurrencyCode, Record<PriceUnit, string>> = {
+  BRL: { arroba: 'R$/@', cabeca: 'R$/cab', dose: 'R$/dose' },
+  USD: { arroba: 'USD/@', cabeca: 'USD/cab', dose: 'USD/dose' },
+  PYG: { arroba: 'PYG/@', cabeca: 'PYG/cab', dose: 'PYG/dose' },
+};
+
+export function priceLockLabel(currency: CurrencyCode | undefined, unit: PriceUnit): string {
+  const code = currency ?? 'BRL';
+  return PRICE_LOCK_LABEL[code]?.[unit] ?? `${code}/${unit}`;
+}
+
 /** Câmbio de referência usado só para converter o eixo em US$ (não é cotação). */
 export const USD_BRL_REFERENCE = 5.45;
 
@@ -137,7 +162,8 @@ export function buildPriceSeries(
 ): PriceSeries[] {
   const groups = new Map<string, PricePoint[]>();
   for (const point of filterRegion(history, region)) {
-    const key = `${point.country_code}:${point.state}:${point.category}`;
+    // Moeda entra na chave: BRL, USD e PYG nunca caem na mesma curva.
+    const key = `${point.country_code}:${point.state}:${point.category}:${point.currency}`;
     groups.set(key, [...(groups.get(key) ?? []), point]);
   }
 
@@ -152,6 +178,7 @@ export function buildPriceSeries(
         place: `${last.state} · ${last.country_code}`,
         country: last.country_code,
         state: last.state,
+        currency: last.currency,
         points,
         sample: points.reduce((total, point) => total + point.sample_size, 0),
       };
@@ -243,19 +270,35 @@ export function buildCategorySeries(
 ): PriceSeries | null {
   const reference = referenceCategoryFor(history, category);
   if (!reference) return null;
-  const rows = history.filter(
+  const allRows = history.filter(
     (point) => point.country_code === region && point.category === reference.category,
   );
+  if (!allRows.length) return null;
+  // Uma série por moeda: escolhe a dominante (amostra; empate = mês mais recente)
+  // para BRL/USD/PYG nunca se somarem na mesma média.
+  const byCurrency = new Map<CurrencyCode, PricePoint[]>();
+  for (const point of allRows) {
+    byCurrency.set(point.currency, [...(byCurrency.get(point.currency) ?? []), point]);
+  }
+  const rows = [...byCurrency.values()]
+    .map((group) => [...group].sort((a, b) => a.month.localeCompare(b.month)))
+    .sort((a, b) => {
+      const sampleA = a.reduce((total, point) => total + point.sample_size, 0);
+      const sampleB = b.reduce((total, point) => total + point.sample_size, 0);
+      if (sampleB !== sampleA) return sampleB - sampleA;
+      return (b[b.length - 1]?.month ?? '').localeCompare(a[a.length - 1]?.month ?? '');
+    })[0];
   const points = aggregateByMonth(rows);
   if (points.length < 2) return null;
 
   return {
-    key: `${region}:${reference.category}`,
+    key: `${region}:${reference.category}:${rows[rows.length - 1].currency}`,
     category: reference.category,
     label: CATEGORY_LABEL[reference.category] ?? reference.category,
     place: region === 'BR' ? 'Brasil' : 'Paraguai',
     country: region,
     state: rows[0]?.state ?? '',
+    currency: rows[rows.length - 1].currency,
     points,
     sample: rows.reduce((total, point) => total + point.sample_size, 0),
   };
@@ -273,11 +316,24 @@ export interface PriceSummary {
   sample: number;
   firstMonth: string;
   lastMonth: string;
+  /** Faixa (mín–máx) do período em BRL — banda/labels do gráfico. */
+  minBrl: number;
+  maxBrl: number;
+  /** Faixa (mín–máx) na moeda da série (exibida quando a série não é BRL). */
+  minLocal: number;
+  maxLocal: number;
+  /** Média do período anterior de mesmo tamanho (null quando não há base). */
+  previousAverageBrl: number | null;
+  /** Média do período anterior na moeda local (BRL quando a série é BRL). */
+  previousAverageLocal: number | null;
+  /** Variação da média vs. período anterior (%). */
+  deltaVsPreviousPercent: number | null;
 }
 
 /** Recorta o período e calcula média + variação. Menos de 2 meses = `null`. */
 export function summarizeSeries(series: PriceSeries, period: PricePeriod): PriceSummary | null {
-  const points = series.points.slice(-monthsFor(period));
+  const months = monthsFor(period);
+  const points = series.points.slice(-months);
   if (points.length < 2) return null;
 
   const first = points[0];
@@ -287,16 +343,44 @@ export function summarizeSeries(series: PriceSeries, period: PricePeriod): Price
       ? ((last.avg_price_brl - first.avg_price_brl) / first.avg_price_brl) * 100
       : 0;
 
+  // Período anterior de mesmo tamanho, quando o histórico tem base para isso.
+  const previousPoints = series.points.slice(
+    Math.max(0, series.points.length - months * 2),
+    series.points.length - months,
+  );
+  const previousAverageBrl = previousPoints.length ? weightedAverage(previousPoints, 'avg_price_brl') : null;
+  const averageBrl = weightedAverage(points, 'avg_price_brl');
+  const deltaVsPreviousPercent =
+    previousAverageBrl && previousAverageBrl > 0
+      ? ((averageBrl - previousAverageBrl) / previousAverageBrl) * 100
+      : null;
+
+  // Moeda local só considera pontos da moeda dominante (evita BRL+USD misturados).
+  const localPoints = points.filter((point) => point.currency === last.currency);
+  const localBasis = localPoints.length ? localPoints : points;
+  const previousLocalPoints = previousPoints.filter((point) => point.currency === last.currency);
+  const previousLocalBasis = previousLocalPoints.length ? previousLocalPoints : previousPoints;
+  const previousAverageLocal = previousLocalBasis.length
+    ? weightedAverage(previousLocalBasis, 'avg_price_local')
+    : null;
+
   return {
     points,
-    averageBrl: weightedAverage(points, 'avg_price_brl'),
-    averageLocal: weightedAverage(points, 'avg_price_local'),
+    averageBrl,
+    averageLocal: weightedAverage(localBasis, 'avg_price_local'),
     currency: last.currency,
     deltaPercent,
     months: points.length,
     sample: points.reduce((total, point) => total + point.sample_size, 0),
     firstMonth: first.month,
     lastMonth: last.month,
+    minBrl: Math.min(...points.map((point) => point.avg_price_brl)),
+    maxBrl: Math.max(...points.map((point) => point.avg_price_brl)),
+    minLocal: Math.min(...localBasis.map((point) => point.avg_price_local)),
+    maxLocal: Math.max(...localBasis.map((point) => point.avg_price_local)),
+    previousAverageBrl,
+    previousAverageLocal,
+    deltaVsPreviousPercent,
   };
 }
 

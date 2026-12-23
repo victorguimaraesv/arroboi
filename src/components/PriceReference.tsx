@@ -1,7 +1,13 @@
 import { useMemo } from 'react';
 import type { CountryCode, LotCategory, PricePoint } from '../types';
 import { formatMoney } from '../lib/format';
-import { buildCategorySeries, referenceCategoryFor, summarizeSeries } from '../lib/prices';
+import {
+  buildCategorySeries,
+  priceLockLabel,
+  priceUnitOf,
+  referenceCategoryFor,
+  summarizeSeries,
+} from '../lib/prices';
 
 /**
  * Mini-referência de preço dentro do card do lote: uma linha com a média de 12
@@ -25,11 +31,15 @@ export function PriceReference({
 
   if (!summary || !reference) return null;
 
+  const unit = priceUnitOf(reference.category);
+  const lock = priceLockLabel(summary.currency, unit);
+  const average = summary.currency === 'BRL' ? summary.averageBrl : summary.averageLocal;
+
   return (
     <p className="px-3 pt-1 text-[9.5px] text-faint">
       Ref. {region} (12M{reference.isFallback ? ', categoria vizinha' : ''}): média{' '}
-      <span className="font-semibold text-muted">{formatMoney(summary.averageBrl, 'BRL')}</span>{' '}
-      por cabeça • {summary.deltaPercent > 0 ? '+' : ''}
+      <span className="font-semibold text-muted">{formatMoney(average, summary.currency)}</span>{' '}
+      ({lock}) • {summary.deltaPercent > 0 ? '+' : ''}
       {summary.deltaPercent.toFixed(1)}% no período
     </p>
   );

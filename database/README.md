@@ -9,7 +9,9 @@
    triggers, realtime e o bucket público `lot-media`).
 4. Execute `database/seed.sql` (28 lotes — corte, genética, leite, BR/PY, incluindo dois
    exemplos arquivados —, perfis, conversas, banner de casa, histórico, alertas e 8 notícias
-   completas demonstrativas).
+   completas demonstrativas). Os lotes do seed têm `raw_source_url` em `arroboi.example` e
+   aparecem com o selo `demo` no topo do feed — use este caminho para **preview/staging**.
+   Produção usa ingestão real com URL autorizada (`ingestion/README.md`).
 5. **Bancos existentes:** aplique `database/migrations/20261221_free_launch.sql`. Ele adiciona
    `profiles.avatar_url/cover_url/specialty`, `lots.price_on_request/event_at/expires_at`,
    relaxa os checks de preço (para “a combinar”), remove `pix_charges` e limpa telefones

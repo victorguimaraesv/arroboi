@@ -46,17 +46,19 @@ export function lotDistanceKm(lot: Lot, loc: LocationFilter): number {
 }
 
 export function locationSummary(loc: LocationFilter): string {
-  const country = loc.country === 'ALL' ? 'BR + PY' : loc.country;
+  // Formato do topo do feed: `BR / PY · Campo Grande` (país · praça).
+  const country = loc.country === 'ALL' ? 'BR / PY' : loc.country;
+  const sep = ' · ';
   if (loc.scope === 'near' && loc.source === 'gps') {
-    return `${country} • GPS • ${loc.radiusKm} km`;
+    return `${country}${sep}GPS${sep}${loc.radiusKm} km`;
   }
-  if (loc.scope === 'state' && loc.state) return `${country} • ${loc.state}`;
+  if (loc.scope === 'state' && loc.state) return `${country}${sep}${loc.state}`;
   if (loc.scope === 'city' && loc.city) {
-    return `${country} • ${loc.city}${loc.state ? `/${loc.state}` : ''}`;
+    return `${country}${sep}${loc.city}${loc.state ? `/${loc.state}` : ''}`;
   }
-  if (loc.scope === 'near') return `${country} • ${loc.label} • ${loc.radiusKm} km`;
-  if (loc.city) return `${country} • ${loc.city}`;
-  return `${country} • Todas as praças`;
+  if (loc.scope === 'near') return `${country}${sep}${loc.label}${sep}${loc.radiusKm} km`;
+  if (loc.city) return `${country}${sep}${loc.city}`;
+  return `${country}${sep}Todas as praças`;
 }
 
 export function matchesLocation(lot: Lot, loc: LocationFilter): boolean {

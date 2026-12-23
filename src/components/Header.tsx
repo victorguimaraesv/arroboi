@@ -8,6 +8,7 @@ import { useOnlinePresence } from '../hooks/useOnlinePresence';
 import { markNotificationsRead, toggleTheme } from '../lib/actions';
 import { onCloseOverlays } from '../lib/overlayEvents';
 import { locationSummary } from '../lib/geo';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 export function OnlinePill() {
   const { onlineCount, connected } = useOnlinePresence();
@@ -34,6 +35,12 @@ export function Header({
   const { pathname } = useLocation();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const unread = state.notifications.filter((notification) => !notification.read).length;
+  // Selo `demo` explícito: build sem Supabase (catálogo local) ou prévia/staging
+  // populada com `database/seed.sql` (raw_source_url em arroboi.example). Dado real
+  // de ingestão nunca carrega o selo.
+  const demoCatalog =
+    !isSupabaseConfigured ||
+    state.lots.some((lot) => (lot.raw_source_url ?? '').includes('arroboi.example'));
 
   const closeNotifications = useCallback(() => {
     setNotificationsOpen(false);
@@ -53,7 +60,17 @@ export function Header({
   return (
     <header className="relative z-20 shrink-0 border-b border-line bg-app px-4 pb-2.5 pt-3 backdrop-blur">
       <div className="flex items-center justify-between gap-2">
-        <BrandLockup />
+        <div className="flex min-w-0 items-center gap-1.5">
+          <BrandLockup />
+          {demoCatalog ? (
+            <span
+              className="shrink-0 rounded-full border border-dashed border-line-strong px-1.5 py-[2px] text-[8px] font-semibold uppercase tracking-wide text-muted"
+              title="Catálogo de demonstração — não são anúncios reais"
+            >
+              demo
+            </span>
+          ) : null}
+        </div>
 
         <div className="flex items-center gap-1.5">
           <button

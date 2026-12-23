@@ -268,6 +268,33 @@ endpoint**:
 6. **Validade**: data do leilão/expiração (para `event_at`/`expires_at`) e
    frequência de atualização.
 
+### Source Intake Checklist (para adicionar leiloeiras/fazendas BR/PY)
+
+Antes de ligar qualquer fonte nova, confirmar nesta ordem — se um item faltar, a
+fonte fica `enabled: false` e o feed continua vazio de propósito:
+
+| # | Item | Critério de aceite |
+| --- | --- | --- |
+| 1 | **URL real autorizada** | endpoint exato (listagem), permissão formal por escrito; nada de `example.com` |
+| 2 | **Auth/robots** | `robots.txt` permite a rota; se exigir chave/token, cadastrar em secret (nunca no repo) |
+| 3 | **Tipo de conteúdo** | `json` (API), `html` (estático, cheerio) ou `spa` (exige `--browser`/Playwright); anotar no `kind` do registry |
+| 4 | **Lote com número e preço** | por item: `quantity` (>0), `price` + `currency` (`BRL`/`USD`/`PYG`) + `price_unit` (`arroba`/`cabeca`/`dose`) |
+| 5 | **Localização** | cidade + UF (BR) ou distrito/departamento (PY) presentes no card |
+| 6 | **Identidade estável** | `externalId` ou URL do anúncio (senão o dedupe cai no hash de título) |
+| 7 | **Sem lote = agenda** | card só de evento (sem cabeças/preço) NÃO serve: vira `quantidade_invalida` no descarte |
+| 8 | **Paginação/limites** | parâmetro de página, tamanho da página e teto por execução (`--limit`) |
+| 9 | **Frequência** | `scheduleGroup` (`daily`/`auctions`/`weekly`) coerente com a atualização da fonte |
+| 10 | **Amostra limpa** | `--online --dry-run --limit=15` com `normalizados > 0` e descartes explicados ⇒ aí sim `APROVADO_WRITE` |
+
+Critério de saída (o que destrava o feed): pelo menos uma fonte com
+`normalizados > 0`, preço/unidade coerentes e cidade/UF preenchidos — sem isso
+`lots` permanece vazia e o `Mais → Diagnóstico do feed` explica o motivo.
+
+**Trava de escrita:** nenhuma execução usa `--write` (ou `DRY_RUN=false`) sem
+sign-off explícito `APROVADO_WRITE` registrado na aprovação do operador (dispatch
+manual aprovado no GitHub Actions ou `.env` local autorizado). Até lá, todo run é
+`--dry-run` e só gera relatório em `ingestion/logs/`.
+
 ### Plano de 3 ondas
 
 - **Onda 1 — JSON/API simples** (`portal-pecuaria-br`, `regional-br-norte-mg-ne`,

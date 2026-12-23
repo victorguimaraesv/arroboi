@@ -13,6 +13,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "brand": "node scripts/build-brand-assets.mjs",
     "ingest": "npm --prefix ingestion run ingest",
+    "audit:lots": "tsx scripts/audit-lots.ts",
     "seed:sql": "tsx scripts/build-seed-sql.ts",
     "deploy": "npm run build && npx --yes wrangler@3.112.0 pages deploy dist --project-name=arroboi --branch=main --commit-dirty=true"
   },

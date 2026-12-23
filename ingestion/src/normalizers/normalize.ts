@@ -122,6 +122,7 @@ export function normalizeRawLot(
     title,
     category: category.category,
     quantity,
+    breed: normalizeBreed(raw.breed ?? title),
   });
 
   const lot: NormalizedLot = {

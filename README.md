@@ -76,6 +76,26 @@ offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
 preços); escrita, favoritos, alertas, perfil e chat exigem `auth.uid()`; diagnóstico de
 ingestão exige `app_metadata.role = "admin"`. A ingestão usa `service_role` no job.
 
+### População do feed (preview/staging × produção)
+
+| Modo | Fonte dos lotes | Como habilitar | Selo na UI |
+| --- | --- | --- | --- |
+| **Offline/demo** (sem `.env`) | `SEED_LOTS` em `src/data/lots.ts` (28 lotes BR/PY) | `npm run dev` sem credenciais | `demo` no topo + série `referência (demo)` |
+| **Preview/staging** (Supabase) | `database/seed.sql` gerado de `SEED_LOTS` (`npm run seed:sql`) | aplicar `schema.sql` + `seed.sql` no SQL Editor | `demo` no topo (lotes com `raw_source_url` em `arroboi.example`) |
+| **Produção** | `public.lots` via ingestão real | URL autorizada + `--dry-run` + `APROVADO_WRITE` (ver `ingestion/README.md`) | sem `demo`; `Histórico real (price_history)` |
+
+- O feed **nunca** mistura `SEED_LOTS` com o banco: com Supabase configurado, `lots` vazia
+  mostra o estado vazio e `Mais → Diagnóstico do feed` explica a causa (`0 linhas` ≠ RLS).
+- `npm run audit:lots` (`npx tsx scripts/audit-lots.ts`) audita catálogo local, seed.sql,
+  visibilidade/arquivamento, diversidade de capas (sem repetição adjacente) e a trava
+  unidade × moeda das séries de preço.
+- **Checklist de entrada de fonte**: URL real, robots/auth, HTML × JSON × SPA, lote com
+  quantidade + preço/unidade + localização — tabela completa em
+  [`ingestion/README.md`](ingestion/README.md#source-intake-checklist-para-adicionar-leiloeirasfazendas-brpy).
+- `sources.json` permanece com 7 fontes, **0 habilitadas** e 7 URLs `example.com` até
+  autorização formal. Nenhuma execução com `--write` acontece sem sign-off explícito
+  `APROVADO_WRITE`.
+
 Para tornar um usuário admin (SQL Editor):
 
 ```sql

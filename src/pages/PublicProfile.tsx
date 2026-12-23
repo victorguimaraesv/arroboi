@@ -7,6 +7,7 @@ import { ChevronLeftIcon } from '../components/Icons';
 import { recordProfileView } from '../lib/actions';
 import { professionBadges } from '../data/professions';
 import { isLotVisible } from '../lib/lotStatus';
+import { diverseLotCovers } from '../lib/media';
 
 export default function PublicProfile() {
   const { id } = useParams();
@@ -29,6 +30,7 @@ export default function PublicProfile() {
       ),
     [state.lots, id],
   );
+  const covers = useMemo(() => diverseLotCovers(lots), [lots]);
 
   if (!profile) {
     return (
@@ -161,6 +163,7 @@ export default function PublicProfile() {
                 key={lot.id}
                 lot={lot}
                 location={state.location}
+                coverSrc={covers[lot.id]}
                 onOpenComments={() => undefined}
               />
             ))}

@@ -6,7 +6,7 @@ import { closeOverlays } from '../lib/overlayEvents';
 const TABS = [
   { to: '/', label: 'Início', Icon: HomeIcon, end: true },
   { to: '/leiloes', label: 'Leilões', Icon: GavelIcon, end: false },
-  { to: '/publicar', label: 'Publicar', Icon: PlusIcon, end: false, primary: true },
+  { to: '/publicar', label: 'Anunciar', Icon: PlusIcon, end: false, primary: true },
   { to: '/ia', label: 'IA Chat', Icon: AiBullIcon, end: false },
   { to: '/mais', label: 'Mais', Icon: MenuIcon, end: false },
 ];
