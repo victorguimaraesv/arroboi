@@ -25,6 +25,14 @@ export const LOT_MEDIA_BUCKET =
 
 let cachedUid: string | null | undefined;
 
+/**
+ * Zera o cache de UID. Chamado no sign-out: sem isso o `runRemote` continuava
+ * enxergando a sessão antiga e tentava escrever com um uid já deslogado.
+ */
+export function resetAuthCache(): void {
+  cachedUid = undefined;
+}
+
 /** Sessão anônima opcional: usada para RLS de escrita quando habilitada no projeto. */
 export async function ensureAnonSession(): Promise<string | null> {
   if (!supabase) return null;

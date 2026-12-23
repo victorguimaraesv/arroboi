@@ -19,7 +19,7 @@ import type {
   ProfileView,
 } from '../types';
 import { store, type NewLotInput, type NewPostInput, type ThemeMode } from './store';
-import { runRemote, supabase } from './supabase';
+import { resetAuthCache, runRemote, supabase } from './supabase';
 import { toBrl } from './format';
 import { normalizeWhatsApp } from './commercial';
 import { markCountedThisSession, shouldCountView } from './profileViews';
@@ -170,13 +170,15 @@ export function incrementView(lot: Lot): void {
 export function createLot(input: NewLotInput): Lot {
   const me = store.state.me;
   const createdAt = nowIso();
+  // ID criado antes do objeto para o anúncio apontar para a própria URL pública.
+  const lotId = uid('lot');
   const whatsapp = normalizeWhatsApp(input.whatsapp) ?? normalizeWhatsApp(me.whatsapp) ?? undefined;
   const eventAt = input.eventAt ? new Date(input.eventAt).toISOString() : null;
   const defaultExpiry = eventAt
     ? new Date(Date.parse(eventAt) + AUCTION_EXTRA_DAYS * DAY_MS).toISOString()
     : new Date(Date.now() + DIRECT_SALE_DAYS * DAY_MS).toISOString();
   const lot: Lot = {
-    id: uid('lot'),
+    id: lotId,
     title: input.title.trim(),
     description: input.description.trim(),
     category: input.category,
@@ -218,7 +220,7 @@ export function createLot(input: NewLotInput): Lot {
     last_seen_at: createdAt,
     is_active: true,
     source_hash: `usuario:${uid('src')}`,
-    raw_source_url: 'https://arroboi.app/anuncio',
+    raw_source_url: `${window.location.origin}/lote/${lotId}`,
     live_url: input.liveUrl,
     genetic_type: input.geneticType,
     registration: input.registration,
@@ -1044,27 +1046,140 @@ export function saveAccount(patch: Partial<Profile>): ActionResult {
   return { ok: true };
 }
 
+/** Mínimo de caracteres de senha exigido no cadastro (Supabase Auth). */
+export const MIN_PASSWORD_LENGTH = 8;
+
+/** O que voltou do cadastro/login por e-mail. */
+export interface AuthActionResult extends ActionResult {
+  /** Conta criada, mas o e-mail ainda precisa ser confirmado pelo link. */
+  needsConfirmation?: boolean;
+}
+
+/** URL de retorno do e-mail (link mágico / confirmação de cadastro). */
+export function authRedirectUrl(): string {
+  return `${window.location.origin}/perfil`;
+}
+
 /**
- * Entrar/cadastrar por e-mail. Com Supabase configurado usa link mágico
- * (`signInWithOtp`); sem credenciais ativa a sessão local para o modo catálogo.
+ * Senha fraca = menos de 8 caracteres, só dígitos ou só letras, ou sequência
+ * óbvia. Devolve o motivo (PT-BR) ou null quando passa.
  */
-export async function signInWithEmail(email: string): Promise<ActionResult> {
+export function passwordProblem(password: string): string | null {
+  const value = password ?? '';
+  if (value.length < MIN_PASSWORD_LENGTH) {
+    return `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+  }
+  if (!/[a-zA-Z]/.test(value) || !/\d/.test(value)) {
+    return 'A senha precisa misturar letras e números.';
+  }
+  if (/^(?:senha|password|12345678|generico)\b/i.test(value)) {
+    return 'Senha muito previsível. Escolha outra.';
+  }
+  return null;
+}
+
+/**
+ * Cadastro com e-mail + senha (`signUp`).
+ *
+ * Com "Confirm auth" ligado no Supabase, `data.session` volta `null` e nada é
+ * marcado como confirmado — o usuário vê o aviso "pendente de confirmação" até
+ * abrir o link enviado para `emailRedirectTo` (`/perfil`).
+ * Sem Supabase configurado, ativa a sessão local (modo catálogo) e mantém o
+ * comportamento anterior.
+ */
+export async function signUpWithPassword(
+  email: string,
+  password: string,
+): Promise<AuthActionResult> {
+  const clean = email.trim().toLowerCase();
+  if (!isValidEmail(clean)) return { ok: false, error: 'Informe um e-mail válido.' };
+  const problem = passwordProblem(password);
+  if (problem) return { ok: false, error: problem };
+
+  if (!supabase) {
+    store.setState({ me: { ...store.state.me, email: clean } });
+    return { ok: true };
+  }
+
+  const { data, error } = await supabase.auth.signUp({
+    email: clean,
+    password,
+    options: { emailRedirectTo: authRedirectUrl() },
+  });
+  if (error) return { ok: false, error: error.message };
+
+  // Já existe conta com esse e-mail (o Supabase não acusa erro por segurança).
+  if (data.user?.identities?.length === 0) {
+    return { ok: false, error: 'Este e-mail já tem cadastro. Entre com a senha ou o link de acesso.' };
+  }
+
+  if (!data.session) {
+    // E-mail ainda não confirmado: NÃO gravamos me.email.
+    return { ok: true, needsConfirmation: true };
+  }
+  store.setState({ me: { ...store.state.me, email: clean }, authUserId: data.session.user.id });
+  return { ok: true, needsConfirmation: false };
+}
+
+/** Login com e-mail + senha (`signInWithPassword`). */
+export async function signInWithPassword(
+  email: string,
+  password: string,
+): Promise<AuthActionResult> {
+  const clean = email.trim().toLowerCase();
+  if (!isValidEmail(clean)) return { ok: false, error: 'Informe um e-mail válido.' };
+  if (!password) return { ok: false, error: 'Digite sua senha.' };
+  if (!supabase) return { ok: false, error: 'Entre com o link de e-mail neste dispositivo.' };
+
+  const { data, error } = await supabase.auth.signInWithPassword({ email: clean, password });
+  if (error) {
+    const message = /email_not_confirmed/i.test(error.message)
+      ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.'
+      : /invalid_credentials/i.test(error.message)
+        ? 'E-mail ou senha incorretos.'
+        : error.message;
+    return { ok: false, error: message };
+  }
+  resetAuthCache();
+  store.setState({
+    me: { ...store.state.me, email: clean },
+    authUserId: data.session?.user.id ?? null,
+  });
+  return { ok: true };
+}
+
+/**
+ * Alternativa sem senha: link mágico por e-mail (`signInWithOtp`).
+ * Também NÃO marca o e-mail como confirmado — só o clique no link cria a sessão.
+ * Sem Supabase configurado ativa a sessão local (modo catálogo).
+ */
+export async function signInWithEmail(email: string): Promise<AuthActionResult> {
   const clean = email.trim().toLowerCase();
   if (!isValidEmail(clean)) return { ok: false, error: 'Informe um e-mail válido.' };
   if (supabase) {
     const { error } = await supabase.auth.signInWithOtp({
       email: clean,
-      options: { emailRedirectTo: `${window.location.origin}/perfil` },
+      options: { emailRedirectTo: authRedirectUrl() },
     });
     if (error) return { ok: false, error: error.message };
+    return { ok: true, needsConfirmation: true };
   }
   store.setState({ me: { ...store.state.me, email: clean } });
-  return { ok: true };
+  return { ok: true, needsConfirmation: false };
 }
 
+/**
+ * Sai da conta: encerra a sessão no Supabase, limpa o e-mail local, zera o
+ * `authUserId` do estado e o cache de UID (senão `runRemote` continuaria
+ * Gravando com o uid do usuário que acabou de sair).
+ */
 export function signOutAccount(): void {
   if (supabase) void supabase.auth.signOut().catch(() => undefined);
-  store.setState({ me: { ...store.state.me, email: '' } });
+  resetAuthCache();
+  store.setState({
+    me: { ...store.state.me, email: '' },
+    authUserId: null,
+  });
 }
 
 /** Conexões do usuário (ids de perfis). */

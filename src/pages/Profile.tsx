@@ -21,7 +21,9 @@ import {
   setPostActive,
   setTheme,
   signInWithEmail,
+  signInWithPassword,
   signOutAccount,
+  signUpWithPassword,
   updateProfile,
 } from '../lib/actions';
 import { statesFor } from '../lib/geo';
@@ -102,6 +104,29 @@ export default function ProfilePage() {
   const [coverUrl, setCoverUrl] = useState(state.me.cover_url ?? '');
   const [photos, setPhotos] = useState<string[]>(state.me.photos ?? []);
   const [email, setEmail] = useState(state.me.email ?? '');
+  const [authMode, setAuthMode] = useState<'entrar' | 'cadastrar'>('entrar');
+  const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  // E-mail que espera confirmação (link enviado): sobrevive a reload.
+  const [pendingEmail, setPendingEmail] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('arroboi.pendingEmail') ?? '';
+    } catch {
+      return '';
+    }
+  });
+
+  // Confirmação concluída (me.email preenchido): limpa o aviso de pendência.
+  useEffect(() => {
+    if (!state.me.email || !pendingEmail) return;
+    setPendingEmail('');
+    try {
+      window.localStorage.removeItem('arroboi.pendingEmail');
+    } catch {
+      /* ignore */
+    }
+  }, [state.me.email, pendingEmail]);
   const [handle, setHandle] = useState(state.me.handle ?? '');
   const [instagram, setInstagram] = useState(state.me.instagram ?? '');
   const [links, setLinks] = useState<string[]>(state.me.links ?? []);
@@ -301,13 +326,69 @@ export default function ProfilePage() {
     flash('ok', 'Conta atualizada.');
   };
 
-  const submitEmail = async () => {
-    const result = await signInWithEmail(email);
+  const rememberPending = (value: string) => {
+    setPendingEmail(value);
+    try {
+      if (value) window.localStorage.setItem('arroboi.pendingEmail', value);
+      else window.localStorage.removeItem('arroboi.pendingEmail');
+    } catch {
+      /* modo privado/quota: fica só em memória */
+    }
+  };
+
+  /** Cadastro com e-mail + senha. Só marca "conectado" quando o Supabase devolve sessão. */
+  const submitSignup = async () => {
+    if (password !== passwordConfirm) {
+      toast.show('As senhas não conferem.');
+      return;
+    }
+    setAuthBusy(true);
+    const result = await signUpWithPassword(email, password);
+    setAuthBusy(false);
+    if (!result.ok) {
+      toast.show(result.error ?? 'Não foi possível criar a conta.');
+      return;
+    }
+    setPassword('');
+    setPasswordConfirm('');
+    if (result.needsConfirmation) {
+      rememberPending(email.trim().toLowerCase());
+      toast.show('Conta criada. Confirme o e-mail pelo link que enviamos.');
+      return;
+    }
+    rememberPending('');
+    flash('ok', 'Conta criada e conectada neste dispositivo.');
+  };
+
+  /** Login com e-mail + senha. */
+  const submitLogin = async () => {
+    setAuthBusy(true);
+    const result = await signInWithPassword(email, password);
+    setAuthBusy(false);
     if (!result.ok) {
       toast.show(result.error ?? 'Não foi possível entrar.');
       return;
     }
-    toast.show('E-mail confirmado nesta conta.');
+    setPassword('');
+    rememberPending('');
+    toast.show('Sessão iniciada.');
+  };
+
+  /** Alternativa sem senha: link mágico por e-mail. */
+  const submitMagicLink = async () => {
+    setAuthBusy(true);
+    const result = await signInWithEmail(email);
+    setAuthBusy(false);
+    if (!result.ok) {
+      toast.show(result.error ?? 'Não foi possível enviar o link.');
+      return;
+    }
+    if (result.needsConfirmation) {
+      rememberPending(email.trim().toLowerCase());
+      toast.show('Enviamos um link de acesso. Abra o link no e-mail para entrar.');
+      return;
+    }
+    toast.show('E-mail conectado neste dispositivo.');
   };
 
   const saveWhatsapp = () => {
@@ -793,12 +874,64 @@ export default function ProfilePage() {
           <div className="flex items-center justify-between gap-2">
             <p className="text-[12px] font-semibold">Acesso e conta</p>
             <span className="rounded-full border border-line px-1.5 py-0.5 text-[8.5px] uppercase tracking-wide text-muted">
-              {state.me.email ? 'e-mail vinculado' : 'sessão local'}
+              {state.me.email
+                ? 'e-mail vinculado'
+                : pendingEmail
+                  ? 'pendente de confirmação'
+                  : 'sessão local'}
             </span>
           </div>
 
           {!state.me.email ? (
             <>
+              {pendingEmail ? (
+                <p
+                  role="status"
+                  className="rounded-xl border border-line px-2.5 py-2 text-[10px] leading-relaxed text-muted"
+                >
+                  <strong className="text-ink">Confirme seu e-mail.</strong> Enviamos um link para{' '}
+                  <span className="font-medium text-ink">{pendingEmail}</span>. Abra o link (ele
+                  volta para esta tela) para ativar a conta. Não chegou?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail(pendingEmail);
+                      void submitMagicLink();
+                    }}
+                    className="font-medium underline underline-offset-2"
+                  >
+                    Reenviar link
+                  </button>
+                </p>
+              ) : null}
+
+              <div className="flex overflow-hidden rounded-full border border-line">
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('entrar')}
+                  className={`flex-1 px-2 py-1.5 text-[10.5px] ${
+                    authMode === 'entrar'
+                      ? 'bg-invert font-semibold text-ink-invert'
+                      : 'text-muted'
+                  }`}
+                  aria-pressed={authMode === 'entrar'}
+                >
+                  Entrar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('cadastrar')}
+                  className={`flex-1 px-2 py-1.5 text-[10.5px] ${
+                    authMode === 'cadastrar'
+                      ? 'bg-invert font-semibold text-ink-invert'
+                      : 'text-muted'
+                  }`}
+                  aria-pressed={authMode === 'cadastrar'}
+                >
+                  Criar conta
+                </button>
+              </div>
+
               <label className="block">
                 <span className="label mb-1 block">E-mail</span>
                 <input
@@ -811,16 +944,61 @@ export default function ProfilePage() {
                   aria-label="E-mail da conta"
                 />
               </label>
+              <label className="block">
+                <span className="label mb-1 block">Senha</span>
+                <input
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="field"
+                  type="password"
+                  autoComplete={authMode === 'cadastrar' ? 'new-password' : 'current-password'}
+                  placeholder={authMode === 'cadastrar' ? 'mínimo 8 caracteres' : 'sua senha'}
+                  aria-label="Senha"
+                />
+              </label>
+
+              {authMode === 'cadastrar' ? (
+                <label className="block">
+                  <span className="label mb-1 block">Confirmar senha</span>
+                  <input
+                    value={passwordConfirm}
+                    onChange={(event) => setPasswordConfirm(event.target.value)}
+                    className="field"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="repita a senha"
+                    aria-label="Confirmar senha"
+                  />
+                </label>
+              ) : null}
+
               <button
                 type="button"
-                onClick={() => void submitEmail()}
-                className="btn-primary w-full text-[11.5px]"
+                disabled={authBusy}
+                onClick={() => void (authMode === 'cadastrar' ? submitSignup() : submitLogin())}
+                className="btn-primary w-full text-[11.5px] disabled:opacity-60"
               >
-                Entrar / criar conta
+                {authBusy
+                  ? 'Aguarde…'
+                  : authMode === 'cadastrar'
+                    ? 'Criar conta com senha'
+                    : 'Entrar com senha'}
               </button>
+
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void submitMagicLink()}
+                className="btn-secondary w-full text-[11px] disabled:opacity-60"
+              >
+                Receber link de acesso por e-mail
+              </button>
+
               <p className="text-[9px] leading-relaxed text-faint">
-                Sem senha: link de acesso por e-mail (Supabase Auth). No modo catálogo a sessão
-                fica local neste dispositivo.
+                Senha de 8+ caracteres com letras e números. O cadastro envia um link de
+                confirmação para o seu e-mail, que retorna para esta tela (/perfil). Sem senha, o
+                link por e-mail funciona como alternativa. Sem Supabase configurado a sessão fica
+                local neste dispositivo.
               </p>
             </>
           ) : (
@@ -831,6 +1009,9 @@ export default function ProfilePage() {
                 onClick={() => {
                   signOutAccount();
                   setEmail('');
+                  setPassword('');
+                  setPasswordConfirm('');
+                  rememberPending('');
                   toast.show('Sessão encerrada.');
                 }}
                 className="shrink-0 rounded-full border border-line px-2 py-1 text-[9px]"

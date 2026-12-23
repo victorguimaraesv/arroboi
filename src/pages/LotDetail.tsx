@@ -42,7 +42,7 @@ import {
 } from '../data/categories';
 import { isUsableWhatsApp, openLotWhatsApp } from '../lib/whatsapp';
 import { quoteWhatsAppUrl } from '../lib/commercial';
-import { eventLabel, isClosed, isExpired } from '../lib/lotStatus';
+import { eventLabel, isClosed, isExpired, validLiveUrl } from '../lib/lotStatus';
 import {
   ChevronLeftIcon,
   CommentIcon,
@@ -575,13 +575,6 @@ function sexLabel(sex: 'macho' | 'femea' | 'misto'): string {
   if (sex === 'macho') return 'machos';
   if (sex === 'femea') return 'fêmeas';
   return 'misto';
-}
-
-function validLiveUrl(value?: string): string | null {
-  const url = (value ?? '').trim();
-  if (!/^https?:\/\//i.test(url)) return null;
-  if (/example\.com|arroboi\.app\/anuncio/i.test(url)) return null;
-  return url;
 }
 
 function BidSheet({

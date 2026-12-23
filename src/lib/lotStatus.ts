@@ -66,6 +66,24 @@ export function lotStateLabel(lot: Lot, now = Date.now()): 'ativo' | 'pausado' |
   return 'ativo';
 }
 
+/**
+ * URL de transmissão aceita: só http(s), nunca domínio de exemplo nem o próprio
+ * app. O domínio oficial é `arroboi.pages.dev` (e previews `*.arroboi.pages.dev`);
+ * o antigo `arroboi.app/anuncio` não existe mais.
+ */
+export function validLiveUrl(value?: string): string | null {
+  const url = (value ?? '').trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  if (/example\.com/i.test(url)) return null;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host === 'arroboi.pages.dev' || host.endsWith('.arroboi.pages.dev')) return null;
+  } catch {
+    return null;
+  }
+  return url;
+}
+
 /** Data amigável para leilão (dd/mm • hh:mm) no fuso do país do lote. */
 export function eventLabel(lot: Lot): string | null {
   const time = parseDate(lot.event_at);

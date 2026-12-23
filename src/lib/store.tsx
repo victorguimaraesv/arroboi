@@ -775,6 +775,7 @@ class ArroboiStore {
         false,
       );
       this.startRealtime();
+      this.startAuthWatch();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       diag.at = new Date().toISOString();
@@ -828,6 +829,28 @@ class ArroboiStore {
   }
 
   private realtimeStarted = false;
+
+  /**
+   * Acompanha a sessão do Supabase: quando o link de confirmação/link mágico
+   * abre `/perfil`, o supabase-js cria a sessão (`detectSessionInUrl`) e dispara
+   * `SIGNED_IN` — sem este listener o `me.email` só apareceria no próximo reload.
+   */
+  private authWatched = false;
+
+  private startAuthWatch(): void {
+    if (!supabase || this.authWatched) return;
+    this.authWatched = true;
+    supabase.auth.onAuthStateChange((event, session) => {
+      const user = session?.user;
+      if (event === 'SIGNED_OUT' || !user) {
+        this.setState({ authUserId: null, me: { ...this.state.me, email: '' } }, false);
+        return;
+      }
+      const email = user.email ?? '';
+      if (!email || this.state.me.email === email) return;
+      this.setState({ authUserId: user.id, me: { ...this.state.me, email } }, false);
+    });
+  }
 
   private startRealtime(): void {
     if (!supabase || this.realtimeStarted) return;
