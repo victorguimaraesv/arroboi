@@ -150,4 +150,78 @@ job registra `permission denied for table ingestion_runs`.
 ```bash
 npm run typecheck                 # TypeScript estrito
 npm run ingest:dry                # pipeline completo offline
+
+# O registry deixa todas as fontes pendentes com enabled: false (URLs ainda
+# são placeholder). Para testar um conector com o snapshot local:
+npx tsx src/cli.ts --offline --connector=programa-leiloes-br
 ```
+
+## Registry de fontes (`sources.json`)
+
+`sources.json` é o registry declarativo: cada fonte declara `id`, `country`
+(BR|PY), `kind` (`auction|consignataria|fair|farm_direct|pdf`), `adapter`,
+`enabled`, `requiresBrowser`, `baseUrl`, `scheduleGroup` (`daily|auctions|weekly`),
+`seed` e `envUrl`. `src/connectors/registry.ts` valida e resolve; `src/connectors/index.ts`
+liga cada `adapter` à implementação real.
+
+Regras de segurança:
+
+- **`example.com` nunca roda online**: URL placeholder (`example.com`, `.com.br`,
+  `.com.py`) é forçada para fora mesmo com `enabled: true`.
+- **Pendente = `enabled: false`**: mantenha assim até ter URL/parser real. Para
+  ligar sem editar o JSON, defina a variável de `envUrl` (ex.:
+  `ARROBOI_SOURCE_PROGRAMA_LEILOES_URL=https://…`): URL real liga a fonte.
+- **`requiresBrowser: true`** (SPA) só entra com `--browser` /
+  `ARROBOI_BROWSER=1`. No workflow isso é o input `with_browser=true`, que é o
+  único caso que instala o Playwright.
+- **`scheduleGroup`** permite rodar só um grupo: `--group=auctions|daily|weekly`.
+
+Flags do CLI: `--online|--offline`, `--write|--dry-run`, `--browser`,
+`--group=`, `--country=BR|PY`, `--connector=<id>`, `--include-disabled`, `--limit=N`,
+`--check` (mapa do registry: não faz rede nem fala com o banco).
+O resumo final mostra `ok · parcial(is) · falhou(aram) · fontes fora`, e cada
+fonte roda isolada (timeout `ARROBOI_CONNECTOR_TIMEOUT_MS`, retry curto
+`ARROBOI_CONNECTOR_RETRIES`): uma fonte cair não derruba o job.
+
+### Onde cada fonte resolve URL e parser
+
+A URL sai de `envUrl` (se definida) → senão `baseUrl`; o parser é o adaptador
+listado em `ADAPTER_IMPLS` (`src/connectors/index.ts`).
+
+| Fonte (`id`) | Adaptador / parser | Env de URL | `requiresBrowser` | Grupo |
+| --- | --- | --- | --- | --- |
+| `programa-leiloes-br` | `connectors/br/programa-leiloes.ts` (HTML → cheerio) | `ARROBOI_SOURCE_PROGRAMA_LEILOES_URL` | não | `auctions` |
+| `leiloeira-vale-parana-br` | `connectors/br/leiloeira-vale-parana.ts` (HTML, 2 páginas) | `ARROBOI_SOURCE_VALE_PARANA_URL` | não | `auctions` |
+| `portal-pecuaria-br` | `connectors/br/portal-pecuaria.ts` (JSON) | `ARROBOI_SOURCE_PORTAL_PECUARIA_URL` | não | `daily` |
+| `regional-br-norte-mg-ne` | `connectors/br/regional-portal.ts` (JSON) | `ARROBOI_REGIONAL_SOURCE_URL` | não | `daily` |
+| `consignataria-del-este-py` | `connectors/py/consignataria-del-este.ts` (HTML) | `ARROBOI_SOURCE_CONSIGNATARIA_DEL_ESTE_URL` | não | `auctions` |
+| `ganadera-concepcion-py` | `connectors/py/ganadera-concepcion.ts` (JSON) | `ARROBOI_SOURCE_GANADERA_CONCEPCION_URL` | não | `daily` |
+| `feria-concepcion-py` | `connectors/py/feria-concepcion.ts` (HTML renderizado) | `ARROBOI_SOURCE_FERIA_CONCEPCION_URL` | **sim** | `weekly` |
+
+### Checklist: ativar 1 fonte por vez
+
+1. `npm run ingest -- --check` — confirme adaptador, URL resolvida (env ou
+   `baseUrl`), grupo e status (`fora: disabled` hoje). Nada de rede/banco aqui.
+2. Escolha **uma** fonte e defina a env da tabela com a URL real e autorizada
+   (ex.: `ARROBOI_SOURCE_PROGRAMA_LEILOES_URL=https://…`). Com URL real a fonte
+   liga sozinha, sem editar o `sources.json` (`enabled: false` pode ficar).
+3. `npm run ingest -- --check` de novo: a fonte escolhida deve aparecer como
+   `PRONTA`; as outras continuam `fora: disabled` / `fora: placeholder_url`.
+4. Ensaio com snapshot local (sem rede): `npx tsx src/cli.ts --offline
+   --connector=<id> --limit=5`. Confira `encontrados/descartados` e os avisos de
+   parsing. Se o layout do site mudou, é aqui que aparece.
+5. Ensaio online **sem gravar**: `npx tsx src/cli.ts --online --dry-run
+   --connector=<id> --limit=5`. Precisa terminar sem `erros` (robots/4xx/HTML
+   vazio aparecem aqui). `--offline` lê snapshot; `--online --dry-run` já vai na
+   internet.
+6. Escrever (quando for a hora): `npx tsx src/cli.ts --online --write
+   --connector=<id>` com `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`. Confira no
+   log `modo=online · dryRun=não · supabase=service_role`.
+7. No feed (`Mais → Diagnóstico do feed` / `?admin=1`) veja `lotes: N linha(s)`.
+8. Só depois abra a próxima fonte (repetir 2→7). Fonte com `requiresBrowser`:
+   usar `--browser` (ou `with_browser=true` no workflow), que é o único caso que
+   instala o Playwright.
+9. Reverter é só apagar a env (a fonte volta a `fora: disabled`) — nada de
+   migração/banco nesta etapa.
+
+

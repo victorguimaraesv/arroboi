@@ -141,6 +141,8 @@ export interface Profile {
    * `specialty` continua sincronizado como valor equivalente do banco.
    */
   professions?: ProfessionId[];
+  /** Raças em destaque no perfil (catálogo em `src/data/breeds.ts`). */
+  breeds?: string[];
   bio?: string;
   /** `@usuario` único (minúsculas, números, `.` e `_`). */
   handle?: string;

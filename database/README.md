@@ -18,6 +18,9 @@
    (`profiles.handle` único + e-mail/Instagram/links/galeria, `connections`, `groups`,
    `group_members`, `group_topics`, `group_replies` com RLS). O app funciona sem ela em modo
    catálogo local; com ela, tudo sincroniza no Supabase.
+   **Perfil — raças em destaque:** aplique também `database/migrations/20261224_perfil_racas.sql`
+   (`profiles.breeds text[]`). O app reenvia o upsert sem a coluna caso ela não exista, então nada
+   quebra sem a migration — o campo só não sincroniza.
 7. **Obrigatório — feed público:** aplique `database/migrations/20261223_grants_feed_publico.sql`.
    O `schema.sql` só concedia `grant execute` nas funções; sem `grant select/insert/update/delete`
    nas tabelas o PostgREST responde `42501 permission denied for table …` (HTTP 401) **antes** de

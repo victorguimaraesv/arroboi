@@ -13,6 +13,7 @@ import {
   trackLead,
 } from '../lib/actions';
 import { timeAgo } from '../lib/format';
+import { lotCover } from '../lib/media';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -187,7 +188,7 @@ export default function Messages() {
             className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2"
           >
             <MediaImage
-              src={lot.media_urls[0]}
+              src={lotCover(lot)}
               alt=""
               loading="lazy"
               className="h-10 w-12 rounded-lg object-cover"

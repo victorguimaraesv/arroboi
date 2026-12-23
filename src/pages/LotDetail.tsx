@@ -33,6 +33,7 @@ import {
   timeAgo,
 } from '../lib/format';
 import { lotDistanceKm } from '../lib/geo';
+import { lotCover } from '../lib/media';
 import {
   geneticBadge,
   geneticTypeOf,
@@ -507,7 +508,7 @@ export default function LotDetail() {
                   className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2"
                 >
                   <MediaImage
-                    src={item.media_urls[0]}
+                    src={lotCover(item)}
                     alt=""
                     loading="lazy"
                     className="h-11 w-14 rounded-lg object-cover"

@@ -1,32 +1,25 @@
-import sourcesFile from '../sources.json';
+import {
+  loadRegistry,
+  resolveSources,
+  type ResolvedSource,
+  type SourceSpec,
+} from './connectors/registry';
 
-export interface SourceDefinition {
-  id: string;
-  name: string;
-  country: 'BR' | 'PY';
-  regions: string[];
-  kind: 'html' | 'json' | 'spa';
-  url: string;
-  seed: string;
-  env_url?: string;
-  enabled: boolean;
+export type SourceDefinition = SourceSpec;
+
+/**
+ * Fontes que podem rodar agora (habilitadas, URL real, adaptador existente e
+ * sem exigir browser). O registry é a fonte da verdade — `sources.json`.
+ */
+export function configuredSources(browser = false): ResolvedSource[] {
+  return resolveSources({ browser }).filter((source) => source.runnable);
 }
 
-export const SOURCE_CATALOG = sourcesFile as {
-  version: number;
-  policy: { respect_robots_txt: boolean; terms_review_required: boolean; user_agent: string; offline_snapshots: boolean };
-  sources: SourceDefinition[];
-};
-
-export function configuredSources(): SourceDefinition[] {
-  return SOURCE_CATALOG.sources
-    .filter((source) => source.enabled)
-    .map((source) =>
-      source.env_url && process.env[source.env_url]
-        ? { ...source, url: process.env[source.env_url] as string }
-        : source,
-    );
+/** Problemas estruturais do `sources.json` (id duplicado, kind inválido...). */
+export function registryProblems(): { id: string; problem: string }[] {
+  return loadRegistry().problems;
 }
+
 
 export const CURRENCY_TO_BRL = {
   BRL: Number(process.env.ARROBOI_BRL_RATE ?? 1),
@@ -81,6 +74,12 @@ export const CONFIG = {
   minDelayMs: Number(process.env.ARROBOI_MIN_DELAY_MS ?? 1200),
   maxRetries: Number(process.env.ARROBOI_MAX_RETRIES ?? 3),
   requestTimeoutMs: Number(process.env.ARROBOI_TIMEOUT_MS ?? 15000),
+  /** Timeout da fonte inteira (coleta + parsing). Isola conector travado. */
+  connectorTimeoutMs: Number(process.env.ARROBOI_CONNECTOR_TIMEOUT_MS ?? 120000),
+  /** Tentativas curtas por fonte (total = retries + 1). Uma fonte caindo não derruba o job. */
+  connectorRetries: Number(process.env.ARROBOI_CONNECTOR_RETRIES ?? 1),
+  /** Playwright habilitado? SPA (`requiresBrowser`) só entra com isto ligado. */
+  browser: process.env.ARROBOI_BROWSER === '1' || process.env.ARROBOI_BROWSER === 'true',
   supabaseUrl: trimmedEnv(process.env.SUPABASE_URL) || trimmedEnv(process.env.VITE_SUPABASE_URL),
   /**
    * Apenas a service role. Sem fallback para `SUPABASE_ANON_KEY`: a ingestão

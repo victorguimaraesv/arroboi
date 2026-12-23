@@ -17,12 +17,13 @@ import {
   setGroupMembership,
   setLotActive,
   setPostActive,
+  setTheme,
   signInWithEmail,
   signOutAccount,
   updateProfile,
 } from '../lib/actions';
 import { statesFor } from '../lib/geo';
-import { formatMoney } from '../lib/format';
+import { formatDateTime, formatMoney } from '../lib/format';
 import { MAX_LOT_PHOTO_BYTES, uploadImage } from '../lib/storage';
 import { isValidWhatsApp, maskWhatsApp, normalizeWhatsApp } from '../lib/whatsapp';
 import {
@@ -32,7 +33,8 @@ import {
   normalizeHandle,
   normalizeInstagram,
 } from '../lib/community';
-import { isFeaturedActive, lotStateLabel } from '../lib/lotStatus';
+import { isFeaturedActive, isLotVisible, lotStateLabel } from '../lib/lotStatus';
+import { lotCover } from '../lib/media';
 import { highlightWhatsAppUrl } from '../lib/commercial';
 import {
   DEFAULT_PROFESSION_ID,
@@ -43,13 +45,17 @@ import {
   professionSpecialty,
 } from '../data/professions';
 import type { Profession } from '../data/professions';
+import { BREEDS, MAX_BREEDS, normalizeBreeds } from '../data/breeds';
 import {
+  AlertIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   HeartIcon,
   ImageIcon,
+  MoonIcon,
   PlusIcon,
   SendIcon,
+  SunIcon,
   TagIcon,
   WhatsAppIcon,
   XIcon,
@@ -85,6 +91,10 @@ export default function ProfilePage() {
   const [city, setCity] = useState(state.me.city);
   const [farm, setFarm] = useState(state.me.farm_name ?? '');
   const [bio, setBio] = useState(state.me.bio ?? '');
+  const [breeds, setBreeds] = useState<string[]>(() => normalizeBreeds(state.me.breeds));
+  /** Aviso inline da seção: substitui o toast flutuante, que cobria o formulário. */
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const noticeTimer = useRef<number | undefined>(undefined);
   const [avatarUrl, setAvatarUrl] = useState(state.me.avatar_url ?? '');
   const [coverUrl, setCoverUrl] = useState(state.me.cover_url ?? '');
   const [photos, setPhotos] = useState<string[]>(state.me.photos ?? []);
@@ -105,6 +115,9 @@ export default function ProfilePage() {
   const myLots = state.lots
     .filter((lot) => lot.origin === 'usuario')
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  /** Só lotes visíveis (ativos e não vencidos) — "Meus Lotes Ativos". */
+  const activeLots = myLots.filter((lot) => isLotVisible(lot));
+  const activeAlerts = state.alerts.filter((alert) => alert.is_active).length;
   const myPosts = state.posts.filter((post) => post.author_profile_id === state.me.id);
   const saved = state.lots.filter((lot) => state.liked[lot.id]);
   const connectionIds = myConnections();
@@ -146,12 +159,16 @@ export default function ProfilePage() {
     if (!instagram && remote.instagram) setInstagram(remote.instagram);
     if (!photos.length && remote.photos?.length) setPhotos(remote.photos);
     if (!links.length && remote.links?.length) setLinks(remote.links);
+    if (!breeds.length && remote.breeds?.length) setBreeds(normalizeBreeds(remote.breeds));
     // `professions` só é preenchido se o usuário ainda não escolheu nada além do padrão.
     if (professions.length <= 1 && professions[0] === DEFAULT_PROFESSION_ID && remote.professions?.length) {
       setProfessions(remote.professions);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.hydrated]);
+
+  // Limpa o timer do aviso inline ao sair da tela.
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   useEffect(() => {
     const hash = window.location.hash.replace('#', '');
@@ -226,13 +243,28 @@ export default function ProfilePage() {
     });
   };
 
+  /** Mostra o aviso dentro do card (nunca sobreposto ao formulário). */
+  const flash = (kind: 'ok' | 'error', text: string) => {
+    setNotice({ kind, text });
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 4200);
+  };
+
+  const toggleBreed = (breed: string) => {
+    setBreeds((current) => {
+      if (current.includes(breed)) return current.filter((item) => item !== breed);
+      if (current.length >= MAX_BREEDS) return current;
+      return normalizeBreeds([...current, breed]);
+    });
+  };
+
   const save = () => {
     if (handlePreview && !handleValid) {
-      toast.show('@usuario inválido: minúsculas, números, ponto ou underline (3–24).');
+      flash('error', '@usuario inválido: minúsculas, números, ponto ou underline (3–24).');
       return;
     }
     if (handleTaken) {
-      toast.show(`@${handlePreview} já está em uso.`);
+      flash('error', `@${handlePreview} já está em uso.`);
       return;
     }
     const cleanProfessions = normalizeProfessions(professions);
@@ -251,16 +283,17 @@ export default function ProfilePage() {
       avatar_url: avatarUrl || undefined,
       cover_url: coverUrl || undefined,
       photos,
+      breeds: normalizeBreeds(breeds),
       handle: handlePreview,
       email,
       instagram: instagram.trim() || undefined,
       links,
     });
     if (!result.ok) {
-      toast.show(result.error ?? 'Não foi possível salvar.');
+      flash('error', result.error ?? 'Não foi possível salvar.');
       return;
     }
-    toast.show('Conta atualizada.');
+    flash('ok', 'Conta atualizada.');
   };
 
   const submitEmail = async () => {
@@ -332,65 +365,72 @@ export default function ProfilePage() {
       </header>
 
       <main className="scroll-area px-4">
-        {/* 1. Cabeçalho da rede profissional: identidade + conexões + DM no mesmo bloco. */}
+        {/* 1. Cabeçalho da rede profissional: banner + avatar + contadores. */}
         <section className="card mt-3 overflow-hidden">
-          <div className="relative h-24 w-full bg-surface-2">
+          {/* Banner inteiro é o botão de capa (sem pílula flutuante cobrindo a foto). */}
+          <button
+            type="button"
+            onClick={() => coverInput.current?.click()}
+            aria-label={coverUrl ? 'Trocar capa do perfil' : 'Adicionar capa do perfil'}
+            title={coverUrl ? 'Trocar capa do perfil' : 'Adicionar capa do perfil'}
+            className="relative block h-24 w-full bg-surface-2"
+          >
             {coverUrl ? (
-              <img src={coverUrl} alt="Capa do perfil" className="h-full w-full object-cover" />
+              <img
+                src={coverUrl}
+                alt="Capa do perfil"
+                className="h-full w-full object-cover"
+                style={{ objectFit: 'cover' }}
+              />
             ) : (
-              <button
-                type="button"
-                onClick={() => coverInput.current?.click()}
-                className="flex h-full w-full flex-col items-center justify-center gap-1 text-[9.5px] text-faint"
-              >
+              <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-[9.5px] text-faint">
                 <ImageIcon size={16} />
                 Capa opcional — toque para enviar
-              </button>
+              </span>
             )}
-            {coverUrl ? (
-              <button
-                type="button"
-                onClick={() => coverInput.current?.click()}
-                className="absolute right-2 top-2 rounded-full border border-white/50 bg-black/55 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur"
-              >
-                Trocar capa
-              </button>
-            ) : null}
-            <input
-              ref={coverInput}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(event) => void pickImage(event.target.files?.[0], 'cover')}
-            />
-          </div>
+          </button>
+          <input
+            ref={coverInput}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => void pickImage(event.target.files?.[0], 'cover')}
+          />
 
           <div className="px-3 pb-2.5">
             <div className="flex items-end gap-2">
-              <div className="-mt-7 rounded-full border-2 border-app bg-app">
+              {/* Avatar circular clicável sobreposto ao banner (sem botão "Foto" por cima). */}
+              <button
+                type="button"
+                onClick={() => avatarInput.current?.click()}
+                aria-label="Trocar foto de perfil"
+                title="Trocar foto de perfil"
+                className="-mt-7 shrink-0 overflow-hidden rounded-full border-2 border-app bg-app active:scale-[0.98]"
+              >
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
                     alt="Foto de perfil"
-                    className="h-[58px] w-[58px] rounded-full object-cover"
+                    className="h-[62px] w-[62px] rounded-full object-cover"
+                    style={{ objectFit: 'cover' }}
                   />
                 ) : (
-                  <Avatar name={displayName} country={country} size={58} />
+                  <Avatar name={displayName} size={62} />
                 )}
-              </div>
+              </button>
               <div className="min-w-0 flex-1 pb-0.5">
                 <p className="truncate text-[14px] font-semibold leading-tight">{displayName}</p>
-                <p className="truncate text-[10px] text-muted">
-                  {handleLabel} · {placeLabel} · {country}
+                <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted">
+                  <span className="min-w-0 truncate">{handleLabel}</span>
+                  <span
+                    className="shrink-0 rounded border border-line-strong px-1 py-[1px] text-[8px] font-semibold tracking-wide text-ink"
+                    aria-label={`País ${country}`}
+                  >
+                    {country}
+                  </span>
+                  <span className="min-w-0 truncate">{placeLabel}</span>
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => avatarInput.current?.click()}
-                className="shrink-0 rounded-lg border border-line px-2 py-1 text-[9px]"
-              >
-                Foto
-              </button>
               <input
                 ref={avatarInput}
                 type="file"
@@ -462,20 +502,263 @@ export default function ProfilePage() {
               </Link>
             </div>
 
-            {/* Gancho discreto: classificados ainda não abrem para publicação. */}
-            <Link
-              to="/classificados"
-              className="mt-2 flex items-center gap-1.5 text-[9.5px] text-muted"
-            >
+            {/* Classificados fora do escopo imediato: aviso discreto, sem rota e sem link. */}
+            <p className="mt-2 flex items-center gap-1.5 text-[9.5px] text-muted">
               <TagIcon size={11} />
-              <span className="font-medium">Classificados (em breve)</span>
+              <span className="font-medium">Classificados</span>
               <span className="min-w-0 truncate text-faint">· caminhões, vagas e emprego</span>
-              <ChevronRightIcon size={11} className="ml-auto shrink-0 text-faint" />
-            </Link>
+              <span className="ml-auto shrink-0 rounded-full border border-line px-1.5 py-[1px] text-[8px] uppercase tracking-wide text-faint">
+                em breve
+              </span>
+            </p>
           </div>
         </section>
 
-        {/* 2. Acesso e conta: e-mail (Supabase Auth) + @usuario único. */}
+        {/* 2. Identidade profissional: capa/foto ficam no topo; aqui ficam os campos. */}
+        <section className="card mt-3 space-y-2.5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold">Identidade profissional</p>
+            <span className="text-[9px] text-faint">capa e foto no topo</span>
+          </div>
+
+          {/* Aviso inline (aria-live): nunca sobrepõe os campos desta seção. */}
+          {notice ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className={
+                notice.kind === 'ok'
+                  ? 'rounded-lg border border-line-strong px-2.5 py-2 text-[10px] font-medium text-ink'
+                  : 'rounded-lg border border-dashed border-line-strong px-2.5 py-2 text-[10px] font-medium text-ink'
+              }
+            >
+              {notice.text}
+            </p>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="label mb-1 block">Atuação principal</span>
+              <select
+                value={primaryProfession}
+                onChange={(event) => setPrimaryProfession(event.target.value as ProfessionId)}
+                className="field"
+                aria-label="Atuação principal na pecuária"
+              >
+                {PROFESSION_OPTIONS.map(({ group, items }) => (
+                  <optgroup key={group.key} label={group.label}>
+                    {items.map((profession) => (
+                      <option key={profession.id} value={profession.id}>
+                        {profession.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="label mb-1 block">Atuação secundária</span>
+              <select
+                value={secondaryProfession}
+                onChange={(event) =>
+                  setSecondaryProfession(event.target.value as ProfessionId | '')
+                }
+                className="field"
+                aria-label="Atuação secundária na pecuária"
+              >
+                <option value="">Nenhuma</option>
+                {PROFESSION_OPTIONS.map(({ group, items }) => (
+                  <optgroup key={group.key} label={group.label}>
+                    {items
+                      .filter((profession) => profession.id !== primaryProfession)
+                      .map((profession) => (
+                        <option key={profession.id} value={profession.id}>
+                          {profession.label}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="text-[9px] leading-relaxed text-faint">
+            A principal vira o badge do perfil; a secundária aparece ao lado, em contorno. Dá para
+            trocar quando a atuação mudar.
+          </p>
+
+          <label className="block">
+            <span className="label mb-1 block">Nome / razão social</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="field"
+              placeholder="Seu nome ou o nome da fazenda"
+            />
+          </label>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="label mb-1 block">Tipo de conta</span>
+              <select
+                value={type}
+                onChange={(event) => setType(event.target.value as ProfileType)}
+                className="field"
+                aria-label="Tipo de conta no marketplace"
+              >
+                {TYPES.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="label mb-1 block">Fazenda principal</span>
+              <input
+                value={farm}
+                onChange={(event) => setFarm(event.target.value)}
+                className="field"
+                placeholder="Aparece no feed"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="label mb-1 block">País</span>
+              <select
+                value={country}
+                onChange={(event) => {
+                  const value = event.target.value as CountryCode;
+                  setCountry(value);
+                  setUf(statesFor(value)[0]?.code ?? '');
+                }}
+                className="field"
+              >
+                <option value="BR">Brasil</option>
+                <option value="PY">Paraguai</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="label mb-1 block">Estado / Depto</span>
+              <select value={uf} onChange={(event) => setUf(event.target.value)} className="field">
+                {statesFor(country).map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="label mb-1 block">Cidade</span>
+            <input value={city} onChange={(event) => setCity(event.target.value)} className="field" />
+          </label>
+
+          <label className="block">
+            <span className="label mb-1 block">Bio curta</span>
+            <textarea
+              value={bio}
+              onChange={(event) => setBio(event.target.value)}
+              rows={2}
+              maxLength={220}
+              className="field resize-none"
+              placeholder="O que você faz, onde atua e como negocia"
+            />
+          </label>
+
+          <div>
+            <span className="label mb-1 block">Raças em destaque</span>
+            <div className="flex flex-wrap gap-1.5">
+              {BREEDS.map((breed) => {
+                const active = breeds.includes(breed);
+                return (
+                  <button
+                    key={breed}
+                    type="button"
+                    onClick={() => toggleBreed(breed)}
+                    aria-pressed={active}
+                    className={
+                      active
+                        ? 'rounded-full bg-invert px-2 py-[3px] text-[9.5px] font-semibold text-ink-invert'
+                        : 'rounded-full border border-line px-2 py-[3px] text-[9.5px] font-medium text-muted'
+                    }
+                  >
+                    {breed}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-[9px] leading-relaxed text-faint">
+              {breeds.length}/{MAX_BREEDS} selecionadas — aparecem no perfil e ajudam no cruzamento com
+              os lotes do feed.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy}
+            className="btn-primary w-full text-[12px] disabled:opacity-60"
+          >
+            {busy ? 'Processando imagem…' : 'Salvar perfil'}
+          </button>
+          <p className="text-[9px] leading-relaxed text-faint">
+            Salva conta, @usuario, atuações, capa, foto e galeria de uma vez.
+          </p>
+        </section>
+
+        {/* 3. Funcionalidades & Atividade: Meus Lotes Ativos (só dado real; vazio é vazio). */}
+        <section className="card mt-3 p-3" aria-label="Funcionalidades e atividade">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold">Funcionalidades &amp; Atividade</p>
+            <Link to="/publicar" className="text-[9.5px] underline underline-offset-2">
+              + Publicar
+            </Link>
+          </div>
+          <p className="mt-0.5 text-[9.5px] text-muted">Meus Lotes Ativos</p>
+
+          <ul className="mt-2 space-y-2">
+            {activeLots.map((lot) => (
+              <li key={lot.id} className="rounded-xl border border-line p-2">
+                <Link to={`/lote/${lot.id}`} className="flex items-center gap-2">
+                  <MediaImage
+                    src={lotCover(lot)}
+                    alt=""
+                    loading="lazy"
+                    className="h-11 w-14 shrink-0 rounded-lg object-cover"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="min-w-0 truncate text-[11px] font-semibold">{lot.title}</span>
+                      {isFeaturedActive(lot) ? (
+                        <span className="shrink-0 rounded bg-invert px-1 py-[1px] text-[8px] font-semibold uppercase tracking-wide text-ink-invert">
+                          Destaque
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[9px] text-muted">
+                      {lot.city}/{lot.state} • {formatDateTime(lot.created_at, lot.country_code)}
+                    </span>
+                  </span>
+                  <ChevronRightIcon size={12} className="shrink-0 text-faint" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {activeLots.length === 0 ? (
+            <p className="mt-2 rounded-xl border border-dashed border-line px-3 py-2 text-[10px] leading-relaxed text-muted">
+              Nenhum lote ativo agora.{' '}
+              {myLots.length
+                ? 'Os anúncios pausados ou encerrados continuam listados em Publicações.'
+                : 'Publique uma venda direta ou um leilão para aparecer aqui.'}
+            </p>
+          ) : null}
+        </section>
+
+        {/* 4. Acesso e conta: e-mail (Supabase Auth) + @usuario único. */}
         <section className="card mt-3 space-y-2 p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[12px] font-semibold">Acesso e conta</p>
@@ -555,162 +838,43 @@ export default function ProfilePage() {
               Escolha o @usuario que aparece nas conexões, grupos e publicações.
             </p>
           )}
+
+          {/* Número/Contato e Chat por lote: estado real, sem formulário duplicado. */}
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+            <li>
+              <a href="#contato" className="flex items-center gap-2 px-2.5 py-2">
+                <WhatsAppIcon size={13} className="shrink-0 text-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-medium">Número / Contato</span>
+                  <span className="block truncate text-[9.5px] text-muted">
+                    {state.me.whatsapp
+                      ? whatsappMask
+                        ? `vinculado ${whatsappMask}`
+                        : 'vinculado'
+                      : 'nenhum número — anúncios usam o chat do app'}
+                  </span>
+                </span>
+                <ChevronRightIcon size={12} className="shrink-0 text-faint" />
+              </a>
+            </li>
+            <li>
+              <Link to="/mensagens" className="flex items-center gap-2 px-2.5 py-2">
+                <SendIcon size={13} className="shrink-0 text-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-medium">Chat por lote</span>
+                  <span className="block truncate text-[9.5px] text-muted">
+                    {state.conversations.length} conversa(s)
+                    {unreadMessages ? ` • ${unreadMessages} não lida(s)` : ''}
+                  </span>
+                </span>
+                <ChevronRightIcon size={12} className="shrink-0 text-faint" />
+              </Link>
+            </li>
+          </ul>
         </section>
 
-        {/* 3. Identidade profissional: capa/foto ficam no topo; aqui ficam os campos. */}
-        <section className="card mt-3 space-y-2.5 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[12px] font-semibold">Identidade profissional</p>
-            <span className="text-[9px] text-faint">capa e foto no topo</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="label mb-1 block">Atuação principal</span>
-              <select
-                value={primaryProfession}
-                onChange={(event) => setPrimaryProfession(event.target.value as ProfessionId)}
-                className="field"
-                aria-label="Atuação principal na pecuária"
-              >
-                {PROFESSION_OPTIONS.map(({ group, items }) => (
-                  <optgroup key={group.key} label={group.label}>
-                    {items.map((profession) => (
-                      <option key={profession.id} value={profession.id}>
-                        {profession.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="label mb-1 block">Atuação secundária</span>
-              <select
-                value={secondaryProfession}
-                onChange={(event) =>
-                  setSecondaryProfession(event.target.value as ProfessionId | '')
-                }
-                className="field"
-                aria-label="Atuação secundária na pecuária"
-              >
-                <option value="">Nenhuma</option>
-                {PROFESSION_OPTIONS.map(({ group, items }) => (
-                  <optgroup key={group.key} label={group.label}>
-                    {items
-                      .filter((profession) => profession.id !== primaryProfession)
-                      .map((profession) => (
-                        <option key={profession.id} value={profession.id}>
-                          {profession.label}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-          </div>
-          <p className="text-[9px] leading-relaxed text-faint">
-            A principal vira o badge do perfil; a secundária aparece ao lado, em contorno. Dá para
-            trocar quando a atuação mudar.
-          </p>
-
-          <label className="block">
-            <span className="label mb-1 block">Nome / razão social</span>
-            <input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="field"
-              placeholder="Seu nome ou o nome da fazenda"
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="label mb-1 block">Tipo de conta</span>
-              <select
-                value={type}
-                onChange={(event) => setType(event.target.value as ProfileType)}
-                className="field"
-                aria-label="Tipo de conta no marketplace"
-              >
-                {TYPES.map((option) => (
-                  <option key={option.key} value={option.key}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="label mb-1 block">Fazenda / leiloeira</span>
-              <input
-                value={farm}
-                onChange={(event) => setFarm(event.target.value)}
-                className="field"
-                placeholder="Aparece no feed"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="label mb-1 block">País</span>
-              <select
-                value={country}
-                onChange={(event) => {
-                  const value = event.target.value as CountryCode;
-                  setCountry(value);
-                  setUf(statesFor(value)[0]?.code ?? '');
-                }}
-                className="field"
-              >
-                <option value="BR">Brasil</option>
-                <option value="PY">Paraguai</option>
-              </select>
-            </label>
-            <label className="block">
-              <span className="label mb-1 block">Estado / Depto</span>
-              <select value={uf} onChange={(event) => setUf(event.target.value)} className="field">
-                {statesFor(country).map((option) => (
-                  <option key={option.code} value={option.code}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="label mb-1 block">Cidade</span>
-            <input value={city} onChange={(event) => setCity(event.target.value)} className="field" />
-          </label>
-
-          <label className="block">
-            <span className="label mb-1 block">Bio curta</span>
-            <textarea
-              value={bio}
-              onChange={(event) => setBio(event.target.value)}
-              rows={2}
-              maxLength={220}
-              className="field resize-none"
-              placeholder="O que você faz, onde atua e como negocia"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={save}
-            disabled={busy}
-            className="btn-primary w-full text-[12px] disabled:opacity-60"
-          >
-            {busy ? 'Processando imagem…' : 'Salvar perfil'}
-          </button>
-          <p className="text-[9px] leading-relaxed text-faint">
-            Salva conta, @usuario, atuações, capa, foto e galeria de uma vez.
-          </p>
-        </section>
-
-        {/* 4. WhatsApp: só o estado na tela — nunca o número completo. */}
-        <section className="card mt-3 space-y-2 p-3" data-section="whatsapp">
+        {/* 5. WhatsApp: só o estado na tela — nunca o número completo. */}
+        <section id="contato" className="card mt-3 space-y-2 scroll-mt-3 p-3" data-section="whatsapp">
           <div className="flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-[12px] font-semibold">
               <WhatsAppIcon size={13} /> WhatsApp vinculado
@@ -775,7 +939,73 @@ export default function ProfilePage() {
           {whatsappError ? <p className="text-[9.5px] text-muted">{whatsappError}</p> : null}
         </section>
 
-        {/* 5. Redes e links. */}
+        {/* Configurações e Alertas: alertas de praça + modo de visualização. */}
+        <section className="card mt-3 p-3" aria-label="Configurações e alertas">
+          <p className="text-[12px] font-semibold">Configurações e Alertas</p>
+
+          <ul className="mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line">
+            <li>
+              <Link to="/alertas" className="flex items-center gap-2 px-2.5 py-2">
+                <AlertIcon size={13} className="shrink-0 text-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-medium">Alertas de praça</span>
+                  <span className="block truncate text-[9.5px] text-muted">
+                    {activeAlerts
+                      ? `${activeAlerts} ativo(s) • ${state.location.label}`
+                      : `nenhum ativo • praça ${state.location.label}`}
+                  </span>
+                </span>
+                <ChevronRightIcon size={12} className="shrink-0 text-faint" />
+              </Link>
+            </li>
+            <li className="px-2.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  {state.theme === 'dark' ? (
+                    <MoonIcon size={13} className="shrink-0 text-muted" />
+                  ) : (
+                    <SunIcon size={13} className="shrink-0 text-muted" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-medium">Modo de visualização</span>
+                    <span className="block truncate text-[9.5px] text-muted">
+                      {state.theme === 'dark' ? 'Modo Escuro ativo' : 'Modo Claro ativo'} • salvo neste
+                      dispositivo
+                    </span>
+                  </span>
+                </span>
+                <span className="flex shrink-0 overflow-hidden rounded-full border border-line">
+                  <button
+                    type="button"
+                    onClick={() => setTheme('light')}
+                    aria-pressed={state.theme === 'light'}
+                    className={`flex items-center gap-1 px-2 py-1 text-[9.5px] ${
+                      state.theme === 'light'
+                        ? 'bg-invert font-semibold text-ink-invert'
+                        : 'text-muted'
+                    }`}
+                  >
+                    <SunIcon size={11} /> Claro
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    aria-pressed={state.theme === 'dark'}
+                    className={`flex items-center gap-1 px-2 py-1 text-[9.5px] ${
+                      state.theme === 'dark'
+                        ? 'bg-invert font-semibold text-ink-invert'
+                        : 'text-muted'
+                    }`}
+                  >
+                    <MoonIcon size={11} /> Escuro
+                  </button>
+                </span>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        {/* 6. Redes e links. */}
         <section className="card mt-3 space-y-2 p-3">
           <p className="text-[12px] font-semibold">Redes e links</p>
           <label className="block">
@@ -960,15 +1190,12 @@ export default function ProfilePage() {
               return (
                 <li key={lot.id} className="rounded-xl border border-line p-2">
                   <div className="flex items-center gap-2">
-                    {lot.media_urls[0] ? (
-                      <MediaImage
-                        src={lot.media_urls[0]}
-                        alt=""
-                        className="h-10 w-12 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <div className="h-10 w-12 rounded-lg bg-surface-2" />
-                    )}
+                    <MediaImage
+                      src={lotCover(lot)}
+                      alt=""
+                      loading="lazy"
+                      className="h-10 w-12 rounded-lg object-cover"
+                    />
                     <Link to={`/lote/${lot.id}`} className="min-w-0 flex-1">
                       <span className="block truncate text-[11px] font-semibold">{lot.title}</span>
                       <span className="block text-[9px] text-muted">

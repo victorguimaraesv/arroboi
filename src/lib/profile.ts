@@ -82,6 +82,11 @@ export function mergeProfiles(local: Profile, remote: Profile): Profile {
     (remote.links?.length ?? 0) >= (local.links?.length ?? 0)
       ? (remote.links ?? local.links)
       : local.links;
+  // Raças em destaque: mesma regra das galerias — registro vazio não apaga.
+  merged.breeds =
+    (remote.breeds?.length ?? 0) >= (local.breeds?.length ?? 0)
+      ? (remote.breeds ?? local.breeds)
+      : local.breeds;
 
   return merged;
 }
@@ -93,7 +98,10 @@ export function profileNeedsSync(remote: Profile, merged: Profile): boolean {
     (!filled(remote.handle) && filled(merged.handle)) ||
     (!filled(remote.avatar_url) && filled(merged.avatar_url)) ||
     (!filled(remote.cover_url) && filled(merged.cover_url)) ||
-    (!filled(remote.whatsapp) && filled(merged.whatsapp))
+    (!filled(remote.whatsapp) && filled(merged.whatsapp)) ||
+    // Raças em destaque só existem no banco depois da migration 20261224:
+    // perfil remoto sem raças é reenviado uma vez (o upsert tem fallback).
+    (!(remote.breeds?.length ?? 0) && (merged.breeds?.length ?? 0) > 0)
   );
 }
 

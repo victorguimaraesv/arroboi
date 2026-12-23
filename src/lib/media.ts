@@ -132,7 +132,72 @@ function pickDiverse<T>(
 
 /** Candidatos de foto de um lote: mídia do anúncio + pool da categoria. */
 export function lotPhotoCandidates(lot: Lot): string[] {
-  return [...(lot.media_urls ?? []), ...(LOT_POOL[lot.category] ?? GADO)];
+  return [...realPhotos(lot), ...bandPoolFor(lot), ...(LOT_POOL[lot.category] ?? GADO)];
+}
+
+/**
+ * Faixa de quantidade do lote — define o repertório de fallback (um touro
+ * sozinho não pode ser ilustrado com um curral cheio, e um lote de 400
+ * cabeças não pode aparecer como um único animal).
+ */
+export type LotSizeBand = 'unico' | 'pequeno' | 'medio' | 'grande' | 'lote_grande';
+
+export function lotSizeBand(quantity: number | null | undefined): LotSizeBand {
+  const heads = Number(quantity ?? 0);
+  if (!Number.isFinite(heads) || heads <= 1) return 'unico';
+  if (heads <= 30) return 'pequeno';
+  if (heads <= 120) return 'medio';
+  if (heads <= 300) return 'grande';
+  return 'lote_grande';
+}
+
+/** Categorias cujo animal é fêmea (matriz/vaca/novilha/leite). */
+const FEMALE_CATEGORIES = new Set<LotCategory>(['matriz', 'novilha', 'vaca_invernada', 'leite']);
+
+/** Repertório P&B de fallback por faixa × categoria (acervo local licenciado). */
+function bandPoolFor(lot: Pick<Lot, 'quantity' | 'category'>): string[] {
+  const band = lotSizeBand(lot.quantity);
+  if (lot.category === 'semen') return TOUROS;
+  switch (band) {
+    case 'unico':
+      return FEMALE_CATEGORIES.has(lot.category) ? MATRIZES : TOUROS;
+    case 'pequeno':
+      return [...BEZERROS, ...MATRIZES];
+    case 'medio':
+      return [...GADO, ...BEZERROS];
+    case 'grande':
+      return [...PASTO, ...GADO];
+    default:
+      return [...CONFINAMENTO, ...PASTO];
+  }
+}
+
+/** Mídia real do lote (fonte/usuário) — o fallback local não conta como foto real. */
+export function realPhotos(lot: Pick<Lot, 'media_urls'>): string[] {
+  return (lot.media_urls ?? [])
+    .map((url) => (url ?? '').trim())
+    .filter((url) => Boolean(url) && url !== FALLBACK_PHOTO);
+}
+
+/**
+ * Fallback determinístico (P&B, acervo local licenciado): mesma faixa de
+ * quantidade + mesma categoria + mesmo id ⇒ sempre a mesma foto. Sem internet,
+ * sem imagem gerada, sem repetir o mesmo arquivo entre lotes vizinhos quando
+ * `diverseLotCovers` está em uso.
+ */
+export function lotFallbackPhoto(lot: Pick<Lot, 'id' | 'quantity' | 'category'>): string {
+  const pool = rotated(bandPoolFor(lot), hash(`${lot.id}|${lotSizeBand(lot.quantity)}|${lot.category}`));
+  return pool[0] ?? FALLBACK_PHOTO;
+}
+
+/**
+ * Capa do lote para cards e listas:
+ *   1. foto real (fonte ou usuário) — sempre tem prioridade;
+ *   2. fallback por faixa de quantidade × categoria (determinístico);
+ *   3. fallback neutro local (`fallback-gado.webp`).
+ */
+export function lotCover(lot: Pick<Lot, 'id' | 'quantity' | 'category' | 'media_urls'>): string {
+  return realPhotos(lot)[0] ?? lotFallbackPhoto(lot);
 }
 
 /** Mapa `lotId -> capa` sem repetir foto entre os cards visíveis do feed. */

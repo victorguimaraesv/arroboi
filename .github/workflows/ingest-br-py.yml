@@ -16,6 +16,24 @@ on:
         options:
           - 'false'
           - 'true'
+      group:
+        description: 'Grupo de agenda do registry (daily / auctions / weekly / ALL)'
+        type: choice
+        required: false
+        default: 'ALL'
+        options:
+          - 'ALL'
+          - 'daily'
+          - 'auctions'
+          - 'weekly'
+      with_browser:
+        description: 'Incluir fontes requiresBrowser (SPA) — instala Playwright só neste caso'
+        type: choice
+        required: false
+        default: 'false'
+        options:
+          - 'false'
+          - 'true'
 
 # Nunca sobrepõe execuções: uma fila por vez.
 concurrency:
@@ -39,9 +57,13 @@ jobs:
       # quando marcado explicitamente no workflow_dispatch. Antes o input nascia
       # com 'true' e o job rodava sempre em simulação sem gravar nada.
       DRY_RUN: ${{ inputs.dry_run || 'false' }}
+      GROUP: ${{ inputs.group || 'ALL' }}
+      WITH_BROWSER: ${{ inputs.with_browser || 'false' }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ARROBOI_LOG_DIR: logs
+      # Playwright fica fora do fluxo padrão: só liga com with_browser=true.
+      ARROBOI_BROWSER: ${{ inputs.with_browser == 'true' && '1' || '0' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -82,16 +104,29 @@ jobs:
           esac
           echo "credenciais ok: gravando com a service_role."
 
+      - name: Playwright (somente quando with_browser=true)
+        if: ${{ inputs.with_browser == 'true' }}
+        run: |
+          # SPA (requiresBrowser) fica fora do fluxo padrão: o Playwright só é
+          # instalado quando o operador marca with_browser=true no dispatch.
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+
       - name: Rodar ingestão
         run: |
           # Grava por padrão: --online --write (dryRun=não).
-          FLAGS="--online --country=ALL"
+          # O registry (ingestion/sources.json) decide quais fontes rodam; fontes
+          # com URL placeholder (example.com) e pendentes (enabled: false) ficam fora.
+          FLAGS="--online --country=ALL --group=${GROUP:-ALL}"
           if [ "${DRY_RUN}" = "true" ]; then
             FLAGS="${FLAGS} --dry-run"
           else
             FLAGS="${FLAGS} --write"
           fi
-          echo "arroboi ingest ${FLAGS} (DRY_RUN=${DRY_RUN})"
+          if [ "${WITH_BROWSER}" = "true" ]; then
+            FLAGS="${FLAGS} --browser"
+          fi
+          echo "arroboi ingest ${FLAGS} (DRY_RUN=${DRY_RUN} GROUP=${GROUP})"
           npm run ingest -- ${FLAGS}
 
       - name: Publicar logs (14 dias)

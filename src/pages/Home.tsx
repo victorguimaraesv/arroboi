@@ -27,7 +27,7 @@ import {
 import { useAppState } from '../hooks/useAppState';
 import { filterLots, locationSummary, matchesLocation, matchesQuery, sortFeed } from '../lib/geo';
 import { isLotVisible } from '../lib/lotStatus';
-import { diverseLotCovers } from '../lib/media';
+import { diverseLotCovers, lotCover } from '../lib/media';
 import { buildFeedBlocks } from '../lib/feed';
 import { geneticBadge, isGeneticLot } from '../data/categories';
 import { formatMoney } from '../lib/format';
@@ -68,7 +68,7 @@ function GeneticStrip({
             className="w-40 shrink-0 overflow-hidden rounded-xl border border-line bg-surface-2 text-left"
           >
             <MediaImage
-              src={coverOf[lot.id] ?? lot.media_urls[0]}
+              src={coverOf[lot.id] ?? lotCover(lot)}
               alt={lot.title}
               className="h-20 w-full object-cover"
             />

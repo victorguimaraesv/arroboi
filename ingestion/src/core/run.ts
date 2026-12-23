@@ -5,6 +5,7 @@ import { HttpClient } from './http';
 import { rootLogger } from './logger';
 import { LotRepository } from './persist';
 import { dedupeLots } from './dedupe';
+import { withRetry } from './queue';
 import { normalizeRawLot } from '../normalizers/normalize';
 import type { Connector } from '../connectors/types';
 import type { ConnectorRunResult, DroppedLot, NormalizedLot } from '../types';
@@ -13,16 +14,41 @@ export interface RunOptions {
   connectors: Connector[];
   dryRun?: boolean;
   limitPerConnector?: number;
+  /** Fontes que ficaram de fora do run (com motivo) — vai para o log e o resumo. */
+  skipped?: { id: string; reason: string; detail: string }[];
+}
+
+/** Rejeita quando a fonte passa do tempo limite — conector travado não prende o job. */
+async function withTimeout<T>(task: () => Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      task(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          const limit = ms >= 1000 ? `${Math.round(ms / 1000)}s` : `${ms}ms`;
+          reject(new Error(`${label} excedeu ${limit} e foi cancelado`));
+        }, ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 /**
  * Orquestra a ingestão: coleta → normaliza → aplica regras de qualidade →
  * deduplica → persiste → registra ingestion_runs e log local.
+ *
+ * Isolamento por fonte: cada conector roda com timeout próprio e um retry
+ * curto; se uma fonte falhar (rede, parsing, robots.txt, SPA sem Playwright),
+ * o erro é registrado naquele conector e o job segue para os próximos.
  */
 export async function runIngestion(options: RunOptions): Promise<ConnectorRunResult[]> {
   const log = rootLogger.child('runner');
   const repository = new LotRepository(log);
   const results: ConnectorRunResult[] = [];
+  const dryRun = options.dryRun ?? false;
 
   for (const connector of options.connectors) {
     const startedAt = new Date();
@@ -35,26 +61,44 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
     let updated = 0;
 
     try {
-      connectorLog.info(`iniciando conector ${connector.kind} (${connector.countryCode})`);
-      const rawLots = await connector.fetcher({
-        http: new HttpClient(connectorLog),
-        log: connectorLog,
-        offline: CONFIG.offline,
-        seedPath: (file) => path.resolve('seeds', file),
-      });
-      found = rawLots.length;
-      connectorLog.info(`${rawLots.length} registros brutos coletados`);
+      connectorLog.info(
+        `iniciando fonte ${connector.sourceKind ?? connector.kind} (${connector.countryCode})` +
+          `${connector.requiresBrowser ? ' [requer browser]' : ''}`,
+      );
 
-      const normalized: NormalizedLot[] = [];
-      for (const raw of rawLots) {
-        const outcome = normalizeRawLot(connector.name, raw);
-        if (outcome.drop) {
-          drops.push(outcome.drop);
-          connectorLog.warn(`descartado (${outcome.drop.reason}): ${outcome.drop.title}`);
-        } else if (outcome.lot) {
-          normalized.push(outcome.lot);
+      const collect = async (): Promise<NormalizedLot[]> => {
+        const rawLots = await withTimeout(
+          () =>
+            connector.fetcher({
+              http: new HttpClient(connectorLog),
+              log: connectorLog,
+              offline: CONFIG.offline,
+              seedPath: (file) => path.resolve('seeds', file),
+            }),
+          connector.timeoutMs ?? CONFIG.connectorTimeoutMs,
+          `fonte ${connector.name}`,
+        );
+        found = rawLots.length;
+        connectorLog.info(`${rawLots.length} registros brutos coletados`);
+
+        const normalized: NormalizedLot[] = [];
+        for (const raw of rawLots) {
+          const outcome = normalizeRawLot(connector.name, raw);
+          if (outcome.drop) {
+            drops.push(outcome.drop);
+            connectorLog.warn(`descartado (${outcome.drop.reason}): ${outcome.drop.title}`);
+          } else if (outcome.lot) {
+            normalized.push(outcome.lot);
+          }
         }
-      }
+        return normalized;
+      };
+
+      const normalized = await withRetry(collect, connectorLog, {
+        retries: connector.retries ?? CONFIG.connectorRetries,
+        baseDelayMs: 800,
+        label: `fonte ${connector.name}`,
+      });
 
       const limited =
         options.limitPerConnector && normalized.length > options.limitPerConnector
@@ -66,15 +110,15 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
         connectorLog.info(`${duplicates.length} duplicata(s) removida(s) pelo source_hash`);
       }
 
-      const sync = await repository.sync(connector, unique, options.dryRun ?? false);
+      const sync = await repository.sync(connector, unique, dryRun);
       inserted = sync.inserted;
       updated = sync.updated;
 
-      await repository.markMissing(connector, startedAt, options.dryRun ?? false);
+      await repository.markMissing(connector, startedAt, dryRun);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       errors.push(message);
-      connectorLog.error(`falha no conector: ${message}`);
+      connectorLog.error(`falha na fonte (isolada): ${message}`);
     }
 
     const status: ConnectorRunResult['status'] = errors.length
@@ -105,8 +149,8 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
     );
   }
 
-  const expired = options.dryRun ? 0 : await repository.expireStale();
-  await persistLog(results, options.dryRun ?? false, repository.enabled, expired);
+  const expired = dryRun ? 0 : await repository.expireStale();
+  await persistLog(results, dryRun, repository.enabled, expired, options.skipped ?? []);
   return results;
 }
 
@@ -115,6 +159,7 @@ async function persistLog(
   dryRun: boolean,
   supabaseEnabled: boolean,
   expired = 0,
+  skipped: { id: string; reason: string; detail: string }[] = [],
 ): Promise<void> {
   try {
     await mkdir(CONFIG.logDir, { recursive: true });
@@ -136,9 +181,11 @@ async function persistLog(
               updated: acc.updated + result.items_updated,
               dropped: acc.dropped + result.items_dropped,
               errors: acc.errors + result.errors.length,
+              failed: acc.failed + (result.status === 'failed' ? 1 : 0),
             }),
-            { found: 0, inserted: 0, updated: 0, dropped: 0, errors: 0 },
+            { found: 0, inserted: 0, updated: 0, dropped: 0, errors: 0, failed: 0 },
           ),
+          skipped,
           results,
         },
         null,

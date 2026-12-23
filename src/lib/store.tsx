@@ -937,6 +937,7 @@ function profileToRow(profile: Profile): Record<string, unknown> {
     instagram: profile.instagram,
     links: profile.links ?? [],
     photos: profile.photos ?? [],
+    breeds: profile.breeds ?? [],
   };
 }
 

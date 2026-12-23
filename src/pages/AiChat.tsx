@@ -13,6 +13,7 @@ import { setAiTurns, trackLead } from '../lib/actions';
 import { locationSummary, lotDistanceKm } from '../lib/geo';
 import { formatMoney } from '../lib/format';
 import { MapPinIcon, MicIcon, SendIcon } from '../components/Icons';
+import { lotCover } from '../lib/media';
 
 const SUGGESTIONS = [
   { label: 'Bezerros até 150 km', prompt: AI_EXAMPLE_PROMPT },
@@ -252,7 +253,7 @@ export default function AiChat() {
                         className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2"
                       >
                         <MediaImage
-                          src={lot.media_urls[0]}
+                          src={lotCover(lot)}
                           alt=""
                           loading="lazy"
                           className="h-11 w-14 shrink-0 rounded-lg object-cover"

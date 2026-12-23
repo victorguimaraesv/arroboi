@@ -10,6 +10,7 @@ import {
 } from '../lib/actions';
 import { useAppState } from '../hooks/useAppState';
 import { useNow } from '../hooks/useNow';
+import { lotCover } from '../lib/media';
 import { useToast } from './Toast';
 import { EngagementBar } from './EngagementBar';
 import { MediaImage } from './MediaImage';
@@ -105,7 +106,7 @@ export function LotCard({
   const isAuction = lot.source_type === 'leilao';
   const isLive = isAuction && lot.auction_status === 'live';
   const countdown = useNextLotCountdown(lot.next_lot_minutes);
-  const cover = coverSrc ?? lot.media_urls[0] ?? '/media/fallback-gado.webp';
+  const cover = coverSrc ?? lotCover(lot);
   // "195 kg (6,5 @)" -> "195 kg · 6,5 @" para o selo sobre a foto.
   const weightShort = formatWeight(lot.avg_weight_kg).replace(' (', ' · ').replace(')', '');
 

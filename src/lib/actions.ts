@@ -380,28 +380,33 @@ export function updateProfile(patch: Partial<Profile>): void {
   store.setState({ me, profiles });
   if (supabase) {
     void runRemote(async (client, uid) => {
-      await client.from('profiles').upsert(
-        {
-          id: uid,
-          name: me.name,
-          type: me.type,
-          country_code: me.country_code,
-          state: me.state,
-          city: me.city,
-          farm_name: me.farm_name,
-          whatsapp: me.whatsapp,
-          bio: me.bio,
-          avatar_url: me.avatar_url,
-          cover_url: me.cover_url,
-          specialty: me.specialty,
-          handle: me.handle,
-          email: me.email,
-          instagram: me.instagram,
-          links: me.links ?? [],
-          photos: me.photos ?? [],
-        },
-        { onConflict: 'id' },
-      );
+      const row: Record<string, unknown> = {
+        id: uid,
+        name: me.name,
+        type: me.type,
+        country_code: me.country_code,
+        state: me.state,
+        city: me.city,
+        farm_name: me.farm_name,
+        whatsapp: me.whatsapp,
+        bio: me.bio,
+        avatar_url: me.avatar_url,
+        cover_url: me.cover_url,
+        specialty: me.specialty,
+        handle: me.handle,
+        email: me.email,
+        instagram: me.instagram,
+        links: me.links ?? [],
+        photos: me.photos ?? [],
+        breeds: me.breeds ?? [],
+      };
+      const { error } = await client.from('profiles').upsert(row, { onConflict: 'id' });
+      if (error) {
+        // Coluna `breeds` ainda pode não existir no banco (migration pendente):
+        // reenvia sem ela para não perder foto/capa/@usuario no sync.
+        delete row.breeds;
+        await client.from('profiles').upsert(row, { onConflict: 'id' });
+      }
     });
   }
 }
