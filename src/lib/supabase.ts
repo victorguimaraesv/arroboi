@@ -43,33 +43,58 @@ export async function ensureAnonSession(): Promise<string | null> {
   }
 }
 
-/** UID autenticado (inclusive anônimo do Supabase Auth) para writes com RLS. */
-export async function authUid(): Promise<string | null> {
-  if (!supabase) return null;
-  if (cachedUid !== undefined) return cachedUid;
+/** Como o app está identificado no Postgres (usado no diagnóstico do feed). */
+export type AuthIdentityKind = 'sessao' | 'anonima' | 'nenhuma';
+
+/**
+ * UID + tipo de identidade. `anonima` = sessão criada por `signInAnonymously`
+ * (RLS de escrita por usuário); se o projeto estiver com login anônimo
+ * desabilitado, volta `nenhuma` — leitura pública continua funcionando, só a
+ * escrita autenticada fica de fora.
+ */
+export async function authIdentity(): Promise<{ uid: string | null; kind: AuthIdentityKind }> {
+  if (!supabase) return { uid: null, kind: 'nenhuma' };
   try {
     const { data } = await supabase.auth.getSession();
-    const id = data.session?.user?.id ?? null;
-    if (id) {
-      cachedUid = id;
-      return id;
+    const user = data.session?.user;
+    if (user?.id) {
+      cachedUid = user.id;
+      return { uid: user.id, kind: user.is_anonymous ? 'anonima' : 'sessao' };
     }
   } catch {
     /* segue para sessão anônima */
   }
-  return ensureAnonSession();
+  const uid = await ensureAnonSession();
+  return { uid, kind: uid ? 'anonima' : 'nenhuma' };
 }
 
-/** Executa uma escrita remota somente quando há cliente + UID; falha é silenciosa. */
+/** UID autenticado (inclusive anônimo do Supabase Auth) para writes com RLS. */
+export async function authUid(): Promise<string | null> {
+  if (!supabase) return null;
+  if (cachedUid !== undefined) return cachedUid;
+  const identity = await authIdentity();
+  return identity.uid;
+}
+
+/**
+ * Executa uma escrita remota somente quando há cliente + UID.
+ * Falha não quebra a UI, mas agora aparece no console com a causa do Postgres
+ * (ex.: 42501 "permission denied for table") em vez de sumir em silêncio.
+ */
 export async function runRemote<T>(
   run: (client: SupabaseClient, uid: string) => Promise<T>,
 ): Promise<T | null> {
   if (!supabase) return null;
   const uid = await authUid();
-  if (!uid) return null;
+  if (!uid) {
+    console.warn('[arroboi][db] escrita ignorada: sem sessão Supabase (login anônimo desabilitado?)');
+    return null;
+  }
   try {
     return await run(supabase, uid);
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn('[arroboi][db] escrita falhou:', message);
     return null;
   }
 }

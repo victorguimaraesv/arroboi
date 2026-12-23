@@ -1,0 +1,238 @@
+{
+  "total": 66.267,
+  "shots": [
+    {
+      "id": "a1-abertura",
+      "mode": "corral",
+      "start": 0,
+      "dur": 3.6
+    },
+    {
+      "id": "a2-tiao-chega",
+      "mode": "corral",
+      "start": 3.6,
+      "dur": 3.2666666666666666
+    },
+    {
+      "id": "a3-tiao-fala",
+      "mode": "corral",
+      "start": 6.867,
+      "dur": 2.7
+    },
+    {
+      "id": "a4-nivaldo",
+      "mode": "corral",
+      "start": 9.567,
+      "dur": 5.1
+    },
+    {
+      "id": "a5-cambio",
+      "mode": "corral",
+      "start": 14.667,
+      "dur": 2.5
+    },
+    {
+      "id": "a6-mostra",
+      "mode": "corral",
+      "start": 17.167,
+      "dur": 2.9
+    },
+    {
+      "id": "s-feed-br",
+      "mode": "showcase",
+      "start": 20.067,
+      "dur": 3.6
+    },
+    {
+      "id": "s-feed-py",
+      "mode": "showcase",
+      "start": 23.667,
+      "dur": 3.2
+    },
+    {
+      "id": "s-genetica",
+      "mode": "showcase",
+      "start": 26.867,
+      "dur": 3.4
+    },
+    {
+      "id": "s-leite",
+      "mode": "showcase",
+      "start": 30.267,
+      "dur": 3.6
+    },
+    {
+      "id": "s-noticias",
+      "mode": "showcase",
+      "start": 33.867,
+      "dur": 2.9
+    },
+    {
+      "id": "s-filtro",
+      "mode": "showcase",
+      "start": 36.767,
+      "dur": 3.8
+    },
+    {
+      "id": "s-ia",
+      "mode": "showcase",
+      "start": 40.567,
+      "dur": 4.8
+    },
+    {
+      "id": "s-favoritos",
+      "mode": "showcase",
+      "start": 45.367,
+      "dur": 2.7
+    },
+    {
+      "id": "s-comparador",
+      "mode": "showcase",
+      "start": 48.067,
+      "dur": 3.4
+    },
+    {
+      "id": "s-install",
+      "mode": "showcase",
+      "start": 51.467,
+      "dur": 3.4
+    },
+    {
+      "id": "b1-volta",
+      "mode": "corral",
+      "start": 54.867,
+      "dur": 3.8
+    },
+    {
+      "id": "b2-tiao",
+      "mode": "corral",
+      "start": 58.667,
+      "dur": 2.8
+    },
+    {
+      "id": "b3-cartela",
+      "mode": "endcard",
+      "start": 61.467,
+      "dur": 4.8
+    }
+  ],
+  "lines": [
+    {
+      "id": "l01",
+      "who": "tiao",
+      "text": "Perdi o lote bom, Nivaldo!",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l01.wav",
+      "start": 4.5,
+      "dur": 1.968,
+      "end": 6.468
+    },
+    {
+      "id": "l02",
+      "who": "tiao",
+      "text": "Tava no grupo e o link num abriu.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l02.wav",
+      "start": 7.167,
+      "dur": 1.685,
+      "end": 8.852
+    },
+    {
+      "id": "l03",
+      "who": "nivaldo",
+      "text": "Relaxa, parceiro. No Arroboi tem foto, preço e praça.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l03.wav",
+      "start": 9.917,
+      "dur": 4.341,
+      "end": 14.258
+    },
+    {
+      "id": "l04",
+      "who": "tiao",
+      "text": "E o câmbio, como fica?",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l04.wav",
+      "start": 14.947,
+      "dur": 1.6,
+      "end": 16.547
+    },
+    {
+      "id": "l05",
+      "who": "nivaldo",
+      "text": "Moeda local e o real, na hora.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l05.wav",
+      "start": 17.367,
+      "dur": 2.056,
+      "end": 19.423
+    },
+    {
+      "id": "l06",
+      "who": "nivaldo",
+      "text": "Leilão ao vivo, com transmissão oficial.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l06.wav",
+      "start": 20.317,
+      "dur": 2.632,
+      "end": 22.949
+    },
+    {
+      "id": "l07",
+      "who": "nivaldo",
+      "text": "Genética: touro, matriz e sêmen.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l07.wav",
+      "start": 27.117,
+      "dur": 2.522,
+      "end": 29.639
+    },
+    {
+      "id": "l08",
+      "who": "nivaldo",
+      "text": "Leite, com WhatsApp direto pro vendedor.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l08.wav",
+      "start": 30.517,
+      "dur": 2.629,
+      "end": 33.146
+    },
+    {
+      "id": "l09",
+      "who": "nivaldo",
+      "text": "Filtro dinâmico: categoria, modalidade e preço.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l09.wav",
+      "start": 37.017,
+      "dur": 3.048,
+      "end": 40.065
+    },
+    {
+      "id": "l10",
+      "who": "nivaldo",
+      "text": "Assistente Arroboi IA: pergunta e ele cruza os dados.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l10.wav",
+      "start": 40.817,
+      "dur": 4.166,
+      "end": 44.983
+    },
+    {
+      "id": "l11",
+      "who": "nivaldo",
+      "text": "Compara a praça e vê o histórico.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l11.wav",
+      "start": 48.317,
+      "dur": 1.746,
+      "end": 50.063
+    },
+    {
+      "id": "l13",
+      "who": "nivaldo",
+      "text": "arroboi.pages.dev. Instala como app.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l13.wav",
+      "start": 55.217,
+      "dur": 2.634,
+      "end": 57.851
+    },
+    {
+      "id": "l14",
+      "who": "tiao",
+      "text": "Agora eu num perco mais lote!",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l14.wav",
+      "start": 58.987,
+      "dur": 1.833,
+      "end": 60.82
+    }
+  ]
+}

@@ -9,13 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Somente relatório (não escreve no banco)'
+        description: 'Somente relatório (não escreve no banco) — marque apenas para simular'
         type: choice
         required: false
-        default: 'true'
+        default: 'false'
         options:
-          - 'true'
           - 'false'
+          - 'true'
 
 # Nunca sobrepõe execuções: uma fila por vez.
 concurrency:
@@ -35,8 +35,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      # Agendado escreve (se os secrets existirem); manual respeita o input.
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+      # Agendado e manual GRAVAM por padrão (`--online --write`); dry_run=true só
+      # quando marcado explicitamente no workflow_dispatch. Antes o input nascia
+      # com 'true' e o job rodava sempre em simulação sem gravar nada.
+      DRY_RUN: ${{ inputs.dry_run || 'false' }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ARROBOI_LOG_DIR: logs
@@ -57,8 +59,40 @@ jobs:
       - name: Typecheck da ingestão
         run: npm run typecheck
 
+      - name: Conferir credenciais do Supabase
+        run: |
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "dry_run=true: rodando só relatório, sem escrever no Supabase."
+            exit 0
+          fi
+          missing=""
+          if [ -z "${SUPABASE_URL}" ]; then missing="${missing} SUPABASE_URL"; fi
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            missing="${missing} SUPABASE_SERVICE_ROLE_KEY"
+          fi
+          if [ -n "${missing}" ]; then
+            echo "::error::Secrets ausentes:${missing}. Cadastre em Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          case "${SUPABASE_SERVICE_ROLE_KEY}" in
+            sb_publishable_*)
+              echo "::error::SUPABASE_SERVICE_ROLE_KEY contém a chave publishable (anon). Use a service_role (Project Settings → API)."
+              exit 1
+              ;;
+          esac
+          echo "credenciais ok: gravando com a service_role."
+
       - name: Rodar ingestão
-        run: npm run ingest
+        run: |
+          # Grava por padrão: --online --write (dryRun=não).
+          FLAGS="--online --country=ALL"
+          if [ "${DRY_RUN}" = "true" ]; then
+            FLAGS="${FLAGS} --dry-run"
+          else
+            FLAGS="${FLAGS} --write"
+          fi
+          echo "arroboi ingest ${FLAGS} (DRY_RUN=${DRY_RUN})"
+          npm run ingest -- ${FLAGS}
 
       - name: Publicar logs (14 dias)
         if: always()

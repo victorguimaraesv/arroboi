@@ -88,7 +88,8 @@ Sem Playwright, o conector falha com mensagem explícita (nunca retorna dados fa
 Workflow: **`.github/workflows/ingest-br-py.yml`** (nome: *Ingestão BR+PY*).
 
 - `schedule`: `0 10 * * *` e `0 22 * * *` (UTC) = **06:00 e 18:00** em Campo Grande/MS (UTC-4).
-- `workflow_dispatch` com input **`dry_run`** (`true`/`false`, padrão `true`).
+- `workflow_dispatch` com input **`dry_run`** (`false`/`true`, padrão **`false`** = grava).
+- Roda sempre `--online --write` (`dryRun=não`); `--dry-run` só quando `dry_run=true`.
 - `concurrency: ingest-br-py` com `cancel-in-progress: false` — nunca sobrepõe execuções.
 - Artifact `ingestion/logs/*.json` com retenção de **14 dias** (sobe mesmo em falha).
 
@@ -99,15 +100,29 @@ Workflow: **`.github/workflows/ingest-br-py.yml`** (nome: *Ingestão BR+PY*).
 | `SUPABASE_URL` | `https://SEU_PROJETO.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → `service_role` (nunca no frontend) |
 
-Sem os secrets, o job roda em **modo relatório** (só log), sem erro — o CLI detecta a ausência.
+O job tem um passo **"Conferir credenciais do Supabase"** que **falha** quando:
+
+- falta `SUPABASE_URL` ou `SUPABASE_SERVICE_ROLE_KEY` (com `dry_run=false`);
+- a chave cadastrada é `sb_publishable_…` (anon/publishable).
+
+O CLI também bloqueia a escrita e sai com código 1 quando a service role não é
+reconhecida (`supabase=anon`/`ausente` na linha de abertura) — antes ele caía na
+anon key e o job ficava verde sem gravar nada. Na tabela final, `dry-run`
+aparece como **0 novos**: nada é escrito de verdade.
+
+**Pré-requisito no banco:** aplicar
+`database/migrations/20261223_grants_feed_publico.sql` (dá `GRANT` de tabela para
+`anon`/`authenticated` e `service_role`, incluindo `ingestion_runs`). Sem isso o
+job registra `permission denied for table ingestion_runs`.
 
 **Primeira execução manual:**
 
 1. Suba o repositório no GitHub com `.github/workflows/ingest-br-py.yml`.
-2. Cadastre os dois secrets acima.
+2. Cadastre os dois secrets acima (a chave precisa ser a `service_role`).
 3. Aba **Actions** → **Ingestão BR+PY** → **Run workflow**.
-4. Deixe `dry_run = true` na primeira vez (gera log sem escrever), confira o artifact
-   `ingest-logs-<run_id>` e depois rode com `dry_run = false` para gravar no Supabase.
+4. Deixe `dry_run = false` (padrão) para gravar e confira no artifact
+   `ingest-logs-<run_id>` a linha `supabase=service_role` e `dryRun=não`.
+   Use `dry_run = true` apenas quando quiser só o relatório.
 
 ### Outros agendadores
 
@@ -119,9 +134,9 @@ Sem os secrets, o job roda em **modo relatório** (só log), sem erro — o CLI 
 
 | Variável | Uso |
 | --- | --- |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | persistência e `ingestion_runs` |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | persistência e `ingestion_runs` (a chave precisa ser `service_role`; não há fallback para anon) |
 | `DRY_RUN=true` | só relatório (não escreve no banco) |
-| `DRY_RUN=false` | grava no Supabase (exige `SUPABASE_*`) |
+| `DRY_RUN=false` | grava no Supabase (exige `SUPABASE_*` com `service_role`) |
 | `ARROBOI_OFFLINE=1` | força snapshots locais |
 | `ARROBOI_MAX_MISSING=3` | execuções até desativar lote ausente |
 | `ARROBOI_MIN_DELAY_MS=1200` | rate limit por domínio |

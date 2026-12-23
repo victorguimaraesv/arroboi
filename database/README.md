@@ -18,12 +18,23 @@
    (`profiles.handle` único + e-mail/Instagram/links/galeria, `connections`, `groups`,
    `group_members`, `group_topics`, `group_replies` com RLS). O app funciona sem ela em modo
    catálogo local; com ela, tudo sincroniza no Supabase.
-7. Copie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (Project Settings → API) para
+7. **Obrigatório — feed público:** aplique `database/migrations/20261223_grants_feed_publico.sql`.
+   O `schema.sql` só concedia `grant execute` nas funções; sem `grant select/insert/update/delete`
+   nas tabelas o PostgREST responde `42501 permission denied for table …` (HTTP 401) **antes** de
+   avaliar a RLS — e o app caía em feed vazio (`profiles`, `lot_comments`, `lot_likes`, `alerts`,
+   `notifications`, `conversations`, `messages`, `connections`, `groups*` e `ingestion_runs`
+   ficavam ilegíveis para `anon` e `authenticated`). A migration libera os privilégios; quem
+   filtra linha a linha continua sendo a RLS.
+8. **Lotes reais no ar:** a ingestão precisa rodar **gravando** (`DRY_RUN=false` +
+   `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` no job). Só com `DRY_RUN=true` (padrão do
+   `.env.example`) a tabela `lots` fica vazia e o feed não tem o que mostrar. Confira em
+   **Mais → Diagnóstico do feed** (`?admin=1` mostra sempre) ou no console: `[arroboi][feed] …`.
+9. Copie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (Project Settings → API) para
    `.env.local` e para as variáveis de build do Cloudflare Pages.
-8. Opcional: `VITE_SUPABASE_BUCKET=lot-media` (o schema cria esse bucket).
-9. Para a ingestão, use `SUPABASE_SERVICE_ROLE_KEY` apenas no ambiente do job
+10. Opcional: `VITE_SUPABASE_BUCKET=lot-media` (o schema cria esse bucket).
+11. Para a ingestão, use `SUPABASE_SERVICE_ROLE_KEY` apenas no ambiente do job
    (`ingestion/.env` ou secret do GitHub Actions). **Nunca** exponha essa chave no frontend.
-10. Para liberar o painel `?admin=1`, marque o usuário admin:
+12. Para liberar o painel `?admin=1`, marque o usuário admin:
 
 ```sql
 update auth.users

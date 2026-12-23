@@ -3,10 +3,12 @@ import { NEWS, NEWS_THEME_LABEL } from '../data/news';
 import { countryFlag, formatDateTime, timeAgo } from '../lib/format';
 import { LegalNotice } from '../components/LegalNotice';
 import { ChevronLeftIcon, ChevronRightIcon, InfoIcon } from '../components/Icons';
+import { useNow } from '../hooks/useNow';
 
 export default function NewsArticle() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const now = useNow();
   const item = NEWS.find((news) => news.slug === slug || news.id === slug);
 
   if (!item) {
@@ -38,14 +40,15 @@ export default function NewsArticle() {
             <span>{countryFlag(item.country_code === 'ALL' ? 'BR' : item.country_code)}</span>
             <span>{item.country_code === 'ALL' ? 'BR + PY' : item.country_code}</span>
             <span>•</span>
-            <span>{timeAgo(item.published_at)}</span>
+            <span>{timeAgo(item.published_at, now)}</span>
           </div>
 
           <h1 className="mt-2 text-[20px] font-bold leading-tight tracking-tight">{item.title}</h1>
           <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{item.summary}</p>
           <p className="mt-2 text-[9.5px] text-faint">
-            {item.source_name} • {formatDateTime(item.published_at)} • {item.reading_minutes} min de
-            leitura
+            {item.source_name} •{' '}
+            {formatDateTime(item.published_at, item.country_code === 'ALL' ? 'BR' : item.country_code)}{' '}
+            • {item.reading_minutes} min de leitura
           </p>
 
           <div className="mt-4 space-y-3">

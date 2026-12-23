@@ -5,7 +5,6 @@ import { LegalNotice } from '../components/LegalNotice';
 import { useToast } from '../components/Toast';
 import {
   OFFICIAL_EMAIL,
-  OFFICIAL_WHATSAPP_LABEL,
   OFFICIAL_WHATSAPP_MASKED,
   highlightMailtoUrl,
   highlightWhatsAppUrl,
@@ -129,7 +128,7 @@ export default function Commercial() {
             </a>
             <button
               type="button"
-              onClick={() => copy(OFFICIAL_WHATSAPP_LABEL, 'WhatsApp')}
+              onClick={() => copy(OFFICIAL_WHATSAPP_MASKED, 'WhatsApp')}
               className="btn-secondary text-[10.5px]"
             >
               Copiar número

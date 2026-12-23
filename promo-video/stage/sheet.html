@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; background: #8a8f93; width: 1100px; height: 1100px; }
+      svg { display: block; width: 1100px; height: 1100px; }
+      .label { position: absolute; left: 8px; top: 8px; font: 16px monospace; color: #111; }
+    </style>
+  </head>
+  <body>
+    <div id="host"></div>
+    <script src="art.js"></script>
+    <script>
+      const who = new URLSearchParams(location.search).get('who') || 'nivaldo';
+      const art = who === 'tiao' ? ART.tiao : ART.nivaldo;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      g.setAttribute('viewBox', '-200 -940 400 980');
+      g.innerHTML = ART.defs + `<g transform="translate(0 0)">${art}</g>`;
+      document.getElementById('host').appendChild(g);
+      document.body.dataset.ready = '1';
+    </script>
+  </body>
+</html>

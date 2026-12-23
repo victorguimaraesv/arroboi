@@ -75,27 +75,69 @@ export function formatLotTotal(lot: Lot): string {
   return formatMoney(lotTotal(lot), lot.currency);
 }
 
-export function timeAgo(iso: string, now: Date = new Date()): string {
-  const diff = Math.max(0, now.getTime() - new Date(iso).getTime());
+/**
+ * Fuso de referência do anúncio/notícia. O app é binacional (BR + PY) e a
+ * base é UTC (`timestamptz` no Postgres): sem isto o horário saía no fuso do
+ * aparelho — num device em UTC aparecia 4 h adiantado em relação à praça.
+ */
+export const COUNTRY_TIME_ZONE: Record<CountryCode, string> = {
+  BR: 'America/Campo_Grande',
+  PY: 'America/Asuncion',
+};
+
+/**
+ * Tempo relativo curto. `now` vem do `useNow()` (que atualiza sozinho), então
+ * o rótulo não congela enquanto a tela está aberta.
+ *
+ * `now` aceita `Date` ou epoch ms para manter compatibilidade com chamadas
+ * antigas: `timeAgo(iso)` e `timeAgo(iso, now)`.
+ */
+export function timeAgo(iso: string, now: Date | number = Date.now()): string {
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return '—';
+  const current = typeof now === 'number' ? now : now.getTime();
+  const diff = Math.max(0, current - then);
   const minutes = Math.floor(diff / 60000);
   if (minutes < 1) return 'agora';
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return `há ${minutes} min`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} d`;
+  if (hours < 24) return `há ${hours} h`;
+  // "ontem" é dia de calendário no fuso de quem lê, não 24 h corridas.
+  const dayStart = (value: number) => {
+    const date = new Date(value);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  };
+  const days = Math.round((dayStart(current) - dayStart(then)) / 86_400_000);
+  if (days <= 1) return 'ontem';
+  if (days < 30) return `há ${days} dias`;
   const months = Math.floor(days / 30);
-  if (months < 12) return `${months} ${months === 1 ? 'mês' : 'meses'}`;
-  return `${Math.floor(months / 12)} a`;
+  if (months < 12) return `há ${months} ${months === 1 ? 'mês' : 'meses'}`;
+  const years = Math.floor(months / 12);
+  return `há ${years} ${years === 1 ? 'ano' : 'anos'}`;
 }
 
-export function formatDateTime(iso: string): string {
+/** Data + hora curtas (dd/mm • hh:mm) no fuso do país do anúncio, quando houver. */
+export function formatDateTime(iso: string, country?: CountryCode): string {
   const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString('pt-BR', {
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: country ? COUNTRY_TIME_ZONE[country] : undefined,
+  });
+}
+
+/** Só a hora (hh:mm) no fuso do país — usado em "publicado às 14:20". */
+export function formatClock(iso: string, country?: CountryCode): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: country ? COUNTRY_TIME_ZONE[country] : undefined,
   });
 }
 

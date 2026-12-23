@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { GroupCategory } from '../types';
 import { useAppState } from '../hooks/useAppState';
+import { useNow } from '../hooks/useNow';
 import { useToast } from '../components/Toast';
 import {
   addTopicReply,
@@ -25,6 +26,7 @@ export default function GroupDetail() {
   const state = useAppState();
   const navigate = useNavigate();
   const toast = useToast();
+  const now = useNow();
   const group = findGroup(id);
   const joined = group ? isGroupMember(group.id) : false;
 
@@ -276,7 +278,7 @@ export default function GroupDetail() {
                   </span>
                 </div>
                 <p className="mt-0.5 text-[9.5px] text-faint">
-                  @{topic.author_handle} • {timeAgo(topic.created_at)}
+                  @{topic.author_handle} • {timeAgo(topic.created_at, now)}
                 </p>
                 <p className="mt-1.5 whitespace-pre-line text-[10.5px] leading-relaxed text-muted">
                   {topic.body}
@@ -294,7 +296,7 @@ export default function GroupDetail() {
                     {thread.map((item) => (
                       <li key={item.id} className="rounded-lg bg-surface-2 px-2 py-1.5">
                         <p className="text-[9px] text-faint">
-                          @{item.author_handle} • {timeAgo(item.created_at)}
+                          @{item.author_handle} • {timeAgo(item.created_at, now)}
                         </p>
                         <p className="text-[10.5px] leading-relaxed">{item.body}</p>
                       </li>

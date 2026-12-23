@@ -40,7 +40,7 @@ import {
   profileNeedsSync,
   sanitizeLegacyProfile,
 } from './profile';
-import { authUid, isSupabaseConfigured, supabase } from './supabase';
+import { authIdentity, isSupabaseConfigured, supabase } from './supabase';
 import { isLotVisible, parseDate } from './lotStatus';
 import { normalizeWhatsApp } from './commercial';
 import type { AiTurn } from './ai';
@@ -100,6 +100,61 @@ export interface NewPostInput {
   pinned?: boolean;
 }
 
+/** Resultado de uma consulta de hidratação (o que veio e/ou qual foi o erro). */
+export interface QueryStatus {
+  ok: boolean;
+  rows: number;
+  /** Mensagem crua do PostgREST (ex.: `permission denied for table lots`). */
+  error: string | null;
+}
+
+/**
+ * Diagnóstico da última hidratação: responde "por que o feed tem (ou não) lotes
+ * reais". Vai para o console e para o painel em "Mais" — a causa exata
+ * (RLS/GRANT, tabela vazia, rede, variável de ambiente ausente) fica visível
+ * em vez de virar um feed silenciosamente vazio.
+ */
+export interface FeedDiagnostics {
+  at: string;
+  /** VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY presentes no build. */
+  configured: boolean;
+  /** Como o app se identificou no Postgres. */
+  auth: 'sessao' | 'anonima' | 'nenhuma';
+  lots: QueryStatus;
+  profiles: QueryStatus;
+  comments: QueryStatus;
+  prices: QueryStatus;
+  banners: QueryStatus;
+  runs: QueryStatus;
+  /** `remoto` = feed veio do Postgres; `local` = sem Supabase (offline) ou hidratação falhou. */
+  feedSource: 'remoto' | 'local';
+  /** Resumo legível da causa. Vazio quando está tudo certo e há lotes. */
+  message: string;
+}
+
+const okStatus = (rows: number): QueryStatus => ({ ok: true, rows, error: null });
+const emptyStatus = (error: string | null = null): QueryStatus => ({
+  ok: false,
+  rows: 0,
+  error,
+});
+
+export function emptyDiagnostics(): FeedDiagnostics {
+  return {
+    at: new Date().toISOString(),
+    configured: isSupabaseConfigured,
+    auth: 'nenhuma',
+    lots: emptyStatus(),
+    profiles: emptyStatus(),
+    comments: emptyStatus(),
+    prices: emptyStatus(),
+    banners: emptyStatus(),
+    runs: emptyStatus(),
+    feedSource: 'local',
+    message: '',
+  };
+}
+
 export interface AppState {
   lots: Lot[];
   posts: SellerPost[];
@@ -131,6 +186,8 @@ export interface AppState {
   location: LocationFilter;
   theme: ThemeMode;
   aiTurns: AiTurn[];
+  /** Diagnóstico da hidratação (por que o feed tem ou não lotes reais). */
+  diagnostics: FeedDiagnostics;
   remote: boolean;
   hydrated: boolean;
   sessionId: string;
@@ -168,7 +225,10 @@ const uid = (prefix: string) =>
 
 function baseState(): AppState {
   return {
-    lots: SEED_LOTS,
+    // Com Supabase configurado o feed começa vazio e é preenchido pelo hydrate:
+    // catálogo de exemplo (SEED_LOTS) jamais aparece como se fosse anúncio real.
+    // Sem Supabase (modo local/offline) ele é o catálogo do app.
+    lots: isSupabaseConfigured ? [] : SEED_LOTS,
     posts: SEED_POSTS,
     profiles: SEED_PROFILES,
     me: ME_PROFILE,
@@ -196,6 +256,7 @@ function baseState(): AppState {
     location: DEFAULT_LOCATION,
     theme: 'light',
     aiTurns: [],
+    diagnostics: emptyDiagnostics(),
     remote: isSupabaseConfigured,
     hydrated: false,
     sessionId: uid('sess'),
@@ -366,12 +427,29 @@ class ArroboiStore {
 
   private async runHydrate(): Promise<void> {
     if (!supabase) {
-      this.setState({ hydrated: true, remote: false, authUserId: null }, false);
+      this.setState(
+        {
+          hydrated: true,
+          remote: false,
+          authUserId: null,
+          diagnostics: {
+            ...emptyDiagnostics(),
+            feedSource: 'local',
+            message:
+              'Supabase não configurado neste build (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY ausentes): o feed usa o catálogo local.',
+          },
+        },
+        false,
+      );
       return;
     }
     const client = supabase;
+    const diag = emptyDiagnostics();
+    diag.configured = true;
     try {
-      const authId = await authUid();
+      const identity = await authIdentity();
+      const authId = identity.uid;
+      diag.auth = identity.kind;
       const [lotsRes, bannersRes, priceRes, profilesRes, commentsRes] = await Promise.all([
         client
           .from('lots')
@@ -384,7 +462,24 @@ class ArroboiStore {
         client.from('profiles').select('*').limit(200),
         client.from('lot_comments').select('*').eq('is_hidden', false).limit(500),
       ]);
-      if (lotsRes.error) throw lotsRes.error;
+      // Cada consulta entra no diagnóstico: erro de GRANT/RLS (42501) ou tabela
+      // vazia aparecem com a mensagem crua do Postgres, em vez de virar "feed
+      // vazio" sem explicação.
+      diag.lots = lotsRes.error
+        ? emptyStatus(lotsRes.error.message)
+        : okStatus(lotsRes.data?.length ?? 0);
+      diag.banners = bannersRes.error
+        ? emptyStatus(bannersRes.error.message)
+        : okStatus(bannersRes.data?.length ?? 0);
+      diag.prices = priceRes.error
+        ? emptyStatus(priceRes.error.message)
+        : okStatus(priceRes.data?.length ?? 0);
+      diag.profiles = profilesRes.error
+        ? emptyStatus(profilesRes.error.message)
+        : okStatus(profilesRes.data?.length ?? 0);
+      diag.comments = commentsRes.error
+        ? emptyStatus(commentsRes.error.message)
+        : okStatus(commentsRes.data?.length ?? 0);
 
       const remoteLots = ((lotsRes.data as unknown as Lot[] | null) ?? []).map((row) =>
         mapRemoteLot(row as unknown as Record<string, unknown>),
@@ -393,9 +488,6 @@ class ArroboiStore {
       const localUserLots = this.state.lots.filter(
         (lot) => lot.origin === 'usuario' && !remoteIds.has(lot.id),
       );
-      // O feed nunca fica vazio quando o Supabase responde sem lotes (tabela
-      // vazia, RLS ou erro silencioso): os lotes curados continuam no ar.
-      const seedFallback = SEED_LOTS.filter((lot) => !remoteIds.has(lot.id));
 
       const remoteProfiles = (profilesRes.data as unknown as Profile[] | null) ?? [];
       let me = this.state.me;
@@ -581,9 +673,35 @@ class ArroboiStore {
         /* tabelas ainda não migradas: mantém o estado local */
       }
 
+      // ---------------------------------------------------- diagnóstico
+      const problems: string[] = [];
+      if (diag.lots.error) problems.push(`lotes: ${diag.lots.error}`);
+      if (diag.profiles.error) problems.push(`perfis: ${diag.profiles.error}`);
+      if (diag.comments.error) problems.push(`comentários: ${diag.comments.error}`);
+      if (diag.prices.error) problems.push(`preços: ${diag.prices.error}`);
+      if (diag.banners.error) problems.push(`banners: ${diag.banners.error}`);
+      if (diag.auth === 'nenhuma') {
+        problems.push('sessão: login anônimo indisponível (escrita autenticada bloqueada)');
+      }
+      if (!diag.lots.error && diag.lots.rows === 0) {
+        problems.push(
+          'lotes: consulta OK, mas public.lots está vazia para o role atual (is_active = true) — rode a ingestão com DRY_RUN=false e SUPABASE_SERVICE_ROLE_KEY',
+        );
+      }
+      diag.at = new Date().toISOString();
+      diag.feedSource = 'remoto';
+      diag.message = problems.join(' • ');
+      if (diag.message) console.warn(`[arroboi][feed] ${diag.message}`, diag);
+      else if (import.meta.env.DEV) {
+        console.info(`[arroboi][feed] ${diag.lots.rows} lote(s) do Supabase`, diag);
+      }
+
       this.setState(
         {
-          lots: [...localUserLots, ...remoteLots, ...seedFallback],
+          // Só dado real: o que veio do Postgres + o que este aparelho publicou.
+          // (Antes entrava aqui `SEED_LOTS`, e com o banco vazio o feed exibia
+          // catálogo de exemplo como se fosse anúncio real.)
+          lots: [...localUserLots, ...remoteLots],
           profiles,
           me,
           liked,
@@ -602,9 +720,14 @@ class ArroboiStore {
           banners: bannersRes.error
             ? this.state.banners
             : ((bannersRes.data as unknown as AdBanner[] | null) ?? []),
-          priceHistory: priceRes.error
-            ? this.state.priceHistory
-            : ((priceRes.data as unknown as PricePoint[] | null) ?? []),
+          // `price_history` vazio (tabela sem carga, RLS ou erro) NÃO apaga o
+          // histórico local: os gráficos do feed e do lote continuam com a
+          // referência e a UI rotula como "histórico", nunca "tempo real".
+          priceHistory: pickPriceHistory(
+            priceRes.error ? null : (priceRes.data as unknown as PricePoint[] | null),
+            this.state.priceHistory,
+          ),
+          diagnostics: diag,
           hydrated: true,
           remote: true,
           authUserId: authId,
@@ -612,9 +735,36 @@ class ArroboiStore {
         false,
       );
       this.startRealtime();
-    } catch {
-      this.setState({ hydrated: true, remote: false, authUserId: null }, false);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      diag.at = new Date().toISOString();
+      diag.feedSource = 'local';
+      diag.message = `Falha ao consultar o Supabase: ${message}`;
+      console.error(`[arroboi][feed] ${diag.message}`, error);
+      // Sem resposta do banco, nada de catálogo de exemplo se passando por
+      // anúncio real: ficam só os anúncios publicados neste aparelho.
+      this.setState(
+        {
+          hydrated: true,
+          remote: false,
+          authUserId: null,
+          lots: this.state.lots.filter((lot) => lot.origin === 'usuario'),
+          diagnostics: diag,
+        },
+        false,
+      );
     }
+  }
+
+  /**
+   * Nova tentativa manual de hidratação (botão do diagnóstico em "Mais").
+   * Sem isto, `hydrate()` era single-flight: uma falha de rede na abertura
+   * deixava o app preso no estado local até recarregar a página.
+   */
+  retryHydrate(): Promise<void> {
+    this.hydratePromise = null;
+    this.profileSynced = false;
+    return this.hydrate();
   }
 
   async loadIngestionRuns(): Promise<void> {
@@ -624,9 +774,14 @@ class ArroboiStore {
       .select('*')
       .order('started_at', { ascending: false })
       .limit(20);
+    if (error) console.warn(`[arroboi][ingestão] ${error.message}`);
     this.setState(
       {
         ingestionRuns: error ? [] : ((data as unknown as IngestionRun[] | null) ?? []),
+        diagnostics: {
+          ...this.state.diagnostics,
+          runs: error ? emptyStatus(error.message) : okStatus(data?.length ?? 0),
+        },
       },
       false,
     );
@@ -696,7 +851,21 @@ class ArroboiStore {
       .eq('is_active', true)
       .order('created_at', { ascending: false })
       .limit(300);
-    if (error || !data) return;
+    if (error) {
+      console.warn(`[arroboi][feed] realtime: falha ao reler lotes — ${error.message}`);
+      this.setState(
+        {
+          diagnostics: {
+            ...this.state.diagnostics,
+            at: new Date().toISOString(),
+            lots: emptyStatus(error.message),
+          },
+        },
+        false,
+      );
+      return;
+    }
+    if (!data) return;
     const remoteLots = (data as unknown as Lot[]).map((row) =>
       mapRemoteLot(row as unknown as Record<string, unknown>),
     );
@@ -704,10 +873,31 @@ class ArroboiStore {
     const localUserLots = this.state.lots.filter(
       (lot) => lot.origin === 'usuario' && !remoteIds.has(lot.id),
     );
-    // Mesma regra do hydrate: resultado remoto vazio não apaga o catálogo curado.
-    const seedFallback = SEED_LOTS.filter((lot) => !remoteIds.has(lot.id));
-    this.setState({ lots: [...localUserLots, ...remoteLots, ...seedFallback] }, false);
+    // Mesma regra do hydrate: o feed é só o que está no Postgres + os anúncios
+    // deste aparelho. Nenhum catálogo de exemplo é injetado.
+    this.setState(
+      {
+        lots: [...localUserLots, ...remoteLots],
+        diagnostics: {
+          ...this.state.diagnostics,
+          at: new Date().toISOString(),
+          lots: okStatus(remoteLots.length),
+        },
+      },
+      false,
+    );
   }
+}
+
+/**
+ * Escolhe a série de preços a exibir. Remoto com dados vence; remoto vazio ou
+ * com erro mantém o histórico que o app já tem (nunca zera o gráfico).
+ */
+export function pickPriceHistory(
+  remote: PricePoint[] | null | undefined,
+  current: PricePoint[],
+): PricePoint[] {
+  return remote && remote.length > 0 ? remote : current;
 }
 
 function mapRemoteLot(row: Record<string, unknown>): Lot {

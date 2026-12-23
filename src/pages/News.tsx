@@ -6,6 +6,7 @@ import { LocationSheet } from '../components/LocationSheet';
 import { NEWS, NEWS_THEME_LABEL } from '../data/news';
 import { countryFlag, formatDateTime, timeAgo } from '../lib/format';
 import { InfoIcon } from '../components/Icons';
+import { useNow } from '../hooks/useNow';
 
 const THEMES: { key: NewsTheme | 'all'; label: string }[] = [
   { key: 'all', label: 'Todas' },
@@ -32,6 +33,7 @@ export default function News() {
     initialCountry === 'BR' || initialCountry === 'PY' ? initialCountry : 'ALL',
   );
   const [locationOpen, setLocationOpen] = useState(false);
+  const now = useNow();
 
   const items = useMemo(
     () =>
@@ -124,13 +126,17 @@ export default function News() {
                   </span>
                   <span>{countryFlag(item.country_code === 'ALL' ? 'BR' : item.country_code)}</span>
                   <span>{item.country_code === 'ALL' ? 'BR + PY' : item.country_code}</span>
-                  <span className="ml-auto">{timeAgo(item.published_at)}</span>
+                  <span className="ml-auto">{timeAgo(item.published_at, now)}</span>
                 </div>
                 <h2 className="mt-1.5 text-[13px] font-semibold leading-snug">{item.title}</h2>
                 <p className="mt-1 text-[10.5px] leading-relaxed text-muted">{item.summary}</p>
                 <p className="mt-1.5 text-[8.5px] text-faint">
-                  {item.source_name} • {formatDateTime(item.published_at)} • {item.reading_minutes}{' '}
-                  min de leitura
+                  {item.source_name} •{' '}
+                  {formatDateTime(
+                    item.published_at,
+                    item.country_code === 'ALL' ? 'BR' : item.country_code,
+                  )}{' '}
+                  • {item.reading_minutes} min de leitura
                 </p>
               </Link>
             </li>

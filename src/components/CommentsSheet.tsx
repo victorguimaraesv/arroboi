@@ -10,6 +10,7 @@ import {
   toggleLike,
 } from '../lib/actions';
 import { countryFlag, timeAgo } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 import { useToast } from './Toast';
 import { FlagIcon, HeartIcon, SendIcon } from './Icons';
 
@@ -19,6 +20,7 @@ const RATE_LIMIT_MS = 12_000;
 export function CommentsSheet({ lot, onClose }: { lot: Lot | null; onClose: () => void }) {
   const state = useAppState();
   const toast = useToast();
+  const now = useNow();
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const lastSent = useRef(0);
@@ -89,7 +91,7 @@ export function CommentsSheet({ lot, onClose }: { lot: Lot | null; onClose: () =
                     {comment.author_country}
                   </span>
                   <span className="ml-auto text-[9.5px] text-faint">
-                    {timeAgo(comment.created_at)}
+                    {timeAgo(comment.created_at, now)}
                   </span>
                 </div>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-ink">{comment.body}</p>

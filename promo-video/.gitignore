@@ -1,0 +1,10 @@
+node_modules/
+out/
+frames/
+audio/*.wav
+audio/*.mp3
+audio/*.raw.wav
+audio/vo/
+captures/app/
+captures/full-*.jpg
+captures/*.jpg

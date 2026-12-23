@@ -1,0 +1,122 @@
+{
+  "voices": {
+    "nivaldo": {
+      "voice": "pt-BR-AntonioNeural",
+      "rate": "+4%",
+      "pitch": "-8Hz",
+      "eq": "lowpass=f=7600,bass=g=2"
+    },
+    "tiao": {
+      "voice": "pt-BR-AntonioNeural",
+      "rate": "+9%",
+      "pitch": "+22Hz",
+      "eq": "highpass=f=120,treble=g=2"
+    }
+  },
+  "lines": [
+    {
+      "id": "l01",
+      "who": "tiao",
+      "shot": "a2-tiao-chega",
+      "text": "Perdi o lote bom, Nivaldo!",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l01.wav",
+      "dur": 1.968
+    },
+    {
+      "id": "l02",
+      "who": "tiao",
+      "shot": "a3-tiao-fala",
+      "text": "Tava no grupo e o link num abriu.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l02.wav",
+      "dur": 1.685
+    },
+    {
+      "id": "l03",
+      "who": "nivaldo",
+      "shot": "a4-nivaldo",
+      "text": "Relaxa, parceiro. No Arroboi tem foto, preço e praça.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l03.wav",
+      "dur": 4.341
+    },
+    {
+      "id": "l04",
+      "who": "tiao",
+      "shot": "a5-cambio",
+      "text": "E o câmbio, como fica?",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l04.wav",
+      "dur": 1.6
+    },
+    {
+      "id": "l05",
+      "who": "nivaldo",
+      "shot": "a6-mostra",
+      "text": "Moeda local e o real, na hora.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l05.wav",
+      "dur": 2.056
+    },
+    {
+      "id": "l06",
+      "who": "nivaldo",
+      "shot": "s-feed-br",
+      "text": "Leilão ao vivo, com transmissão oficial.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l06.wav",
+      "dur": 2.632
+    },
+    {
+      "id": "l07",
+      "who": "nivaldo",
+      "shot": "s-genetica",
+      "text": "Genética: touro, matriz e sêmen.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l07.wav",
+      "dur": 2.522
+    },
+    {
+      "id": "l08",
+      "who": "nivaldo",
+      "shot": "s-leite",
+      "text": "Leite, com WhatsApp direto pro vendedor.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l08.wav",
+      "dur": 2.629
+    },
+    {
+      "id": "l09",
+      "who": "nivaldo",
+      "shot": "s-filtro",
+      "text": "Filtro dinâmico: categoria, modalidade e preço.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l09.wav",
+      "dur": 3.048
+    },
+    {
+      "id": "l10",
+      "who": "nivaldo",
+      "shot": "s-ia",
+      "text": "Assistente Arroboi IA: pergunta e ele cruza os dados.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l10.wav",
+      "dur": 4.166
+    },
+    {
+      "id": "l11",
+      "who": "nivaldo",
+      "shot": "s-comparador",
+      "text": "Compara a praça e vê o histórico.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l11.wav",
+      "dur": 1.746
+    },
+    {
+      "id": "l13",
+      "who": "nivaldo",
+      "shot": "b1-volta",
+      "text": "arroboi.pages.dev. Instala como app.",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l13.wav",
+      "dur": 2.634
+    },
+    {
+      "id": "l14",
+      "who": "tiao",
+      "shot": "b2-tiao",
+      "text": "Agora eu num perco mais lote!",
+      "file": "/home/victor/.cline/data/workspaces/chat/arroboi/promo-video/audio/vo/l14.wav",
+      "dur": 1.833
+    }
+  ]
+}

@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Modo de execução'
+        description: 'Modo de execução (offline = snapshots + relatório; online = rede + grava)'
         type: choice
-        options: [offline, online]
-        default: offline
+        options: [online, offline]
+        default: online
       connector:
         description: 'Conector específico (vazio = todos)'
         required: false

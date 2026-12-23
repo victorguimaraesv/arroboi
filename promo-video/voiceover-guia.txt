@@ -1,0 +1,39 @@
+GUIA DE LOCUÇÃO — ARROBOI (vídeo promocional)
+=============================================
+
+Vozes (edge-tts, PT-BR):
+  NIVALDO  -> pt-BR-AntonioNeural • rate +4% • pitch -8Hz
+  TIÃO     -> pt-BR-AntonioNeural • rate +9% • pitch +22Hz
+  (mesmo timbre nas duas vozes; o Tião é mais agudo e mais rápido)
+
+Pronúncia:
+  Arroboi ............ "a-ro-BÓI"
+  arroboi.pages.dev .. "a-ro-bói ponto páges ponto dev"
+  Girolando .......... "ji-ro-LÂN-do"
+  Nelore ............. "ne-LÓ-ri"
+  SENACSA ............ "se-NÁK-sa"
+
+Mix (audio/mix.wav, 48 kHz mono):
+  - locução no primeiro plano; trilha com ducking para ~30% sob a fala;
+  - SFX (vento, boiada, cascos, UI) a 55% durante a fala;
+  - pico ~ -1,3 dBFS, RMS global ~ -18,8 dBFS.
+
+Falas (tempo absoluto no vídeo):
+  0:04,50  TIÃO     1,97 s  "Perdi o lote bom, Nivaldo!"
+  0:07,17  TIÃO     1,69 s  "Tava no grupo e o link num abriu."
+  0:09,92  NIVALDO  4,34 s  "Relaxa, parceiro. No Arroboi tem foto, preço e praça."
+  0:14,95  TIÃO     1,60 s  "E o câmbio, como fica?"
+  0:17,37  NIVALDO  2,06 s  "Moeda local e o real, na hora."
+  0:20,32  NIVALDO  2,63 s  "Leilão ao vivo, com transmissão oficial."
+  0:27,12  NIVALDO  2,52 s  "Genética: touro, matriz e sêmen."
+  0:30,52  NIVALDO  2,63 s  "Leite, com WhatsApp direto pro vendedor."
+  0:37,02  NIVALDO  3,05 s  "Filtro dinâmico: categoria, modalidade e preço."
+  0:40,82  NIVALDO  4,17 s  "Assistente Arroboi IA: pergunta e ele cruza os dados."
+  0:48,32  NIVALDO  1,75 s  "Compara a praça e vê o histórico."
+  0:55,22  NIVALDO  2,63 s  "arroboi.pages.dev. Instala como app."
+  0:58,99  TIÃO     1,83 s  "Agora eu num perco mais lote!"
+
+Observações de direção:
+  - Tião fala reclamando, mas sem exagero: é um parceiro de lida, não um personagem de circo.
+  - Nivaldo explica com calma de quem já viu muita boiada; sorri nas últimas frases.
+  - "arroboi.pages.dev" é a única frase que precisa sair devagar e bem articulada.

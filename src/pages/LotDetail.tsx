@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Lot } from '../types';
 import { useAppState } from '../hooks/useAppState';
+import { useNow } from '../hooks/useNow';
 import { useToast } from '../components/Toast';
 import { Sheet } from '../components/Sheet';
 import { LegalNotice } from '../components/LegalNotice';
-import { Avatar, PriceSparkline } from '../components/PriceSparkline';
+import { Avatar } from '../components/PriceSparkline';
+import { PriceChartPanel } from '../components/PriceChartPanel';
+import { LotTips } from '../components/LotTips';
 import { EngagementBar } from '../components/EngagementBar';
 import { MediaImage } from '../components/MediaImage';
 import { SponsorSlot } from '../components/SponsorSlot';
@@ -55,6 +58,7 @@ export default function LotDetail() {
   const state = useAppState();
   const navigate = useNavigate();
   const toast = useToast();
+  const now = useNow();
   const lot = state.lots.find((item) => item.id === id);
   const viewed = useRef<string | null>(null);
   const [bidOpen, setBidOpen] = useState(false);
@@ -67,18 +71,6 @@ export default function LotDetail() {
       incrementView(lot);
     }
   }, [lot]);
-
-  const priceHistory = useMemo(() => {
-    if (!lot) return [];
-    return state.priceHistory
-      .filter(
-        (point) =>
-          point.country_code === lot.country_code &&
-          point.state === lot.state &&
-          point.category === lot.category,
-      )
-      .slice(-12);
-  }, [state.priceHistory, lot]);
 
   if (!lot) {
     return (
@@ -412,24 +404,23 @@ export default function LotDetail() {
           </div>
         </section>
 
-        <section className="mt-4">
+        <section className="mt-4" aria-label="Histórico de preços do lote">
           <div className="flex items-center justify-between">
-            <h2 className="text-[12.5px] font-semibold">Preço médio da praça</h2>
-            <span className="text-[9.5px] text-faint">últimos 12 meses</span>
+            <h2 className="text-[12.5px] font-semibold">Histórico e média por região</h2>
+            <span className="text-[9.5px] text-faint">
+              {lot.category_label} • {lot.country_code}
+            </span>
           </div>
           <div className="mt-1.5 rounded-xl border border-line p-2.5">
-            {priceHistory.length ? (
-              <PriceSparkline points={priceHistory} />
-            ) : (
-              <p className="py-3 text-center text-[10.5px] text-faint">
-                Sem série histórica para {lot.state} • {lot.category_label}.
-              </p>
-            )}
-            <p className="mt-1.5 text-[9px] leading-relaxed text-faint">
-              Média estimada a partir dos lotes agregados. Não é cotação oficial de mercado.
-            </p>
+            <PriceChartPanel
+              history={state.priceHistory}
+              category={lot.category}
+              lotRegion={lot.country_code}
+            />
           </div>
         </section>
+
+        <LotTips lot={lot} variant="expanded" />
 
         <section id="comentarios" className="mt-4">
           <div className="flex items-center justify-between">
@@ -445,7 +436,7 @@ export default function LotDetail() {
                     {comment.author_country}
                   </span>
                   <span className="ml-auto text-[9px] text-faint">
-                    {timeAgo(comment.created_at)}
+                    {timeAgo(comment.created_at, now)}
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed">{comment.body}</p>

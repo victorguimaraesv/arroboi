@@ -9,9 +9,12 @@ import {
   toggleLike,
 } from '../lib/actions';
 import { useAppState } from '../hooks/useAppState';
+import { useNow } from '../hooks/useNow';
 import { useToast } from './Toast';
 import { EngagementBar } from './EngagementBar';
 import { MediaImage } from './MediaImage';
+import { LotTips } from './LotTips';
+import { PriceReference } from './PriceReference';
 import {
   countryLabel,
   formatAge,
@@ -95,6 +98,8 @@ export function LotCard({
   const navigate = useNavigate();
   const state = useAppState();
   const toast = useToast();
+  // Relógio compartilhado: mantém "há X min" andando sem re-render do feed.
+  const now = useNow();
   const liked = Boolean(state.liked[lot.id]);
   const distance = lotDistanceKm(lot, location);
   const isAuction = lot.source_type === 'leilao';
@@ -283,9 +288,15 @@ export function LotCard({
             Próximo Lote em {countdown}
           </span>
         ) : (
-          <span className="shrink-0 text-[9.5px] text-faint">{timeAgo(lot.created_at)}</span>
+          <span className="shrink-0 text-[9.5px] text-faint">{timeAgo(lot.created_at, now)}</span>
         )}
       </div>
+
+      <PriceReference
+        history={state.priceHistory}
+        category={lot.category}
+        region={lot.country_code}
+      />
 
       <EngagementBar
         likes={likeCount(lot)}
@@ -359,6 +370,8 @@ export function LotCard({
           </span>
         </div>
       ) : null}
+
+      <LotTips lot={lot} variant="compact" />
     </article>
   );
 }

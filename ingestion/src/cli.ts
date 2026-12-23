@@ -1,6 +1,12 @@
 import './polyfills';
 import { CONNECTORS, findConnector } from './connectors';
-import { CONFIG, configuredSources, hasSupabase } from './config';
+import {
+  CONFIG,
+  canWriteSupabase,
+  configuredSources,
+  supabaseLabel,
+  supabaseWriteProblem,
+} from './config';
 import { runIngestion } from './core/run';
 import { rootLogger } from './core/logger';
 
@@ -9,29 +15,36 @@ interface CliOptions {
   country: 'BR' | 'PY' | 'ALL';
   offline: boolean;
   dryRun: boolean;
+  /** Pediu-se escrita (`--write`/`DRY_RUN=false`) mas a service_role não está disponível. */
+  writeBlocked: boolean;
   limit?: number;
 }
 
 function parseArgs(argv: string[]): CliOptions {
   const envDryRun = (process.env.DRY_RUN ?? '').trim().toLowerCase();
   const wantsWrite = envDryRun === 'false' || argv.includes('--write');
-  const supabaseReady = hasSupabase();
+  const writeReady = canWriteSupabase();
+  const problem = supabaseWriteProblem();
   const options: CliOptions = {
     connectors: [],
     country: 'ALL',
     offline: !argv.includes('--online'),
-    // Só escreve com credenciais + DRY_RUN=false/--write; qualquer outro caso é relatório.
+    // Só escreve com URL + service_role + DRY_RUN=false/--write; qualquer outro
+    // caso é relatório. Nunca cai na anon key: a chave errada bloqueia a escrita.
     dryRun:
       argv.includes('--dry-run') ||
       envDryRun === 'true' ||
       envDryRun === '1' ||
       !wantsWrite ||
-      !supabaseReady,
+      !writeReady,
+    writeBlocked: wantsWrite && !writeReady,
   };
-  if (wantsWrite && !supabaseReady) {
-    rootLogger.warn(
-      'DRY_RUN=false sem SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY: rodando em modo relatório.',
+  if (wantsWrite && !writeReady) {
+    rootLogger.error(
+      `escrita no Supabase bloqueada: ${problem ?? 'credenciais ausentes'}. ` +
+        'Rodando em modo relatório (dry-run) — nada será gravado.',
     );
+    options.dryRun = true;
   }
 
   for (const arg of argv) {
@@ -47,7 +60,7 @@ function parseArgs(argv: string[]): CliOptions {
     }
     if (arg === '--online') options.offline = false;
     if (arg === '--offline') options.offline = true;
-    if (arg === '--write') options.dryRun = false;
+    if (arg === '--write' && writeReady) options.dryRun = false;
   }
   return options;
 }
@@ -101,7 +114,7 @@ async function main(): Promise<void> {
   rootLogger.info(
     `modo=${CONFIG.offline ? 'offline (snapshots)' : 'online'} · dryRun=${
       options.dryRun ? 'sim' : 'não'
-    } · supabase=${hasSupabase() ? 'configurado' : 'ausente'} · fontes=${configuredSources().length} · conectores=${selected
+    } · supabase=${supabaseLabel()} · fontes=${configuredSources().length} · conectores=${selected
       .map((connector) => connector.name)
       .join(', ')}`,
   );
@@ -113,6 +126,11 @@ async function main(): Promise<void> {
   });
 
   printSummary(results);
+
+  // Pediu escrita e não foi possível: o relatório sai, mas o job falha de
+  // propósito para a falta de service_role não passar batida (foi assim que a
+  // execução #8 ficou "verde" sem gravar nada).
+  if (options.writeBlocked) process.exitCode = 1;
 
   const failed = results.filter((result) => result.status === 'failed').length;
   if (failed === results.length) process.exitCode = 1;

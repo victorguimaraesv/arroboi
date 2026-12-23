@@ -1,0 +1,19 @@
+{
+  "name": "arroboi-promo-video",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Gerador do vídeo promocional (Reels 1080x1920) do Arroboi",
+  "type": "module",
+  "scripts": {
+    "captures": "node scripts/capture.mjs",
+    "narration": "node scripts/narration.mjs",
+    "audio": "python3 scripts/audio.py",
+    "render": "node scripts/render.mjs",
+    "stills": "node scripts/render.mjs --stills",
+    "build": "node scripts/make-video.mjs",
+    "all": "npm run captures && npm run narration && npm run audio && npm run render && npm run build"
+  },
+  "devDependencies": {
+    "playwright-core": "1.55.0"
+  }
+}

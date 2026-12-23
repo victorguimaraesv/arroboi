@@ -4,9 +4,15 @@ import { formatMoney } from '../lib/format';
 export function PriceSparkline({
   points,
   height = 72,
+  average,
+  compare,
 }: {
   points: PricePoint[];
   height?: number;
+  /** Média do período (BRL): desenha uma linha horizontal tracejada. */
+  average?: number;
+  /** Série de comparação (ex.: outra região), em traço pontilhado. */
+  compare?: PricePoint[];
 }) {
   if (points.length < 2) {
     return (
@@ -17,17 +23,26 @@ export function PriceSparkline({
   }
 
   const values = points.map((point) => point.avg_price_brl);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const compareValues = (compare ?? []).map((point) => point.avg_price_brl);
+  // A escala considera as duas séries (e a média) para a comparação ser honesta.
+  const scale = [...values, ...compareValues, ...(average ? [average] : [])];
+  const min = Math.min(...scale);
+  const max = Math.max(...scale);
   const range = max - min || 1;
   const width = 300;
   const pad = 6;
+  const project = (value: number) => pad + (height - pad * 2) * (1 - (value - min) / range);
   const stepX = (width - pad * 2) / (values.length - 1);
   const coords = values.map((value, index) => {
     const x = pad + index * stepX;
-    const y = pad + (height - pad * 2) * (1 - (value - min) / range);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
+    return `${x.toFixed(1)},${project(value).toFixed(1)}`;
   });
+  const compareStep =
+    compareValues.length > 1 ? (width - pad * 2) / (compareValues.length - 1) : 0;
+  const compareCoords = compareValues.map(
+    (value, index) => `${(pad + index * compareStep).toFixed(1)},${project(value).toFixed(1)}`,
+  );
+  const averageY = average ? project(average) : null;
   const last = points[points.length - 1];
   const first = points[0];
   const delta = ((last.avg_price_brl - first.avg_price_brl) / first.avg_price_brl) * 100;
@@ -54,6 +69,28 @@ export function PriceSparkline({
           opacity="0.07"
           stroke="none"
         />
+        {compareCoords.length > 1 ? (
+          <polyline
+            points={compareCoords.join(' ')}
+            fill="none"
+            stroke="var(--text-muted)"
+            strokeWidth="1.4"
+            strokeDasharray="2 3"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ) : null}
+        {averageY !== null ? (
+          <line
+            x1={pad}
+            x2={width - pad}
+            y1={averageY}
+            y2={averageY}
+            stroke="var(--text-faint)"
+            strokeWidth="1"
+            strokeDasharray="5 4"
+          />
+        ) : null}
         <circle
           cx={width - pad}
           cy={Number(coords[coords.length - 1].split(',')[1])}
@@ -65,7 +102,8 @@ export function PriceSparkline({
         <span>{first.month}</span>
         <span className={delta >= 0 ? 'text-ink' : 'text-muted'}>
           {delta >= 0 ? '+' : ''}
-          {delta.toFixed(1)}% • média {formatMoney(last.avg_price_brl, 'BRL')}
+          {delta.toFixed(1)}% no período
+          {average ? ` • média ${formatMoney(average, 'BRL')}` : ''}
         </span>
         <span>{last.month}</span>
       </div>

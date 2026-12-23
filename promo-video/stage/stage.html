@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Arroboi — curral (palco)</title>
+    <link rel="stylesheet" href="stage.css" />
+  </head>
+  <body>
+    <div id="stage" class="mode-corral">
+      <svg id="world" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+        <g id="cam"></g>
+      </svg>
+
+      <div class="showcase" id="showcase">
+        <div class="studio"></div>
+        <div class="bokeh">
+          <i style="left:10%;top:16%;width:230px;height:230px"></i>
+          <i style="left:72%;top:10%;width:150px;height:150px"></i>
+          <i style="left:62%;top:68%;width:270px;height:270px"></i>
+          <i style="left:4%;top:62%;width:130px;height:130px"></i>
+        </div>
+        <div class="phone" id="phone">
+          <div class="phoneRim"></div>
+          <div class="bezel">
+            <div class="notch"></div>
+            <div class="screen">
+              <img id="shot" alt="" />
+              <div class="glare"></div>
+              <div class="tap" id="tap"></div>
+            </div>
+          </div>
+        </div>
+        <svg class="shoulder" viewBox="0 0 1080 620" preserveAspectRatio="none">
+          <path d="M-40 620 L-40 470 C 90 380, 200 356, 330 372 C 420 384, 470 420, 520 470
+                   L 520 620 Z" fill="#150C08"/>
+          <path d="M1120 620 L1120 430 C 1010 350, 900 330, 790 352 C 700 370, 640 410, 596 462
+                   L 596 620 Z" fill="#120A07"/>
+          <path d="M596 470 C 660 404, 760 372, 880 376 C 980 380, 1060 412, 1120 456
+                   L 1120 500 C 1040 452, 940 420, 860 418 C 760 416, 668 444, 610 496 Z"
+            fill="#FFC98A" opacity=".14"/>
+        </svg>
+      </div>
+
+      <div class="bubbles" id="bubbles"></div>
+
+      <div class="caption" id="caption">
+        <span class="capKicker" id="capKicker"></span>
+        <strong class="capTitle" id="capTitle"></strong>
+        <span class="capSub" id="capSub"></span>
+      </div>
+
+      <div class="endcard" id="endcard">
+        <div class="endBadge"><img src="../assets/img/logo-dark.png" alt="Arroboi" /></div>
+        <h1 class="endName">ARROBOI</h1>
+        <p class="endTag">aqui ocê encontra o seu gado</p>
+        <div class="endUrl">arroboi.pages.dev</div>
+        <div class="endFeatures">
+          <span>COMPRA</span><span>VENDA</span><span>LEILÃO</span><span>GENÉTICA</span><span>IA</span>
+        </div>
+        <div class="endRow">
+          <div class="endInstall">
+            <span class="endInstallIcon">↓</span>
+            <span>Instale como app<small>PWA • Android, iPhone e desktop</small></span>
+          </div>
+          <div class="endQr">
+            <img src="../assets/img/qr.png" alt="QR code do Arroboi" />
+            <small>aponte a câmera</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="flash" id="flash"></div>
+    </div>
+
+    <script src="art.js"></script>
+    <script src="stage.js"></script>
+  </body>
+</html>

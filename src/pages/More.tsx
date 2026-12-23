@@ -4,17 +4,18 @@ import { Header } from '../components/Header';
 import { LocationSheet } from '../components/LocationSheet';
 import { InstallSheet } from '../components/InstallSheet';
 import { LegalNotice } from '../components/LegalNotice';
-import { Avatar } from '../components/PriceSparkline';
+import { ProfileSummaryCard } from '../components/ProfileSummaryCard';
 import { BrandMark } from '../components/Brand';
 import { CommercialSlots } from '../components/SponsorSlot';
 import { useAppState } from '../hooks/useAppState';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { useNow } from '../hooks/useNow';
 import { setTheme, trackLead } from '../lib/actions';
 import { myGroups } from '../lib/actions';
 import { locationSummary } from '../lib/geo';
 import { formatDateTime, timeAgo } from '../lib/format';
 import { supabaseStatusLabel } from '../lib/supabase';
-import { store } from '../lib/store';
+import { store, type FeedDiagnostics } from '../lib/store';
 import { supportWhatsAppUrl } from '../lib/whatsapp';
 import { OFFICIAL_EMAIL, OFFICIAL_WHATSAPP_MASKED, officialMailtoUrl } from '../lib/commercial';
 import {
@@ -36,6 +37,7 @@ import {
 export default function More() {
   const state = useAppState();
   const routerLocation = useLocation();
+  const now = useNow();
   const [locationOpen, setLocationOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const { canInstall, installed } = useInstallPrompt();
@@ -48,48 +50,55 @@ export default function More() {
     if (showIngestion) void store.loadIngestionRuns();
   }, [showIngestion]);
 
-  const myLots = state.lots.filter((lot) => lot.origin === 'usuario');
   const saved = state.lots.filter((lot) => state.liked[lot.id]);
   const unread = state.conversations.reduce((sum, conversation) => sum + conversation.unread, 0);
+  const groupsCount = myGroups().length;
 
-  const shortcuts = [
-    { to: '/perfil', label: 'Meu perfil', hint: state.me.handle ? `@${state.me.handle}` : 'conta', Icon: UserIcon },
+  /**
+   * Atalhos agrupados. "Meu perfil" e "Minhas publicações" vivem no card do
+   * topo (Editar / Ver perfil + contador), então não se repetem aqui.
+   */
+  const sections: {
+    title: string;
+    items: { to: string; label: string; hint: string; Icon: typeof UserIcon }[];
+  }[] = [
     {
-      to: '/grupos',
-      label: 'Grupos e comunidade',
-      hint: `${myGroups().length} ${myGroups().length === 1 ? 'grupo' : 'grupos'} • fórum`,
-      Icon: CommentIcon,
+      title: 'Atividade',
+      items: [
+        {
+          to: '/mensagens',
+          label: 'Mensagens',
+          hint: unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'chat por lote',
+          Icon: CommentIcon,
+        },
+        {
+          to: '/grupos',
+          label: 'Grupos e comunidade',
+          hint: `${groupsCount} ${groupsCount === 1 ? 'grupo' : 'grupos'} • fórum`,
+          Icon: UserIcon,
+        },
+        {
+          to: '/salvos',
+          label: 'Lotes salvos',
+          hint: `${saved.length} ${saved.length === 1 ? 'favorito' : 'favoritos'}`,
+          Icon: HeartIcon,
+        },
+        {
+          to: '/alertas',
+          label: 'Alertas de preço',
+          hint: `${state.alerts.filter((alert) => alert.is_active).length} ativos`,
+          Icon: AlertIcon,
+        },
+      ],
     },
     {
-      to: '/perfil#publicacoes',
-      label: 'Minhas publicações',
-      hint: `${myLots.length + state.posts.filter((post) => post.author_profile_id === state.me.id).length} no feed`,
-      Icon: TagIcon,
-    },
-    { to: '/salvos', label: 'Lotes salvos', hint: `${saved.length} ${saved.length === 1 ? 'favorito' : 'favoritos'}`, Icon: HeartIcon },
-    {
-      to: '/mensagens',
-      label: 'Mensagens',
-      hint: unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'chat por lote',
-      Icon: CommentIcon,
-    },
-    {
-      to: '/alertas',
-      label: 'Alertas e favoritos',
-      hint: `${state.alerts.filter((alert) => alert.is_active).length} ativos`,
-      Icon: AlertIcon,
-    },
-    {
-      to: '/noticias',
-      label: 'Notícias do Agro',
-      hint: 'mercado e genética',
-      Icon: InfoIcon,
-    },
-    {
-      to: '/comercial',
-      label: 'Destaque e patrocínio',
-      hint: 'contato direto, sem plano',
-      Icon: TagIcon,
+      title: 'Mercado',
+      items: [
+        { to: '/#cotacoes', label: 'Cotações e histórico', hint: 'BR e PY • 3M/6M/12M', Icon: TruckIcon },
+        { to: '/noticias', label: 'Notícias do Agro', hint: 'mercado e genética', Icon: InfoIcon },
+        { to: '/leiloes', label: 'Agenda de leilões', hint: 'ao vivo e próximos', Icon: TagIcon },
+        { to: '/comercial', label: 'Destaque e patrocínio', hint: 'contato direto, sem plano', Icon: TagIcon },
+      ],
     },
   ];
 
@@ -98,20 +107,37 @@ export default function More() {
       <Header onOpenLocation={() => setLocationOpen(true)} />
 
       <main className="scroll-area px-4">
-        <section className="card mt-3 flex items-center gap-2.5 p-3">
-          <Avatar name={state.me.name} country={state.me.country_code} size={42} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold">{state.me.name}</p>
-            <p className="text-[10.5px] text-muted">
-              {state.me.type} • {state.me.city}/{state.me.state} • {state.me.country_code}
-            </p>
-          </div>
-          <Link to="/perfil" className="btn-secondary px-2.5 py-1.5 text-[10.5px]">
-            Editar
-          </Link>
-        </section>
+        <ProfileSummaryCard />
 
-        <section className="card mt-3 p-3">
+        <FeedDiagnosticsPanel
+          diagnostics={state.diagnostics}
+          forceVisible={showIngestion}
+          onRetry={() => void store.retryHydrate()}
+        />
+
+        {sections.map((section) => (
+          <section key={section.title} className="mt-3" aria-label={section.title}>
+            <p className="px-1 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-faint">
+              {section.title}
+            </p>
+            <div className="card divide-y divide-line overflow-hidden">
+              {section.items.map(({ to, label, hint, Icon }) => (
+                <Link key={to} to={to} className="flex items-center gap-2.5 px-3 py-2.5">
+                  <Icon size={16} className="shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{label}</span>
+                  <span className="max-w-[44%] truncate text-[9.5px] text-faint">{hint}</span>
+                  <ChevronRightIcon size={13} className="shrink-0 text-faint" />
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
+
+        <p className="mt-3 px-1 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-faint">
+          Preferências e conta
+        </p>
+
+        <section className="card p-3">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[12px] font-semibold">Aparência</p>
@@ -143,8 +169,7 @@ export default function More() {
             </div>
           </div>
           <p className="mt-1.5 text-[9.5px] leading-relaxed text-faint">
-            Preferência salva neste dispositivo. O padrão é o Modo Claro — o ícone de sol/lua no
-            topo alterna na hora.
+            Preferência salva neste dispositivo. O padrão é o Modo Claro.
           </p>
         </section>
 
@@ -166,17 +191,6 @@ export default function More() {
             <span className="rounded-lg border border-line px-1.5 py-1">GPS sob demanda</span>
             <span className="rounded-lg border border-line px-1.5 py-1">BR + PY</span>
           </div>
-        </section>
-
-        <section className="card mt-3 divide-y divide-line overflow-hidden">
-          {shortcuts.map(({ to, label, hint, Icon }) => (
-            <Link key={to} to={to} className="flex items-center gap-2.5 px-3 py-2.5">
-              <Icon size={16} className="text-muted" />
-              <span className="flex-1 text-[12px] font-medium">{label}</span>
-              <span className="text-[9.5px] text-faint">{hint}</span>
-              <ChevronRightIcon size={13} className="text-faint" />
-            </Link>
-          ))}
         </section>
 
         <CommercialSlots />
@@ -303,8 +317,8 @@ export default function More() {
                     {run.items_updated} atualizados • {run.errors_count} erros
                   </p>
                   <p className="text-[8.5px] text-faint">
-                    {run.finished_at ? timeAgo(run.finished_at) : 'em execução'} •{' '}
-                    {formatDateTime(run.started_at)}
+                    {run.finished_at ? timeAgo(run.finished_at, now) : 'em execução'} •{' '}
+                    {formatDateTime(run.started_at, run.country_code)}
                   </p>
                 </li>
               ))}
@@ -365,5 +379,94 @@ export default function More() {
       <LocationSheet open={locationOpen} onClose={() => setLocationOpen(false)} />
       <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
     </>
+  );
+}
+
+/**
+ * Diagnóstico do feed: mostra, em linguagem de quem opera, por que a vitrine
+ * tem ou não lotes reais (Supabase configurado? qual role? tabela vazia?
+ * GRANT/RLS negado?). Aparece só quando há problema — ou sempre no painel admin
+ * (`?admin=1` / VITE_SHOW_INGESTION=true).
+ */
+function FeedDiagnosticsPanel({
+  diagnostics,
+  forceVisible,
+  onRetry,
+}: {
+  diagnostics: FeedDiagnostics;
+  forceVisible: boolean;
+  onRetry: () => void;
+}) {
+  const [retrying, setRetrying] = useState(false);
+  const now = useNow();
+  const hasProblem = Boolean(diagnostics.message) || diagnostics.lots.rows === 0;
+  if (!forceVisible && !hasProblem) return null;
+
+  const rows: { label: string; ok: boolean; rows: number; error: string | null }[] = [
+    { label: 'lotes', ...diagnostics.lots },
+    { label: 'perfis', ...diagnostics.profiles },
+    { label: 'comentários', ...diagnostics.comments },
+    { label: 'preços', ...diagnostics.prices },
+    { label: 'banners', ...diagnostics.banners },
+  ];
+  const authLabel =
+    diagnostics.auth === 'sessao'
+      ? 'sessão do usuário'
+      : diagnostics.auth === 'anonima'
+        ? 'sessão anônima'
+        : 'nenhuma';
+
+  return (
+    <section className="card mt-3 p-3" aria-label="Diagnóstico do feed">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[12px] font-semibold">Diagnóstico do feed</p>
+        <span className="rounded-full border border-line px-2 py-0.5 text-[9px] text-muted">
+          {diagnostics.feedSource === 'remoto' ? 'banco' : 'local'}
+        </span>
+      </div>
+
+      <p className="mt-1 text-[9.5px] leading-relaxed text-muted">
+        Supabase {diagnostics.configured ? 'configurado' : 'ausente no build'} • identidade:{' '}
+        {authLabel} • atualizado {timeAgo(diagnostics.at, now)}
+      </p>
+
+      <ul className="mt-2 space-y-1">
+        {rows.map((row) => (
+          <li key={row.label} className="flex items-start gap-2 text-[9.5px] leading-snug">
+            <span className="w-[74px] shrink-0 font-medium">{row.label}</span>
+            {row.ok ? (
+              <span className="text-muted">{row.rows} linha(s) no Postgres</span>
+            ) : (
+              <span className="text-ink">{row.error ?? 'falhou'}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {diagnostics.message ? (
+        <p className="mt-2 rounded-lg border border-line-strong px-2 py-1.5 text-[9.5px] leading-relaxed">
+          {diagnostics.message}
+        </p>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={() => {
+          setRetrying(true);
+          onRetry();
+          window.setTimeout(() => setRetrying(false), 1200);
+        }}
+        disabled={retrying}
+        className="btn-secondary mt-2 w-full text-[10.5px] disabled:opacity-60"
+      >
+        <RefreshIcon size={12} /> {retrying ? 'Consultando…' : 'Tentar de novo'}
+      </button>
+
+      <p className="mt-1.5 text-[9px] leading-relaxed text-faint">
+        Se aparecer “permission denied for table”, falta GRANT no Postgres (migration
+        20261223_grants_feed_publico.sql). Se a consulta der certo com 0 linhas, a tabela ainda
+        está vazia: rode a ingestão com DRY_RUN=false.
+      </p>
+    </section>
   );
 }

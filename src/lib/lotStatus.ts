@@ -1,4 +1,5 @@
 import type { Lot } from '../types';
+import { COUNTRY_TIME_ZONE } from './format';
 
 const DAY = 86_400_000;
 
@@ -65,7 +66,7 @@ export function lotStateLabel(lot: Lot, now = Date.now()): 'ativo' | 'pausado' |
   return 'ativo';
 }
 
-/** Data amigável para leilão (dd/mm • hh:mm), quando existir. */
+/** Data amigável para leilão (dd/mm • hh:mm) no fuso do país do lote. */
 export function eventLabel(lot: Lot): string | null {
   const time = parseDate(lot.event_at);
   if (time === null) return null;
@@ -74,5 +75,6 @@ export function eventLabel(lot: Lot): string | null {
     month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: COUNTRY_TIME_ZONE[lot.country_code],
   });
 }

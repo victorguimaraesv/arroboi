@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../hooks/useAppState';
+import { useNow } from '../hooks/useNow';
 import { Avatar } from '../components/PriceSparkline';
 import { MediaImage } from '../components/MediaImage';
 import { useToast } from '../components/Toast';
@@ -32,6 +33,7 @@ export default function Messages() {
   const state = useAppState();
   const navigate = useNavigate();
   const toast = useToast();
+  const now = useNow();
   const [body, setBody] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -79,7 +81,7 @@ export default function Messages() {
                         {item.participant_country}
                       </span>
                       <span className="ml-auto shrink-0 text-[9px] text-faint">
-                        {timeAgo(item.last_message_at)}
+                        {timeAgo(item.last_message_at, now)}
                       </span>
                     </div>
                     <p className="truncate text-[10px] text-muted">{item.lot_title}</p>
@@ -220,7 +222,7 @@ export default function Messages() {
                 ) : null}
                 <p>{message.body}</p>
                 <p className={`mt-1 text-[8.5px] ${own ? 'opacity-60' : 'text-faint'}`}>
-                  {timeAgo(message.created_at)}
+                  {timeAgo(message.created_at, now)}
                 </p>
               </div>
             </div>

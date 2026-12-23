@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { NEWS, NEWS_THEME_LABEL } from '../data/news';
 import { diverseNewsPhotos } from '../lib/media';
 import { timeAgo } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 import { MediaImage } from './MediaImage';
 
 /**
@@ -13,6 +14,7 @@ import { MediaImage } from './MediaImage';
 export function NewsStrip() {
   const items = useMemo(() => NEWS.slice(0, 3), []);
   const photos = useMemo(() => diverseNewsPhotos(items), [items]);
+  const now = useNow();
 
   return (
     <section className="card mt-3 p-3">
@@ -49,7 +51,7 @@ export function NewsStrip() {
                 {item.summary}
               </span>
               <span className="mt-1 block text-[8.5px] text-faint">
-                {item.source_name} • {timeAgo(item.published_at)} • {item.reading_minutes} min
+                {item.source_name} • {timeAgo(item.published_at, now)} • {item.reading_minutes} min
               </span>
             </span>
           </Link>

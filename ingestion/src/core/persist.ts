@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { CONFIG, hasSupabase } from '../config';
+import { CONFIG, canWriteSupabase, supabaseWriteProblem } from '../config';
 import type { Logger } from '../core/logger';
 import type { Connector } from '../connectors/types';
 import type { ConnectorRunResult, NormalizedLot } from '../types';
@@ -17,16 +17,35 @@ function chunk<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
-/** Repositório de persistência. Sem Supabase, opera em modo relatório (dry-run). */
+/** Dica para os erros que já custaram uma execução inteira em silêncio. */
+function writeHint(message: string): string {
+  if (/permission denied|42501/i.test(message)) {
+    return (
+      ' — confirme que SUPABASE_SERVICE_ROLE_KEY é a chave service_role e que' +
+      ' database/migrations/20261223_grants_feed_publico.sql foi aplicada'
+    );
+  }
+  return '';
+}
+
+/** Repositório de persistência. Sem service_role, opera em modo relatório (dry-run). */
 export class LotRepository {
   private client: SupabaseClient | null;
 
   constructor(private readonly log: Logger) {
-    this.client = hasSupabase()
+    const problem = supabaseWriteProblem();
+    this.client = canWriteSupabase()
       ? createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
           auth: { persistSession: false },
         })
       : null;
+    if (problem) {
+      // Nunca cria cliente com anon key: só geraria 401 no meio do relatório.
+      // Em dry-run o CLI já imprime `supabase=...` na abertura, então isso fica só no debug.
+      const message = `Supabase sem escrita (${problem}) — nada será gravado.`;
+      if (CONFIG.dryRun) this.log.debug(message);
+      else this.log.warn(message);
+    }
   }
 
   get enabled(): boolean {
@@ -47,7 +66,7 @@ export class LotRepository {
       .select('id')
       .single();
     if (error) {
-      this.log.warn(`não foi possível abrir ingestion_run: ${error.message}`);
+      this.log.warn(`não foi possível abrir ingestion_run: ${error.message}${writeHint(error.message)}`);
       return null;
     }
     return data?.id ?? null;
@@ -67,12 +86,17 @@ export class LotRepository {
         notes: result.errors.length ? result.errors.slice(0, 3).join(' | ') : result.connector,
       })
       .eq('id', runId);
-    if (error) this.log.warn(`falha ao fechar ingestion_run: ${error.message}`);
+    if (error) this.log.warn(`falha ao fechar ingestion_run: ${error.message}${writeHint(error.message)}`);
   }
 
   async sync(connector: Connector, lots: NormalizedLot[], dryRun: boolean): Promise<SyncResult> {
     if (!this.client || dryRun) {
-      return { inserted: lots.length, updated: 0 };
+      // Simulação não grava: reportar "inseridos" aqui foi o que fez o log da
+      // ingestão dizer `inserted=18` com a tabela `lots` vazia.
+      this.log.warn(
+        `${connector.name}: simulação (dry-run) — ${lots.length} lote(s) seriam gravados, nada foi escrito`,
+      );
+      return { inserted: 0, updated: 0 };
     }
 
     // 1) Dedupe por source_hash (unique) + fallback por (source_url, country).
@@ -84,7 +108,7 @@ export class LotRepository {
         .from('lots')
         .select('id, source_hash')
         .in('source_hash', hashes);
-      if (error) throw new Error(`select lots: ${error.message}`);
+      if (error) throw new Error(`select lots: ${error.message}${writeHint(error.message)}`);
       for (const row of (data ?? []) as { id: string; source_hash: string }[]) {
         existingHashes.add(row.source_hash);
       }
@@ -142,7 +166,7 @@ export class LotRepository {
       const { error } = await this.client
         .from('lots')
         .upsert(group, { onConflict: 'source_hash', ignoreDuplicates: false });
-      if (error) throw new Error(`upsert lots: ${error.message}`);
+      if (error) throw new Error(`upsert lots: ${error.message}${writeHint(error.message)}`);
     }
 
     const inserted = lots.filter((lot) => !existingHashes.has(lot.source_hash)).length;

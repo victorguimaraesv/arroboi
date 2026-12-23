@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { Lot, SellerPost } from '../types';
 import { Header } from '../components/Header';
 import { SearchBar } from '../components/SearchBar';
@@ -100,6 +100,17 @@ export default function Home() {
   const [filters, setFilters] = useState<FeedFilterState>(DEFAULT_FEED_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
   const [listening, setListening] = useState(false);
+
+  // `/#cotacoes` (atalho do "Mais") rola até o gráfico de preços do feed.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== '#cotacoes') return;
+    const timer = window.setTimeout(
+      () => document.getElementById('cotacoes')?.scrollIntoView({ behavior: 'smooth' }),
+      250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [hash]);
 
   const feed = useMemo(() => {
     const minPrice = filters.minPrice ? Number(filters.minPrice) : null;

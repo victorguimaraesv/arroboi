@@ -2,6 +2,7 @@ import type { AppNotification } from '../types';
 import { Sheet } from './Sheet';
 import { clearNotifications, markNotificationsRead } from '../lib/actions';
 import { timeAgo } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 
 /**
  * Painel de notificações (bottom sheet em portal).
@@ -18,6 +19,7 @@ export function NotificationsSheet({
   notifications: AppNotification[];
 }) {
   const unread = notifications.filter((notification) => !notification.read).length;
+  const now = useNow();
 
   return (
     <Sheet
@@ -71,7 +73,7 @@ export function NotificationsSheet({
             <div className="flex items-center justify-between gap-2">
               <p className="text-[12.5px] font-semibold">{notification.title}</p>
               <span className="shrink-0 text-[10px] text-faint">
-                {timeAgo(notification.created_at)}
+                {timeAgo(notification.created_at, now)}
               </span>
             </div>
             <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{notification.body}</p>

@@ -3,6 +3,7 @@ import { Avatar } from './PriceSparkline';
 import { MediaImage } from './MediaImage';
 import { normalizeWhatsApp } from '../lib/whatsapp';
 import { timeAgo, countryLabel } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 import { ChevronRightIcon, WhatsAppIcon } from './Icons';
 import { trackLead } from '../lib/actions';
 
@@ -22,6 +23,7 @@ export function PostCard({
 }) {
   const phone = normalizeWhatsApp(post.author_whatsapp);
   const hasPhone = Boolean(phone);
+  const now = useNow();
   const message = encodeURIComponent(
     `Olá! Vi o aviso "${post.title}" no Arroboi (${post.city}/${post.state}) e quero falar com ${post.author_name}.`,
   );
@@ -51,7 +53,7 @@ export function PostCard({
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[9px] text-muted">
-                Comunicado • {post.author_name} • {timeAgo(post.created_at)}
+                Comunicado • {post.author_name} • {timeAgo(post.created_at, now)}
               </span>
               <span className="block truncate text-[11px] font-semibold leading-snug">
                 {post.title}
@@ -85,7 +87,7 @@ export function PostCard({
         <div className="min-w-0 flex-1">
           <p className="truncate text-[11px] font-semibold">{post.author_name}</p>
           <p className="text-[9px] text-muted">
-            Comunicado • {post.city}, {countryLabel(post.country_code)} • {timeAgo(post.created_at)}
+            Comunicado • {post.city}, {countryLabel(post.country_code)} • {timeAgo(post.created_at, now)}
           </p>
         </div>
         {post.pinned ? (

@@ -87,7 +87,8 @@ export function PostDetailSheet({
             <div className="min-w-0 flex-1">
               <p className="truncate text-[11.5px] font-semibold">{post.author_name}</p>
               <p className="text-[9.5px] text-muted">
-                Comunicado • {post.city}/{post.state} • {formatDateTime(post.created_at)}
+                Comunicado • {post.city}/{post.state} •{' '}
+                {formatDateTime(post.created_at, post.country_code)}
               </p>
             </div>
             {post.pinned ? (
