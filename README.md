@@ -82,10 +82,17 @@ ingestão exige `app_metadata.role = "admin"`. A ingestão usa `service_role` no
 | --- | --- | --- | --- |
 | **Offline/demo** (sem `.env`) | `SEED_LOTS` em `src/data/lots.ts` (28 lotes BR/PY) | `npm run dev` sem credenciais | `demo` no topo + série `referência (demo)` |
 | **Preview/staging** (Supabase) | `database/seed.sql` gerado de `SEED_LOTS` (`npm run seed:sql`) | aplicar `schema.sql` + `seed.sql` no SQL Editor | `demo` no topo (lotes com `raw_source_url` em `arroboi.example`) |
-| **Produção** | `public.lots` via ingestão real | URL autorizada + `--dry-run` + `APROVADO_WRITE` (ver `ingestion/README.md`) | sem `demo`; `Histórico real (price_history)` |
+| **Produção** | `public.lots` via ingestão real | URL autorizada + `--dry-run` + `APROVADO_WRITE` (ver `ingestion/README.md`) | sem `demo` quando há lotes reais; com `public.lots` vazia cai no catálogo demo (selo `demo` + banner + toggle) |
 
-- O feed **nunca** mistura `SEED_LOTS` com o banco: com Supabase configurado, `lots` vazia
-  mostra o estado vazio e `Mais → Diagnóstico do feed` explica a causa (`0 linhas` ≠ RLS).
+- **Banco vazio em produção:** se a consulta a `public.lots` der certo com **0 linhas** (não
+  erro de RLS/GRANT), o feed ativa o catálogo local de demonstração com selo `demo` no topo e
+  banner “Modo demonstração • banco ao vivo vazio”; o botão `Ver banco ao vivo (0)` alterna para
+  o estado real vazio. Erro de RLS/rede **não** ativa o fallback — fica só com anúncios locais +
+  diagnóstico. Quando a ingestão real grava lotes, o modo demo desliga automaticamente
+  (inclusive no `refreshLots` do Realtime).
+- O feed **nunca** mistura `SEED_LOTS` com lotes reais: com Supabase configurado e `lots` com
+  linhas, só Postgres + anúncios locais aparecem; `Mais → Diagnóstico do feed` explica a causa
+  de `0 linhas` (`0 linhas` ≠ RLS).
 - `npm run audit:lots` (`npx tsx scripts/audit-lots.ts`) audita catálogo local, seed.sql,
   visibilidade/arquivamento, diversidade de capas (sem repetição adjacente) e a trava
   unidade × moeda das séries de preço.

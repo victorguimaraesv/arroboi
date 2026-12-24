@@ -35,10 +35,11 @@ export function Header({
   const { pathname } = useLocation();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const unread = state.notifications.filter((notification) => !notification.read).length;
-  // Selo `demo` explícito: build sem Supabase (catálogo local) ou prévia/staging
-  // populada com `database/seed.sql` (raw_source_url em arroboi.example). Dado real
-  // de ingestão nunca carrega o selo.
+  // Selo `demo` explícito: fallback de banco vazio (diagnóstico), build sem
+  // Supabase (catálogo local) ou prévia/staging populada com `database/seed.sql`
+  // (raw_source_url em arroboi.example). Dado real de ingestão nunca recebe o selo.
   const demoCatalog =
+    state.diagnostics.demoCatalog ||
     !isSupabaseConfigured ||
     state.lots.some((lot) => (lot.raw_source_url ?? '').includes('arroboi.example'));
 

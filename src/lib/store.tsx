@@ -127,8 +127,14 @@ export interface FeedDiagnostics {
   prices: QueryStatus;
   banners: QueryStatus;
   runs: QueryStatus;
-  /** `remoto` = feed veio do Postgres; `local` = sem Supabase (offline) ou hidratação falhou. */
-  feedSource: 'remoto' | 'local';
+  /**
+   * `remoto` = feed veio do Postgres; `demo` = `public.lots` vazia (consulta OK,
+   * 0 linhas) e o feed caiu no catálogo local de demonstração (selo `demo`);
+   * `local` = sem Supabase (offline) ou hidratação falhou.
+   */
+  feedSource: 'remoto' | 'local' | 'demo';
+  /** true enquanto o feed exibe o catálogo local de demonstração (SEED_LOTS). */
+  demoCatalog: boolean;
   /** Origem do histórico de preços exibido nos gráficos. */
   priceSource: PriceHistorySource;
   /** Resumo legível da causa. Vazio quando está tudo certo e há lotes. */
@@ -163,6 +169,7 @@ export function emptyDiagnostics(): FeedDiagnostics {
     banners: emptyStatus(),
     runs: emptyStatus(),
     feedSource: 'local',
+    demoCatalog: false,
     priceSource: 'referencia',
     message: '',
   };
@@ -243,9 +250,10 @@ const uid = (prefix: string) =>
 
 function baseState(): AppState {
   return {
-    // Com Supabase configurado o feed começa vazio e é preenchido pelo hydrate:
-    // catálogo de exemplo (SEED_LOTS) jamais aparece como se fosse anúncio real.
-    // Sem Supabase (modo local/offline) ele é o catálogo do app.
+    // Com Supabase configurado o feed começa vazio e é preenchido pelo hydrate.
+    // Se `public.lots` estiver vazia (consulta OK, 0 linhas), o hydrate ativa o
+    // catálogo de demonstração com selo `demo` + aviso explícito (nunca se passa
+    // por anúncio real). Sem Supabase (offline) ele já é o catálogo do app.
     lots: isSupabaseConfigured ? [] : SEED_LOTS,
     posts: SEED_POSTS,
     profiles: SEED_PROFILES,
@@ -457,8 +465,9 @@ class ArroboiStore {
           diagnostics: {
             ...emptyDiagnostics(),
             feedSource: 'local',
+            demoCatalog: true,
             message:
-              'Supabase não configurado neste build (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY ausentes): o feed usa o catálogo local.',
+              'Supabase não configurado neste build (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY ausentes): o feed usa o catálogo local de demonstração (selo demo).',
           },
         },
         false,
@@ -718,16 +727,25 @@ class ArroboiStore {
       if (diag.auth === 'nenhuma') {
         problems.push('sessão: login anônimo indisponível (escrita autenticada bloqueada)');
       }
-      if (!diag.lots.error && diag.lots.rows === 0) {
+      // `public.lots` vazia (consulta OK, 0 linhas) → catálogo local de demonstração
+      // com selo `demo` e aviso explícito, em vez de feed vazio sem explicação.
+      // Erro de RLS/rede NÃO ativa fallback (fica só com anúncios locais).
+      const liveEmpty = diag.lots.ok && diag.lots.rows === 0;
+      const demoFallback = liveEmpty && localUserLots.length === 0 && !this.demoOptOut;
+      if (liveEmpty) {
         problems.push(
           'lotes: consulta OK (0 linhas) — NÃO é RLS/GRANT nem erro de API; public.lots está vazia. ' +
             'Nenhuma fonte de ingestão está habilitada (ingestion/sources.json: todas com enabled:false e URL placeholder) ' +
-            'ou a ingestão nunca rodou com --write (SUPABASE_SERVICE_ROLE_KEY). Confira com `npm run ingest -- --check`.',
+            'ou a ingestão nunca rodou com --write (SUPABASE_SERVICE_ROLE_KEY). Confira com `npm run ingest -- --check`. ' +
+            (demoFallback
+              ? 'Feed em modo demonstração: catálogo local de exemplo com selo demo — não são anúncios reais.'
+              : 'Feed real vazio (catálogo demo ocultado nesta sessão).'),
         );
       }
       diag.priceSource = diag.prices.error || diag.prices.rows === 0 ? 'referencia' : 'remoto';
       diag.at = new Date().toISOString();
-      diag.feedSource = 'remoto';
+      diag.demoCatalog = demoFallback;
+      diag.feedSource = demoFallback ? 'demo' : 'remoto';
       diag.message = problems.join(' • ');
       if (diag.message) console.warn(`[arroboi][feed] ${diag.message}`, diag);
       else if (import.meta.env.DEV) {
@@ -736,10 +754,9 @@ class ArroboiStore {
 
       this.setState(
         {
-          // Só dado real: o que veio do Postgres + o que este aparelho publicou.
-          // (Antes entrava aqui `SEED_LOTS`, e com o banco vazio o feed exibia
-          // catálogo de exemplo como se fosse anúncio real.)
-          lots: [...localUserLots, ...remoteLots],
+          // Dado real (Postgres + anúncios deste aparelho). Com `public.lots`
+          // vazia, entra o catálogo demo — selo `demo` no topo + aviso no feed.
+          lots: demoFallback ? [...SEED_LOTS] : [...localUserLots, ...remoteLots],
           profiles,
           me,
           liked,
@@ -805,7 +822,38 @@ class ArroboiStore {
   retryHydrate(): Promise<void> {
     this.hydratePromise = null;
     this.profileSynced = false;
+    this.demoOptOut = false;
     return this.hydrate();
+  }
+
+  /** Opt-out da sessão para o fallback demo (botão "Ver banco ao vivo"). */
+  private demoOptOut = false;
+
+  /**
+   * Alterna explicitamente entre o catálogo de demonstração (quando public.lots
+   * está vazia: consulta OK, 0 linhas) e o feed real vazio. O selo `demo`
+   * acompanha o catálogo enquanto ele está visível; dado real nunca o recebe.
+   */
+  setDemoCatalogVisible(visible: boolean): void {
+    const liveEmpty = this.state.diagnostics.lots.ok && this.state.diagnostics.lots.rows === 0;
+    if (!liveEmpty) return;
+    this.demoOptOut = !visible;
+    const userLots = this.state.lots.filter((lot) => lot.origin === 'usuario');
+    if (visible) {
+      // Nunca duplica id: se um anúncio local usar o id de um lote demo, o local
+      // vence e a cópia seed correspondente fica fora do feed.
+      const userIds = new Set(userLots.map((lot) => lot.id));
+      const demoLots = SEED_LOTS.filter((lot) => !userIds.has(lot.id));
+      this.setState({
+        lots: [...userLots, ...demoLots],
+        diagnostics: { ...this.state.diagnostics, demoCatalog: true, feedSource: 'demo' },
+      });
+    } else {
+      this.setState({
+        lots: userLots,
+        diagnostics: { ...this.state.diagnostics, demoCatalog: false, feedSource: 'remoto' },
+      });
+    }
   }
 
   async loadIngestionRuns(): Promise<void> {
@@ -936,15 +984,19 @@ class ArroboiStore {
     const localUserLots = this.state.lots.filter(
       (lot) => lot.origin === 'usuario' && !remoteIds.has(lot.id),
     );
-    // Mesma regra do hydrate: o feed é só o que está no Postgres + os anúncios
-    // deste aparelho. Nenhum catálogo de exemplo é injetado.
+    // Mesma regra do hydrate: banco vazio (0 linhas) mantém o catálogo demo com
+    // selo; quando chegam lotes reais, o feed passa a ser só Postgres + locais.
+    const liveEmpty = remoteLots.length === 0;
+    const demoFallback = liveEmpty && localUserLots.length === 0 && !this.demoOptOut;
     this.setState(
       {
-        lots: [...localUserLots, ...remoteLots],
+        lots: demoFallback ? [...SEED_LOTS] : [...localUserLots, ...remoteLots],
         diagnostics: {
           ...this.state.diagnostics,
           at: new Date().toISOString(),
           lots: okStatus(remoteLots.length),
+          demoCatalog: demoFallback,
+          feedSource: demoFallback ? 'demo' : 'remoto',
         },
       },
       false,

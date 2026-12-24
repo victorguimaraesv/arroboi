@@ -25,6 +25,7 @@ import {
   type FeedFilterState,
 } from '../components/FeedFilterSheet';
 import { useAppState } from '../hooks/useAppState';
+import { store } from '../lib/store';
 import { filterLots, locationSummary, matchesLocation, matchesQuery, sortFeed } from '../lib/geo';
 import { isLotVisible } from '../lib/lotStatus';
 import { diverseLotCovers, lotCover } from '../lib/media';
@@ -189,6 +190,12 @@ export default function Home() {
   const hasActiveFilters =
     Boolean(query.trim()) || chip !== 'all' || activeFilterCount(filters) > 0;
 
+  // Banco ao vivo consultado com sucesso e vazio (0 linhas): o feed mostra o
+  // catálogo demo (selo `demo`) ou o estado real vazio, conforme o toggle.
+  const liveEmpty =
+    state.diagnostics.configured && state.diagnostics.lots.ok && state.diagnostics.lots.rows === 0;
+  const demoCatalog = state.diagnostics.demoCatalog;
+
   return (
     <>
       <Header onOpenLocation={() => setLocationOpen(true)}>
@@ -210,6 +217,39 @@ export default function Home() {
           listening={listening}
           onAsk={() => navigate('/ia?mic=1')}
         />
+
+        {liveEmpty ? (
+          <section
+            className="mt-3 rounded-xl border border-dashed border-line-strong bg-surface px-3 py-2.5"
+            aria-label="Aviso de catálogo de demonstração"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[10.5px] font-semibold">
+                {demoCatalog ? 'Modo demonstração • banco ao vivo vazio' : 'Banco ao vivo sem lotes'}
+              </p>
+              <span className="shrink-0 rounded-full border border-dashed border-line-strong px-1.5 py-[1px] text-[8px] font-semibold uppercase tracking-wide text-muted">
+                demo
+              </span>
+            </div>
+            <p className="mt-1 text-[10px] leading-relaxed text-muted">
+              {demoCatalog
+                ? 'public.lots tem 0 linhas (consulta OK, sem erro de RLS/GRANT). Exibindo o catálogo local de exemplo — não são anúncios reais nem transmissões ao vivo.'
+                : 'public.lots tem 0 linhas. O feed real está vazio; nenhuma fonte de ingestão está habilitada (ingestion/sources.json segue com URLs example.com).'}
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => store.setDemoCatalogVisible(!demoCatalog)}
+                className="chip text-[10px]"
+              >
+                {demoCatalog ? 'Ver banco ao vivo (0)' : 'Ver catálogo demo'}
+              </button>
+              <Link to="/mais" className="chip text-[10px]">
+                Diagnóstico do feed
+              </Link>
+            </div>
+          </section>
+        ) : null}
 
         <QuickFilters
           lots={state.lots}
@@ -302,11 +342,15 @@ export default function Home() {
 
         {feed.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center">
-            <p className="text-[12.5px] font-semibold">Nenhum lote nesta combinação</p>
+            <p className="text-[12.5px] font-semibold">
+              {liveEmpty && !hasActiveFilters ? 'Banco ao vivo sem lotes' : 'Nenhum lote nesta combinação'}
+            </p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
               {hasActiveFilters
                 ? 'Tente “Todos”, amplie o raio na praça ou peça ao Assistente Arroboi IA para buscar em BR + PY.'
-                : 'O catálogo está sincronizando. Publique um lote ou volte em instantes.'}
+                : liveEmpty
+                  ? 'public.lots está vazia (0 linhas) e nenhuma fonte de ingestão está habilitada. Publique um lote ou veja o diagnóstico em Mais.'
+                  : 'O catálogo está sincronizando. Publique um lote ou volte em instantes.'}
             </p>
             {hasActiveFilters ? (
               <button
@@ -321,9 +365,20 @@ export default function Home() {
                 Limpar filtros
               </button>
             ) : (
-              <Link to="/publicar" className="btn-primary mt-3 inline-flex px-4 text-[11px]">
-                Publicar meu gado
-              </Link>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                <Link to="/publicar" className="btn-primary inline-flex px-4 text-[11px]">
+                  Publicar meu gado
+                </Link>
+                {liveEmpty ? (
+                  <button
+                    type="button"
+                    onClick={() => store.setDemoCatalogVisible(!demoCatalog)}
+                    className="btn-secondary px-4 text-[11px]"
+                  >
+                    {demoCatalog ? 'Ver banco ao vivo (0)' : 'Ver catálogo demo'}
+                  </button>
+                ) : null}
+              </div>
             )}
           </div>
         ) : null}

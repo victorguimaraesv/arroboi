@@ -421,7 +421,11 @@ function FeedDiagnosticsPanel({
       <div className="flex items-center justify-between gap-2">
         <p className="text-[12px] font-semibold">Diagnóstico do feed</p>
         <span className="rounded-full border border-line px-2 py-0.5 text-[9px] text-muted">
-          {diagnostics.feedSource === 'remoto' ? 'banco' : 'local'}
+          {diagnostics.feedSource === 'remoto'
+            ? 'banco'
+            : diagnostics.feedSource === 'demo'
+              ? 'demo'
+              : 'local'}
         </span>
       </div>
 
@@ -455,6 +459,15 @@ function FeedDiagnosticsPanel({
           : 'série de referência (demo) — price_history vazia'}.
       </p>
 
+      <p className="mt-1 text-[9px] leading-relaxed text-faint">
+        Catálogo do feed:{' '}
+        {diagnostics.demoCatalog
+          ? 'demonstração (SEED_LOTS, selo demo) — public.lots vazia'
+          : diagnostics.feedSource === 'remoto'
+            ? 'somente Postgres + anúncios locais'
+            : 'anúncios locais'}.
+      </p>
+
       <button
         type="button"
         onClick={() => {
@@ -471,7 +484,8 @@ function FeedDiagnosticsPanel({
       <p className="mt-1.5 text-[9px] leading-relaxed text-faint">
         Se aparecer “permission denied for table”, falta GRANT no Postgres (migration
         20261223_grants_feed_publico.sql). Se a consulta der certo com 0 linhas, a tabela ainda
-        está vazia: rode a ingestão com DRY_RUN=false.
+        está vazia: o feed usa o catálogo demo com selo; para lotes reais, cadastre URL autorizada
+        em ingestion/sources.json e rode a ingestão com APROVADO_WRITE.
       </p>
     </section>
   );
