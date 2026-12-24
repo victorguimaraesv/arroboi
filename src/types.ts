@@ -143,6 +143,14 @@ export interface Profile {
   professions?: ProfessionId[];
   /** Raças em destaque no perfil (catálogo em `src/data/breeds.ts`). */
   breeds?: string[];
+  /**
+   * Identidade profissional do Produtor Rural (catálogo em `src/data/ruralProfile.ts`).
+   * Persistido em `profiles.production_cycles / management_types / cattle_breeds`
+   * (migration 20261226). Só aparece para quem tem "Produtor Rural" na atuação.
+   */
+  production_cycles?: string[];
+  management_types?: string[];
+  cattle_breeds?: string[];
   bio?: string;
   /** `@usuario` único (minúsculas, números, `.` e `_`). */
   handle?: string;
@@ -243,7 +251,10 @@ export interface LotComment {
 
 export interface Conversation {
   id: string;
-  lot_id: string;
+  /** Lote da conversa; nulo em conversa direta (perfil <-> perfil). */
+  lot_id: string | null;
+  /** `lot` = chat do anúncio (padrão); `direct` = conversa entre perfis. */
+  kind?: 'lot' | 'direct';
   lot_title: string;
   lot_media: string;
   participant_id: string;
@@ -257,14 +268,31 @@ export interface Conversation {
   reported: boolean;
 }
 
+/** Tipo do anexo de uma mensagem direta (migration 20261228). */
+export type MessageMediaType = 'image' | 'video' | 'file';
+
 export interface Message {
   id: string;
   conversation_id: string;
   sender_id: string;
   sender_name: string;
   body: string;
+  /** Foto/anexo da mensagem (bucket `message-media`). */
+  media_url?: string | null;
+  media_type?: MessageMediaType | null;
   created_at: string;
   kind: 'text' | 'quick_reply' | 'system';
+}
+
+/**
+ * Sugestão de conexão ranqueada (tags em comum + sinergia de cadeia + praça).
+ * O selo `reason` é curto, ex.: "Nelore · RIP · MS".
+ */
+export interface ProfileSuggestion {
+  profile: Profile;
+  score: number;
+  reason: string;
+  shared: string[];
 }
 
 export interface AdBanner {

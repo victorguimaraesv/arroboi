@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../hooks/useAppState';
 import { useNow } from '../hooks/useNow';
 import { Avatar } from '../components/PriceSparkline';
+import { ImageLightbox } from '../components/ImageLightbox';
 import { MediaImage } from '../components/MediaImage';
 import { useToast } from '../components/Toast';
 import {
@@ -14,12 +15,15 @@ import {
 } from '../lib/actions';
 import { timeAgo } from '../lib/format';
 import { lotCover } from '../lib/media';
+import { compressImage, MAX_LOT_PHOTO_BYTES, uploadMessageImage } from '../lib/storage';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   FlagIcon,
+  ImageIcon,
   LockIcon,
   SendIcon,
+  XIcon,
 } from '../components/Icons';
 
 const QUICK_REPLIES = [
@@ -36,11 +40,25 @@ export default function Messages() {
   const toast = useToast();
   const now = useNow();
   const [body, setBody] = useState('');
+  /** Foto escolhida: já comprimida no aparelho, aguardando o envio. */
+  const [pendingImage, setPendingImage] = useState<{ blob: Blob; previewUrl: string } | null>(null);
+  const [sendingImage, setSendingImage] = useState(false);
+  const [lightbox, setLightbox] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
 
   const conversation = id ? state.conversations.find((item) => item.id === id) : undefined;
   const messages = conversation ? state.messages[conversation.id] ?? [] : [];
-  const lot = conversation ? state.lots.find((item) => item.id === conversation.lot_id) : undefined;
+  const lot = conversation
+    ? state.lots.find((item) => item.id === conversation.lot_id)
+    : undefined;
+
+  // A URL de prévia é local (object URL): libera quando a foto sai da tela.
+  useEffect(() => {
+    if (!pendingImage) return;
+    const previewUrl = pendingImage.previewUrl;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [pendingImage]);
 
   useEffect(() => {
     if (conversation) markConversationRead(conversation.id);
@@ -51,17 +69,51 @@ export default function Messages() {
     if (id) bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [id, messages.length]);
 
+  /** Comprime a foto no cliente antes do upload e mostra a prévia. */
+  const pickImage = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > MAX_LOT_PHOTO_BYTES) {
+      toast.show('Escolha uma imagem JPG/PNG/WebP de até 8 MB.');
+      return;
+    }
+    try {
+      const compressed = await compressImage(file, 1280);
+      setPendingImage({ blob: compressed, previewUrl: URL.createObjectURL(compressed) });
+    } catch {
+      toast.show('Não foi possível processar a imagem.');
+    }
+  };
+
+  /** Envia a foto da prévia para o Storage e cria a mensagem com mídia. */
+  const sendImage = async (conversationId: string) => {
+    if (!pendingImage || sendingImage) return;
+    setSendingImage(true);
+    try {
+      const named = new File([pendingImage.blob], 'foto.jpg', {
+        type: pendingImage.blob.type || 'image/jpeg',
+      });
+      const url = await uploadMessageImage(named);
+      sendMessage(conversationId, '', 'text', true, { url, type: 'image' });
+      trackLead('chat_started', { lotId: conversation?.lot_id ?? null });
+      setPendingImage(null);
+    } catch {
+      toast.show('Não foi possível enviar a foto.');
+    } finally {
+      setSendingImage(false);
+    }
+  };
+
   if (!id) {
     return (
       <>
         <header className="flex shrink-0 items-center gap-2 border-b border-line bg-app px-4 py-3 backdrop-blur">
           <h1 className="text-[15px] font-semibold">Mensagens</h1>
-          <span className="ml-auto text-[10px] text-faint">chat por lote</span>
+          <span className="ml-auto text-[10px] text-faint">conversas diretas e por lote</span>
         </header>
         <main className="scroll-area px-4">
           <p className="mt-2 text-[10.5px] leading-relaxed text-muted">
-            Conversas vinculadas ao lote. Negociação, documentação e pagamento são fechados direto
-            com o vendedor ou a leiloeira.
+            Conversas por lote e diretas entre perfis. Negociação, documentação e pagamento são
+            fechados direto com o vendedor ou a leiloeira.
           </p>
           <ul className="mt-3 space-y-2">
             {state.conversations.map((item) => (
@@ -201,7 +253,27 @@ export default function Messages() {
             </span>
             <ChevronRightIcon size={13} className="text-faint" />
           </Link>
-        ) : null}
+        ) : (
+          <Link
+            to={`/perfil/${conversation.participant_id}`}
+            className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2"
+          >
+            <Avatar
+              name={conversation.participant_name}
+              country={conversation.participant_country}
+              size={30}
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[10.5px] font-semibold">
+                {conversation.participant_name}
+              </span>
+              <span className="block text-[9px] text-muted">
+                Conversa direta entre perfis • ver perfil
+              </span>
+            </span>
+            <ChevronRightIcon size={13} className="text-faint" />
+          </Link>
+        )}
 
         <div className="rounded-lg border border-line px-2 py-1.5 text-center text-[9px] text-faint">
           Negociação direta com o vendedor. Não compartilhe pagamentos por aqui.
@@ -221,7 +293,22 @@ export default function Messages() {
                 {!own ? (
                   <p className="mb-0.5 text-[9px] font-semibold opacity-70">{message.sender_name}</p>
                 ) : null}
-                <p>{message.body}</p>
+                {message.media_url ? (
+                  <button
+                    type="button"
+                    onClick={() => setLightbox(message.media_url ?? null)}
+                    aria-label="Ampliar foto"
+                    className="mb-1 block overflow-hidden rounded-xl border border-white/10"
+                  >
+                    <MediaImage
+                      src={message.media_url}
+                      alt="Foto enviada na conversa"
+                      loading="lazy"
+                      className="max-h-48 w-[200px] object-cover"
+                    />
+                  </button>
+                ) : null}
+                {message.body ? <p>{message.body}</p> : null}
                 <p className={`mt-1 text-[8.5px] ${own ? 'opacity-60' : 'text-faint'}`}>
                   {timeAgo(message.created_at, now)}
                 </p>
@@ -231,6 +318,7 @@ export default function Messages() {
         })}
         <div ref={bottomRef} />
       </main>
+      <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
 
       <div className="shrink-0 border-t border-line bg-app px-3 pb-2 pt-2">
         <div className="mb-1.5 flex gap-1 overflow-x-auto no-scrollbar">
@@ -246,13 +334,64 @@ export default function Messages() {
             </button>
           ))}
         </div>
+
+        {pendingImage ? (
+          <div className="mb-1.5 flex items-center gap-2 rounded-xl border border-line p-1.5">
+            <img
+              src={pendingImage.previewUrl}
+              alt="Prévia da foto"
+              className="h-14 w-14 shrink-0 rounded-lg object-cover"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[10.5px] font-semibold">Foto pronta para enviar</p>
+              <p className="text-[9px] leading-relaxed text-muted">
+                Comprimida no aparelho antes do envio.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPendingImage(null)}
+              disabled={sendingImage}
+              aria-label="Remover foto"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-muted disabled:opacity-40"
+            >
+              <XIcon size={13} />
+            </button>
+          </div>
+        ) : null}
+
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (pendingImage) {
+              void sendImage(conversation.id);
+              if (body.trim()) send(body);
+              return;
+            }
             send(body);
           }}
           className="flex items-center gap-2"
         >
+          <button
+            type="button"
+            onClick={() => imageInput.current?.click()}
+            disabled={conversation.blocked || sendingImage}
+            className="btn-secondary h-10 w-10 shrink-0 p-0 disabled:opacity-40"
+            aria-label="Anexar foto"
+            title="Anexar foto"
+          >
+            <ImageIcon size={16} />
+          </button>
+          <input
+            ref={imageInput}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              void pickImage(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
           <input
             value={body}
             onChange={(event) => setBody(event.target.value)}
@@ -262,9 +401,11 @@ export default function Messages() {
           />
           <button
             type="submit"
-            disabled={conversation.blocked || !body.trim()}
+            disabled={
+              conversation.blocked || sendingImage || (!body.trim() && !pendingImage)
+            }
             className="btn-primary h-10 w-10 shrink-0 p-0 disabled:opacity-40"
-            aria-label="Enviar mensagem"
+            aria-label={pendingImage && !body.trim() ? 'Enviar foto' : 'Enviar mensagem'}
           >
             <SendIcon size={16} />
           </button>

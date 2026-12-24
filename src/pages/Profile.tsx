@@ -8,6 +8,7 @@ import { LegalNotice } from '../components/LegalNotice';
 import { MediaImage } from '../components/MediaImage';
 import { ConnectionsSheet } from '../components/ConnectionsSheet';
 import { ProfileViewsSheet } from '../components/ProfileViewsSheet';
+import { SuggestionList } from '../components/SuggestionList';
 import { totalProfileViews } from '../lib/profileViews';
 import { ImageCropSheet, type CropKind } from '../components/ImageCropSheet';
 import {
@@ -44,12 +45,22 @@ import {
   DEFAULT_PROFESSION_ID,
   PROFESSIONS,
   PROFESSION_GROUPS,
+  isRuralProducer,
   normalizeProfessions,
   professionById,
   professionSpecialty,
 } from '../data/professions';
 import type { Profession } from '../data/professions';
 import { BREEDS, MAX_BREEDS, normalizeBreeds } from '../data/breeds';
+import {
+  CATTLE_BREEDS,
+  MANAGEMENT_TYPES,
+  PRODUCTION_CYCLES,
+  normalizeCattleBreeds,
+  normalizeManagementTypes,
+  normalizeProductionCycles,
+  toggleCatalogValue,
+} from '../data/ruralProfile';
 import {
   AlertIcon,
   ChevronLeftIcon,
@@ -80,6 +91,50 @@ const PROFESSION_OPTIONS = PROFESSION_GROUPS.map((group) => ({
 }));
 
 
+/** Grupo de chips multi-seleção do bloco "Produtor Rural" (mesmo visual das raças). */
+function RuralTagGroup({
+  label,
+  catalog,
+  selected,
+  onToggle,
+}: {
+  label: string;
+  catalog: readonly string[];
+  selected: string[];
+  onToggle: (value: string) => void;
+}) {
+  return (
+    <div>
+      <span className="label mb-1 block">
+        {label}
+        {selected.length ? (
+          <span className="ml-1 normal-case tracking-normal text-muted">({selected.length})</span>
+        ) : null}
+      </span>
+      <div className="flex flex-wrap gap-1.5">
+        {catalog.map((value) => {
+          const active = selected.includes(value);
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onToggle(value)}
+              aria-pressed={active}
+              className={
+                active
+                  ? 'rounded-full bg-invert px-2 py-[3px] text-[9.5px] font-semibold text-ink-invert'
+                  : 'rounded-full border border-line px-2 py-[3px] text-[9.5px] font-medium text-muted'
+              }
+            >
+              {value}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const state = useAppState();
   const navigate = useNavigate();
@@ -97,6 +152,16 @@ export default function ProfilePage() {
   const [farm, setFarm] = useState(state.me.farm_name ?? '');
   const [bio, setBio] = useState(state.me.bio ?? '');
   const [breeds, setBreeds] = useState<string[]>(() => normalizeBreeds(state.me.breeds));
+  // Identidade profissional do Produtor Rural (chips multi-seleção).
+  const [productionCycles, setProductionCycles] = useState<string[]>(() =>
+    normalizeProductionCycles(state.me.production_cycles),
+  );
+  const [managementTypes, setManagementTypes] = useState<string[]>(() =>
+    normalizeManagementTypes(state.me.management_types),
+  );
+  const [cattleBreeds, setCattleBreeds] = useState<string[]>(() =>
+    normalizeCattleBreeds(state.me.cattle_breeds),
+  );
   /** Aviso inline da seção: substitui o toast flutuante, que cobria o formulário. */
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const noticeTimer = useRef<number | undefined>(undefined);
@@ -152,10 +217,6 @@ export default function ProfilePage() {
   const saved = state.lots.filter((lot) => state.liked[lot.id]);
   const connectionIds = myConnections();
   const connectedProfiles = state.profiles.filter((profile) => connectionIds.includes(profile.id));
-  const suggestions = state.profiles.filter(
-    (profile) =>
-      profile.id !== state.me.id && !connectionIds.includes(profile.id) && Boolean(profile.handle),
-  );
   const joinedGroups = myGroups();
   const unreadMessages = state.conversations.reduce(
     (total, conversation) => total + conversation.unread,
@@ -190,6 +251,15 @@ export default function ProfilePage() {
     if (!photos.length && remote.photos?.length) setPhotos(remote.photos);
     if (!links.length && remote.links?.length) setLinks(remote.links);
     if (!breeds.length && remote.breeds?.length) setBreeds(normalizeBreeds(remote.breeds));
+    if (!productionCycles.length && remote.production_cycles?.length) {
+      setProductionCycles(normalizeProductionCycles(remote.production_cycles));
+    }
+    if (!managementTypes.length && remote.management_types?.length) {
+      setManagementTypes(normalizeManagementTypes(remote.management_types));
+    }
+    if (!cattleBreeds.length && remote.cattle_breeds?.length) {
+      setCattleBreeds(normalizeCattleBreeds(remote.cattle_breeds));
+    }
     // `professions` só é preenchido se o usuário ainda não escolheu nada além do padrão.
     if (professions.length <= 1 && professions[0] === DEFAULT_PROFESSION_ID && remote.professions?.length) {
       setProfessions(remote.professions);
@@ -314,6 +384,10 @@ export default function ProfilePage() {
       cover_url: coverUrl || undefined,
       photos,
       breeds: normalizeBreeds(breeds),
+      // Identidade profissional do Produtor Rural (migration 20261226).
+      production_cycles: normalizeProductionCycles(productionCycles),
+      management_types: normalizeManagementTypes(managementTypes),
+      cattle_breeds: normalizeCattleBreeds(cattleBreeds),
       handle: handlePreview,
       email,
       instagram: instagram.trim() || undefined,
@@ -625,6 +699,28 @@ export default function ProfilePage() {
           <ChevronRightIcon size={14} className="text-muted" />
         </button>
 
+        {/* Sugestões de conexão: tags em comum + sinergia de cadeia + praça. */}
+        <section className="card mt-3 p-3" aria-label="Sugestões de conexão">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold">Sugestões para você</p>
+              <p className="mt-0.5 text-[9.5px] text-muted">
+                Perfis parecidos por raça, manejo, ciclo e praça.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setConnectionsOpen(true)}
+              className="shrink-0 text-[9.5px] underline underline-offset-2"
+            >
+              Ver todas
+            </button>
+          </div>
+          <div className="mt-2">
+            <SuggestionList limit={3} />
+          </div>
+        </section>
+
         {/* 2. Identidade profissional: capa/foto ficam no topo; aqui ficam os campos. */}
         <section className="card mt-3 space-y-2.5 p-3">
           <div className="flex items-center justify-between gap-2">
@@ -806,6 +902,58 @@ export default function ProfilePage() {
               os lotes do feed.
             </p>
           </div>
+
+          {/* Identidade profissional do Produtor Rural: só para quem tem a atuação. */}
+          {isRuralProducer(professions) ? (
+            <div
+              className="space-y-2.5 rounded-xl border border-line p-2.5"
+              data-section="produtor-rural"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold">Perfil de Produtor Rural</p>
+                <span className="text-[8.5px] uppercase tracking-wide text-faint">
+                  vira tag no perfil
+                </span>
+              </div>
+              <RuralTagGroup
+                label="Ciclos de produção"
+                catalog={PRODUCTION_CYCLES}
+                selected={productionCycles}
+                onToggle={(value) =>
+                  setProductionCycles((current) =>
+                    toggleCatalogValue(PRODUCTION_CYCLES, current, value),
+                  )
+                }
+              />
+              <RuralTagGroup
+                label="Manejo"
+                catalog={MANAGEMENT_TYPES}
+                selected={managementTypes}
+                onToggle={(value) =>
+                  setManagementTypes((current) =>
+                    toggleCatalogValue(MANAGEMENT_TYPES, current, value),
+                  )
+                }
+              />
+              <RuralTagGroup
+                label="Raças do rebanho"
+                catalog={CATTLE_BREEDS}
+                selected={cattleBreeds}
+                onToggle={(value) =>
+                  setCattleBreeds((current) => toggleCatalogValue(CATTLE_BREEDS, current, value))
+                }
+              />
+              <p className="text-[9px] leading-relaxed text-faint">
+                Aparecem como tags clicáveis no seu perfil e melhoram as sugestões de conexão
+                (ex.: Nelore · RIP · MS).
+              </p>
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-line px-2.5 py-2 text-[9.5px] leading-relaxed text-muted">
+              Selecione “Produtor Rural” na atuação para informar ciclos de produção, manejo e raças
+              do rebanho.
+            </p>
+          )}
 
           <button
             type="button"
@@ -1618,7 +1766,6 @@ export default function ProfilePage() {
         open={connectionsOpen}
         onClose={() => setConnectionsOpen(false)}
         connected={connectedProfiles}
-        suggestions={suggestions}
         onToast={(message) => toast.show(message)}
       />
       <ProfileViewsSheet open={viewsOpen} onClose={() => setViewsOpen(false)} />

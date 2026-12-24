@@ -1,4 +1,4 @@
-import { authUid, LOT_MEDIA_BUCKET, supabase } from './supabase';
+import { authUid, LOT_MEDIA_BUCKET, MESSAGE_MEDIA_BUCKET, supabase } from './supabase';
 
 export const MAX_LOT_PHOTO_BYTES = 8 * 1024 * 1024;
 
@@ -68,4 +68,29 @@ export async function uploadLotPhoto(file: File, folder = 'lots'): Promise<strin
 
   const { data } = supabase.storage.from(LOT_MEDIA_BUCKET).getPublicUrl(path);
   return data.publicUrl || (await fileToDataUrl(file));
+}
+
+/**
+ * Foto enviada no chat direto: comprime no aparelho (lado maior 1280 px) e
+ * envia para o bucket `message-media` na pasta do próprio UID
+ * (`<uid>/mensagens/...`). Sem Supabase/sessão, devolve data URL para o modo
+ * local continuar mostrando a imagem sem perder o arquivo.
+ */
+export async function uploadMessageImage(file: File, maxSide = 1280): Promise<string> {
+  const compressed = await compressImage(file, maxSide);
+  const named = new File([compressed], 'foto.jpg', { type: compressed.type || 'image/jpeg' });
+  if (!supabase) return fileToDataUrl(named);
+  const uid = await authUid();
+  if (!uid) return fileToDataUrl(named);
+
+  const path = `${uid}/mensagens/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await supabase.storage.from(MESSAGE_MEDIA_BUCKET).upload(path, named, {
+    contentType: named.type || 'image/jpeg',
+    cacheControl: '31536000',
+    upsert: false,
+  });
+  if (error) return fileToDataUrl(named);
+
+  const { data } = supabase.storage.from(MESSAGE_MEDIA_BUCKET).getPublicUrl(path);
+  return data.publicUrl || (await fileToDataUrl(named));
 }

@@ -9,6 +9,26 @@ import { professionBadges } from '../data/professions';
 import { isLotVisible } from '../lib/lotStatus';
 import { diverseLotCovers } from '../lib/media';
 
+/** Fileira de tags clicáveis do Produtor Rural (ciclos, manejo, raças). */
+function PublicTagRow({ label, items }: { label: string; items?: string[] }) {
+  if (!items?.length) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-1 text-[9px] text-faint">
+      <span className="font-medium uppercase tracking-wide">{label}</span>
+      {items.map((tag) => (
+        <Link
+          key={tag}
+          to={`/?q=${encodeURIComponent(tag)}`}
+          title={`Buscar lotes por ${tag}`}
+          className="rounded-full border border-line px-1.5 py-[1px] text-[9px] text-muted active:bg-surface-2"
+        >
+          {tag}
+        </Link>
+      ))}
+    </p>
+  );
+}
+
 export default function PublicProfile() {
   const { id } = useParams();
   const state = useAppState();
@@ -149,6 +169,16 @@ export default function PublicProfile() {
                   </span>
                 ))}
               </p>
+            ) : null}
+
+            {profile.production_cycles?.length ||
+            profile.management_types?.length ||
+            profile.cattle_breeds?.length ? (
+              <div className="mt-2 space-y-1">
+                <PublicTagRow label="Ciclos" items={profile.production_cycles} />
+                <PublicTagRow label="Manejo" items={profile.management_types} />
+                <PublicTagRow label="Rebanho" items={profile.cattle_breeds} />
+              </div>
             ) : null}
           </div>
         </section>

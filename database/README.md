@@ -26,6 +26,17 @@
    **Visitas ao perfil:** `database/migrations/20261225_profile_views.sql` (tabela
    `profile_views` + RPC `increment_profile_view`; só o dono lê quem o visitou).
    Sem ela o card “Quem viu meu perfil” mostra estado vazio — nada quebra.
+   **Produtor Rural (perfil):** `database/migrations/20261226_perfil_produtor_rural.sql`
+   (`profiles.production_cycles`, `management_types`, `cattle_breeds` em `text[]`). O app
+   reenvia o upsert sem as colunas caso não existam — o bloco só não sincroniza.
+   **Sugestões de conexão:** `database/migrations/20261227_sugestoes_conexao.sql`
+   (RPC `suggest_profiles` — ranqueia perfis por tags em comum, sinergia de cadeia e
+   praça, sempre a partir de `auth.uid()`). Sem ela o app usa o ranqueamento local
+   equivalente (`src/lib/suggestions.ts`).
+   **Chat direto com fotos:** `database/migrations/20261228_mensagens_midia.sql`
+   (`messages.media_url/media_type`, `conversations.kind` + `lot_id` opcional, bucket
+   `message-media` com RLS e `messages` no `supabase_realtime`). Sem ela o chat segue
+   só com texto e a conversa direta fica local no aparelho.
 7. **Obrigatório — feed público:** aplique `database/migrations/20261223_grants_feed_publico.sql`.
    O `schema.sql` só concedia `grant execute` nas funções; sem `grant select/insert/update/delete`
    nas tabelas o PostgREST responde `42501 permission denied for table …` (HTTP 401) **antes** de
@@ -60,12 +71,12 @@ npm run seed:sql
 
 | Tabela | Papel |
 | --- | --- |
-| `profiles` | produtor / comprador / corretor / leiloeira, país, praça, fazenda, WhatsApp validado, bio, avatar/capa, especialidade |
+| `profiles` | produtor / comprador / corretor / leiloeira, país, praça, fazenda, WhatsApp validado, bio, avatar/capa, especialidade, `breeds` e tags do Produtor Rural (`production_cycles`, `management_types`, `cattle_breeds`) |
 | `lots` | lote binacional (BR/PY), corte ou genética, moeda, preço (ou `price_on_request`), origem, `source_hash`, mídia, `live_url`, `event_at`, `expires_at`, sanidade, destaques/patrocínio (legado), contadores |
 | `lot_likes` | curtidas por sessão/perfil (unique por lote+sessão) |
 | `lot_comments` | comentários com denúncia/ocultação |
 | `lot_views` | deduplicação de visualização por sessão + dia |
-| `conversations` / `messages` | chat interno por lote |
+| `conversations` / `messages` | chat interno: por lote (`kind = 'lot'`) ou direto entre perfis (`kind = 'direct'`, `lot_id` nulo); mensagens aceitam foto (`media_url`/`media_type`) |
 | `price_history` | média por praça/país/categoria (série mensal) |
 | `ad_banners` | propaganda nativa (slots de casa; sem preço/plano) |
 | `lead_events` | cliques em WhatsApp, transmissão, chat, IA, impressões/cliques de banner |
@@ -94,6 +105,8 @@ destaque é aplicado manualmente pela equipe após contato no WhatsApp/e-mail, e
 | `get_region_average(p_country, p_state, p_category)` | média dos últimos 3 meses (ferramenta da IA) |
 | `search_lots(...)` | busca com filtros + raio (haversine), usada pela IA/ingestão |
 | `increment_banner_event(p_banner_id, p_kind)` | impressões/cliques de banner |
+| `increment_profile_view(p_profile_id)` | visitas ao perfil (visitante = `auth.uid()`) |
+| `suggest_profiles(p_limit)` | sugestões de conexão por tags em comum + sinergia de cadeia + praça |
 
 Contadores de curtidas e comentários são mantidos por trigger (`refresh_lot_*_count`).
 
@@ -127,12 +140,19 @@ O `schema.sql` cria o bucket público **`lot-media`** (8 MB, `image/webp`,
   (`<uid>/arquivo.webp`);
 - `media_urls` dos lotes guarda a URL pública do objeto.
 
+A migration `20261228_mensagens_midia.sql` cria o bucket público
+**`message-media`** (8 MB, `image/webp`, `image/jpeg`, `image/png`) com as
+mesmas regras — upload de foto do chat em `<uid>/mensagens/...`, leitura
+pública. O `media_url` da mensagem guarda a URL pública do objeto.
+
 ## Realtime
 
 O schema adiciona `lots`, `lot_comments` e `messages` à publicação
-`supabase_realtime`. O app assina mudanças de lotes/mensagens e usa **Presence** no
-canal `arroboi-online` para o contador “online agora”. Sem conexão, o contador
-simplesmente não é exibido (nenhum número inventado).
+`supabase_realtime` (a migration `20261228` reaplica `messages` de forma
+idempotente). O app assina mudanças de lotes/mensagens — inclusive as mensagens
+com foto — e usa **Presence** no canal `arroboi-online` para o contador “online
+agora”. Sem conexão, o contador simplesmente não é exibido (nenhum número
+inventado).
 
 ## Testar localmente
 

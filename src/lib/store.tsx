@@ -40,6 +40,7 @@ import {
   mergeProfiles,
   profileNeedsSync,
   sanitizeLegacyProfile,
+  upsertProfileRow,
 } from './profile';
 import { authIdentity, isSupabaseConfigured, supabase } from './supabase';
 import { isLotVisible, parseDate } from './lotStatus';
@@ -540,26 +541,14 @@ class ArroboiStore {
             // Remoto incompleto: reenvia o consolidado uma única vez por sessão
             // (sem repetir escrita a cada boot e sem bloquear a renderização).
             this.profileSynced = true;
-            void client
-              .from('profiles')
-              .upsert(profileToRow(me), { onConflict: 'id' })
-              .then(
-                () => undefined,
-                () => undefined,
-              );
+            void upsertProfileRow(client, profileToRow(me));
           }
         } else {
           me = { ...this.state.me, id: authId };
           // Só cria linha quando existe identidade de verdade: evita gravar um
           // perfil em branco que voltaria no próximo hydrate.
           if (hasIdentity(me)) {
-            void client
-              .from('profiles')
-              .upsert(profileToRow(me), { onConflict: 'id' })
-              .then(
-                () => undefined,
-                () => undefined,
-              );
+            void upsertProfileRow(client, profileToRow(me));
           }
           remoteProfiles.push(me);
         }
@@ -643,11 +632,16 @@ class ArroboiStore {
 
         const convRows = (convsRes.data as unknown as Record<string, unknown>[] | null) ?? [];
         conversations = convRows.map((row) => {
-          const lot = [...remoteLots, ...localUserLots].find((item) => item.id === row.lot_id);
+          const lotId = row.lot_id ? String(row.lot_id) : null;
+          const lot = lotId
+            ? [...remoteLots, ...localUserLots].find((item) => item.id === lotId)
+            : undefined;
+          const kind = row.kind === 'direct' ? 'direct' : 'lot';
           return {
             id: String(row.id),
-            lot_id: String(row.lot_id),
-            lot_title: lot?.title ?? 'Lote',
+            lot_id: lotId,
+            kind,
+            lot_title: lot?.title ?? (kind === 'direct' ? 'Conversa direta' : 'Lote'),
             lot_media: lot?.media_urls?.[0] ?? '/media/fallback-gado.webp',
             participant_id: String(row.participant_id ?? 'p_anunciante'),
             participant_name: String(row.participant_name ?? 'Anunciante'),
@@ -930,6 +924,8 @@ class ArroboiStore {
           const current = this.state.messages[row.conversation_id] ?? [];
           if (current.some((message) => message.id === row.id)) return;
           const mine = row.sender_id === this.state.me.id;
+          // Mensagem com foto pode ir sem texto: a prévia da lista mostra "Foto enviada".
+          const preview = row.body || (row.media_url ? 'Foto enviada' : '');
           this.setState(
             {
               messages: {
@@ -940,7 +936,7 @@ class ArroboiStore {
                 conversation.id === row.conversation_id
                   ? {
                       ...conversation,
-                      last_message: row.body,
+                      last_message: preview,
                       last_message_at: row.created_at,
                       unread: mine ? conversation.unread : conversation.unread + 1,
                     }
@@ -1053,6 +1049,9 @@ function profileToRow(profile: Profile): Record<string, unknown> {
     links: profile.links ?? [],
     photos: profile.photos ?? [],
     breeds: profile.breeds ?? [],
+    production_cycles: profile.production_cycles ?? [],
+    management_types: profile.management_types ?? [],
+    cattle_breeds: profile.cattle_breeds ?? [],
   };
 }
 

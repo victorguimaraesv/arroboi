@@ -23,6 +23,10 @@ export const isSupabaseConfigured = Boolean(supabase);
 export const LOT_MEDIA_BUCKET =
   (import.meta.env.VITE_SUPABASE_BUCKET as string | undefined)?.trim() || 'lot-media';
 
+/** Bucket das fotos enviadas no chat direto (criado na migration 20261228). */
+export const MESSAGE_MEDIA_BUCKET =
+  (import.meta.env.VITE_SUPABASE_MESSAGE_BUCKET as string | undefined)?.trim() || 'message-media';
+
 let cachedUid: string | null | undefined;
 
 /**

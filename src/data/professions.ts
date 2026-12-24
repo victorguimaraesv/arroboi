@@ -63,6 +63,14 @@ export const DEFAULT_PROFESSION_ID: ProfessionId = 'produtor_rural';
 /** Máximo de atuações por perfil: 1 principal + 1 secundária. */
 export const MAX_PROFESSIONS = 2;
 
+/**
+ * O perfil é de Produtor Rural (principal ou secundária)? É o gatilho do bloco
+ * de identidade profissional (ciclos de produção, manejo e raças do rebanho).
+ */
+export function isRuralProducer(ids?: ProfessionId[] | null): boolean {
+  return normalizeProfessions(ids).includes('produtor_rural');
+}
+
 export function professionById(id?: ProfessionId | null): Profession | undefined {
   if (!id) return undefined;
   return PROFESSIONS.find((profession) => profession.id === id);

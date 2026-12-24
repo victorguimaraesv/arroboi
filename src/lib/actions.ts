@@ -15,7 +15,9 @@ import type {
   LotCategory,
   LotComment,
   Message,
+  MessageMediaType,
   Profile,
+  ProfileSuggestion,
   ProfileView,
 } from '../types';
 import { store, type NewLotInput, type NewPostInput, type ThemeMode } from './store';
@@ -23,6 +25,8 @@ import { resetAuthCache, runRemote, supabase } from './supabase';
 import { toBrl } from './format';
 import { normalizeWhatsApp } from './commercial';
 import { markCountedThisSession, shouldCountView } from './profileViews';
+import { upsertProfileRow } from './profile';
+import { rankSuggestions, suggestionReason } from './suggestions';
 import {
   groupCategoryLabel,
   handleInUse,
@@ -403,14 +407,13 @@ export function updateProfile(patch: Partial<Profile>): void {
         links: me.links ?? [],
         photos: me.photos ?? [],
         breeds: me.breeds ?? [],
+        production_cycles: me.production_cycles ?? [],
+        management_types: me.management_types ?? [],
+        cattle_breeds: me.cattle_breeds ?? [],
       };
-      const { error } = await client.from('profiles').upsert(row, { onConflict: 'id' });
-      if (error) {
-        // Coluna `breeds` ainda pode não existir no banco (migration pendente):
-        // reenvia sem ela para não perder foto/capa/@usuario no sync.
-        delete row.breeds;
-        await client.from('profiles').upsert(row, { onConflict: 'id' });
-      }
+      // Colunas de migrations recentes (raças + tags do Produtor Rural) podem
+      // ainda não existir no banco: `upsertProfileRow` reenvia sem elas.
+      await upsertProfileRow(client, row);
     });
   }
 }
@@ -470,6 +473,7 @@ export function startConversation(lot: Lot, firstMessage?: string): Conversation
   const conversation: Conversation = {
     id: uid('conv'),
     lot_id: lot.id,
+    kind: 'lot',
     lot_title: lot.title,
     lot_media: lot.media_urls[0] ?? '/media/fallback-gado.webp',
     participant_id: lot.owner_profile_id ?? 'p_anunciante',
@@ -520,14 +524,98 @@ export function startConversation(lot: Lot, firstMessage?: string): Conversation
   return conversation;
 }
 
+/** Conversa direta já aberta com um perfil (se existir). */
+export function conversationWithProfile(profileId: string): Conversation | undefined {
+  return store.state.conversations.find(
+    (conversation) => conversation.kind === 'direct' && conversation.participant_id === profileId,
+  );
+}
+
+/**
+ * Abre (ou reaproveita) a conversa direta com um perfil, sem lote.
+ *
+ * Usada pelo botão "Mensagem" das sugestões de conexão. A migration 20261228
+ * criou `conversations.kind = 'direct'` e liberou `lot_id` nulo; se ela ainda
+ * não tiver sido aplicada, a conversa funciona no aparelho e a gravação remota
+ * falha em silêncio (mesmo comportamento degradado do resto do app).
+ */
+export function startDirectConversation(target: Profile, firstMessage?: string): Conversation {
+  const existing = conversationWithProfile(target.id);
+  if (existing) {
+    if (firstMessage?.trim()) sendMessage(existing.id, firstMessage, 'text');
+    return existing;
+  }
+  const name = target.farm_name?.trim() || target.name.trim() || 'Perfil';
+  const conversation: Conversation = {
+    id: uid('conv'),
+    lot_id: null,
+    kind: 'direct',
+    lot_title: 'Conversa direta',
+    lot_media: target.avatar_url || '/media/fallback-gado.webp',
+    participant_id: target.id,
+    participant_name: target.handle ? `${name} (@${target.handle})` : name,
+    participant_country: target.country_code,
+    buyer_id: store.state.authUserId ?? undefined,
+    last_message: firstMessage?.trim() || 'Conversa iniciada pelo Arroboi.',
+    last_message_at: nowIso(),
+    unread: 0,
+    blocked: false,
+    reported: false,
+  };
+  store.setState({
+    conversations: [conversation, ...store.state.conversations],
+    messages: { ...store.state.messages, [conversation.id]: [] },
+  });
+  const localMessage = firstMessage?.trim()
+    ? sendMessage(conversation.id, firstMessage, 'text', false)
+    : null;
+  if (supabase) {
+    void runRemote(async (client, uidValue) => {
+      const { error } = await client.from('conversations').upsert(
+        {
+          id: conversation.id,
+          lot_id: null,
+          kind: 'direct',
+          participant_id: target.id,
+          participant_name: conversation.participant_name,
+          participant_country: conversation.participant_country,
+          buyer_id: uidValue,
+          last_message: conversation.last_message,
+          last_message_at: conversation.last_message_at,
+          unread: 0,
+        },
+        { onConflict: 'id' },
+      );
+      if (error || !localMessage) return;
+      await client.from('messages').insert({
+        id: localMessage.id,
+        conversation_id: conversation.id,
+        sender_id: uidValue,
+        sender_name: localMessage.sender_name,
+        body: localMessage.body,
+        kind: localMessage.kind,
+      });
+    });
+  }
+  return conversation;
+}
+
+/** Anexo de uma mensagem direta (foto comprimida enviada para o Storage). */
+export interface MessageMedia {
+  url: string;
+  type: MessageMediaType;
+}
+
 export function sendMessage(
   conversationId: string,
   body: string,
   kind: Message['kind'] = 'text',
   persistRemote = true,
+  media?: MessageMedia,
 ): Message | null {
   const clean = body.trim().slice(0, 600);
-  if (!clean) return null;
+  const mediaUrl = media?.url ?? null;
+  if (!clean && !mediaUrl) return null;
   const me = store.state.me;
   const message: Message = {
     id: uid('msg'),
@@ -535,15 +623,19 @@ export function sendMessage(
     sender_id: me.id,
     sender_name: me.name,
     body: clean,
+    media_url: mediaUrl,
+    media_type: media ? media.type : null,
     created_at: nowIso(),
     kind,
   };
+  // Mensagem só com foto (sem texto) usa "Foto enviada" como prévia da lista.
+  const preview = clean || 'Foto enviada';
   const list = store.state.messages[conversationId] ?? [];
   const conversations = store.state.conversations.map((conversation) =>
     conversation.id === conversationId
       ? {
           ...conversation,
-          last_message: clean,
+          last_message: preview,
           last_message_at: message.created_at,
           unread: 0,
         }
@@ -555,18 +647,35 @@ export function sendMessage(
   });
   if (supabase && persistRemote) {
     void runRemote(async (client, uidValue) => {
-      await client.from('messages').insert({
+      const payload: Record<string, unknown> = {
         id: message.id,
         conversation_id: conversationId,
         sender_id: uidValue,
         sender_name: me.name,
         body: clean,
         kind,
-      });
+      };
+      if (mediaUrl) {
+        payload.media_url = mediaUrl;
+        payload.media_type = message.media_type ?? 'image';
+      }
+      const { error } = await client.from('messages').insert(payload);
+      if (error && mediaUrl) {
+        // Migration de mídia pendente (colunas novas): grava ao menos o aviso
+        // de texto para a conversa não ficar sem resposta do outro lado.
+        await client.from('messages').insert({
+          id: message.id,
+          conversation_id: conversationId,
+          sender_id: uidValue,
+          sender_name: me.name,
+          body: preview,
+          kind,
+        });
+      }
       await client
         .from('conversations')
         .update({
-          last_message: clean,
+          last_message: preview,
           last_message_at: message.created_at,
           unread: 0,
         })
@@ -1244,6 +1353,50 @@ export function disconnectProfile(targetId: string): ActionResult {
     });
   }
   return { ok: true };
+}
+
+/* --------------------------- Sugestões de conexão --------------------------- */
+
+/**
+ * Sugestões ranqueadas localmente: tags do Produtor Rural em comum + sinergia
+ * de cadeia + mesma praça/país. Funciona offline e sem a migration da RPC.
+ */
+export function localProfileSuggestions(limit = 8): ProfileSuggestion[] {
+  return rankSuggestions(store.state.me, store.state.profiles, myConnections(), limit);
+}
+
+/**
+ * Busca as sugestões na RPC `suggest_profiles` (migration 20261227). Devolve
+ * `null` quando não há Supabase, sessão ou a função ainda não existe — a UI cai
+ * no ranqueamento local (`localProfileSuggestions`).
+ */
+export async function fetchSuggestedProfiles(limit = 8): Promise<ProfileSuggestion[] | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.rpc('suggest_profiles', {
+      p_limit: Math.max(limit, 12),
+    });
+    if (error || !Array.isArray(data)) return null;
+    const me = store.state.me;
+    const byId = new Map(store.state.profiles.map((profile) => [profile.id, profile]));
+    const rows = data as { profile_id?: string; score?: number; shared_tags?: string[] }[];
+    const suggestions: ProfileSuggestion[] = [];
+    for (const row of rows) {
+      const profile = row.profile_id ? byId.get(row.profile_id) : undefined;
+      if (!profile) continue;
+      suggestions.push({
+        profile,
+        score: Number(row.score ?? 0),
+        shared: row.shared_tags ?? [],
+        // O selo curto usa o mesmo helper do ranqueamento local ("Nelore · RIP · MS").
+        reason: suggestionReason(me, profile),
+      });
+      if (suggestions.length >= limit) break;
+    }
+    return suggestions.length ? suggestions : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Visitas ao meu perfil (linhas de `profile_views` já decoradas na UI). */

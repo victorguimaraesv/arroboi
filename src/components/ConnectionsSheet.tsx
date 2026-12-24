@@ -3,26 +3,26 @@ import { Link } from 'react-router-dom';
 import type { Profile } from '../types';
 import { Sheet } from './Sheet';
 import { Avatar } from './PriceSparkline';
+import { SuggestionList } from './SuggestionList';
 import { connectByHandle, disconnectProfile } from '../lib/actions';
 import { formatWhatsApp } from '../lib/whatsapp';
 import { normalizeHandle } from '../lib/community';
-import { SearchIcon, UserIcon, WhatsAppIcon, XIcon } from './Icons';
+import { SearchIcon, WhatsAppIcon, XIcon } from './Icons';
 
 /**
  * Conexões (amigos) do perfil: busca, adicionar por @handle, remover e atalhos.
  * O WhatsApp aparece só como botão (nunca os dígitos soltos na tela).
+ * As sugestões de conexão vêm do `SuggestionList` (motivo + Conectar + Mensagem).
  */
 export function ConnectionsSheet({
   open,
   onClose,
   connected,
-  suggestions,
   onToast,
 }: {
   open: boolean;
   onClose: () => void;
   connected: Profile[];
-  suggestions: Profile[];
   onToast: (message: string) => void;
 }) {
   const [query, setQuery] = useState('');
@@ -38,15 +38,6 @@ export function ConnectionsSheet({
           .includes(term),
       ),
     [connected, term],
-  );
-  const filteredSuggestions = useMemo(
-    () =>
-      suggestions.filter((profile) =>
-        `${profile.name} ${profile.handle ?? ''} ${profile.city} ${profile.state}`
-          .toLowerCase()
-          .includes(term),
-      ),
-    [suggestions, term],
   );
 
   const add = (value: string) => {
@@ -141,34 +132,13 @@ export function ConnectionsSheet({
           )}
         </div>
 
-        {filteredSuggestions.length ? (
-          <div>
-            <p className="label mb-1">Perfis no Arroboi</p>
-            <ul className="space-y-1.5">
-              {filteredSuggestions.slice(0, 8).map((profile) => (
-                <li
-                  key={profile.id}
-                  className="flex items-center gap-2 rounded-xl border border-dashed border-line p-2"
-                >
-                  <Avatar name={profile.name || profile.handle || 'Perfil'} country={profile.country_code} size={30} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-medium">{profile.name}</p>
-                    <p className="truncate text-[9.5px] text-muted">
-                      @{normalizeHandle(profile.handle)} • {profile.city}/{profile.state}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => add(profile.handle ?? '')}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line-strong px-2 text-[9.5px] font-semibold"
-                  >
-                    <UserIcon size={11} /> Conectar
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        <div>
+          <p className="label mb-1">Sugestões para você</p>
+          <p className="mb-1.5 text-[9.5px] leading-relaxed text-muted">
+            Quem tem raça, manejo, ciclo ou praça parecidos com o seu perfil.
+          </p>
+          <SuggestionList limit={12} query={term} />
+        </div>
 
         <Link
           to="/mensagens"

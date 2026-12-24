@@ -337,6 +337,9 @@ arroboi/
 | IA com override explícito de país/UF/cidade | `lib/ai.ts`, `pages/AiChat.tsx` |
 | Curtir/comentar com contadores reais e anti-spam | `lib/actions.ts`, `CommentsSheet` |
 | Chat por lote com respostas rápidas, bloqueio e denúncia | `pages/Messages.tsx` |
+| Chat direto com foto (compressão no cliente, prévia, lightbox, realtime) | `pages/Messages.tsx`, `components/ImageLightbox.tsx`, `lib/storage.ts` |
+| Identidade do Produtor Rural (ciclos, manejo, raças) em chips + tags clicáveis | `data/ruralProfile.ts`, `pages/Profile.tsx`, `pages/PublicProfile.tsx` |
+| Sugestões de conexão com motivo (“Nelore · RIP · MS”) + Conectar/Mensagem | `lib/suggestions.ts`, `components/SuggestionList.tsx`, `ConnectionsSheet` |
 | Composer: venda, leilão e comunicado (grátis) | `pages/CreateLot.tsx`, `/publicar` |
 | Perfil do vendedor (avatar, capa, especialidade, publicações) | `pages/Profile.tsx` |
 | Ciclo de vida de anúncio/leilão (vencido, encerrado, histórico) | `lib/lotStatus.ts`, `/leiloes` |

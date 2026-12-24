@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../types';
 
 /**
@@ -74,19 +75,17 @@ export function mergeProfiles(local: Profile, remote: Profile): Profile {
   merged.professions = remote.professions?.length ? remote.professions : local.professions;
 
   // Galerias e links: fica a maior lista (registro vazio não apaga fotos).
-  merged.photos =
-    (remote.photos?.length ?? 0) >= (local.photos?.length ?? 0)
-      ? (remote.photos ?? local.photos)
-      : local.photos;
-  merged.links =
-    (remote.links?.length ?? 0) >= (local.links?.length ?? 0)
-      ? (remote.links ?? local.links)
-      : local.links;
-  // Raças em destaque: mesma regra das galerias — registro vazio não apaga.
-  merged.breeds =
-    (remote.breeds?.length ?? 0) >= (local.breeds?.length ?? 0)
-      ? (remote.breeds ?? local.breeds)
-      : local.breeds;
+  const pickList = (remoteList?: string[], localList?: string[]): string[] | undefined =>
+    (remoteList?.length ?? 0) >= (localList?.length ?? 0) ? (remoteList ?? localList) : localList;
+
+  merged.photos = pickList(remote.photos, local.photos);
+  merged.links = pickList(remote.links, local.links);
+  // Raças em destaque e tags do Produtor Rural: mesma regra das galerias —
+  // registro vazio não apaga o que já está no aparelho.
+  merged.breeds = pickList(remote.breeds, local.breeds);
+  merged.production_cycles = pickList(remote.production_cycles, local.production_cycles);
+  merged.management_types = pickList(remote.management_types, local.management_types);
+  merged.cattle_breeds = pickList(remote.cattle_breeds, local.cattle_breeds);
 
   return merged;
 }
@@ -99,14 +98,59 @@ export function profileNeedsSync(remote: Profile, merged: Profile): boolean {
     (!filled(remote.avatar_url) && filled(merged.avatar_url)) ||
     (!filled(remote.cover_url) && filled(merged.cover_url)) ||
     (!filled(remote.whatsapp) && filled(merged.whatsapp)) ||
-    // Raças em destaque só existem no banco depois da migration 20261224:
-    // perfil remoto sem raças é reenviado uma vez (o upsert tem fallback).
-    (!(remote.breeds?.length ?? 0) && (merged.breeds?.length ?? 0) > 0)
+    // Raças em destaque só existem no banco depois da migration 20261224 e as
+    // tags do Produtor Rural depois da 20261226: perfil remoto sem elas é
+    // reenviado uma vez (o upsert tem fallback sem as colunas novas).
+    (!(remote.breeds?.length ?? 0) && (merged.breeds?.length ?? 0) > 0) ||
+    (!(remote.production_cycles?.length ?? 0) && (merged.production_cycles?.length ?? 0) > 0) ||
+    (!(remote.management_types?.length ?? 0) && (merged.management_types?.length ?? 0) > 0) ||
+    (!(remote.cattle_breeds?.length ?? 0) && (merged.cattle_breeds?.length ?? 0) > 0)
   );
 }
 
 /** Perfil tem identidade suficiente para virar linha no Supabase? */
 export function hasIdentity(profile: Profile): boolean {
   return [profile.name, profile.farm_name, profile.handle, profile.email].some(filled);
+}
+
+/**
+ * Colunas que dependem de migrations recentes (20261224/20261226). Se o banco
+ * ainda não as tem, o upsert é reenviado sem elas para não perder
+ * nome/foto/capa/@usuario no sync.
+ */
+export const OPTIONAL_PROFILE_COLUMNS = [
+  'breeds',
+  'production_cycles',
+  'management_types',
+  'cattle_breeds',
+] as const;
+
+export function stripOptionalProfileColumns(
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  const next = { ...row };
+  for (const column of OPTIONAL_PROFILE_COLUMNS) delete next[column];
+  return next;
+}
+
+/**
+ * Upsert do perfil com degradação segura: tenta gravar com as colunas novas e,
+ * se o Postgres recusar (coluna inexistente), reenvia sem elas. Falha de rede
+ * fica só no console — a UI já salvou no estado local.
+ */
+export async function upsertProfileRow(
+  client: SupabaseClient,
+  row: Record<string, unknown>,
+): Promise<boolean> {
+  const { error } = await client.from('profiles').upsert(row, { onConflict: 'id' });
+  if (!error) return true;
+  const { error: retryError } = await client
+    .from('profiles')
+    .upsert(stripOptionalProfileColumns(row), { onConflict: 'id' });
+  if (retryError) {
+    console.warn(`[arroboi][db] perfil não sincronizou: ${retryError.message}`);
+    return false;
+  }
+  return true;
 }
 

@@ -103,7 +103,7 @@ export default function Home() {
   const [listening, setListening] = useState(false);
 
   // `/#cotacoes` (atalho do "Mais") rola até o gráfico de preços do feed.
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
   useEffect(() => {
     if (hash !== '#cotacoes') return;
     const timer = window.setTimeout(
@@ -112,6 +112,13 @@ export default function Home() {
     );
     return () => window.clearTimeout(timer);
   }, [hash]);
+
+  // `/?q=Nelore` (tags clicáveis do perfil público) cai direto na busca do feed.
+  useEffect(() => {
+    const q = new URLSearchParams(search).get('q');
+    if (q === null) return;
+    setQuery(q);
+  }, [search]);
 
   const feed = useMemo(() => {
     const minPrice = filters.minPrice ? Number(filters.minPrice) : null;
