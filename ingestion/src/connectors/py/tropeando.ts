@@ -34,35 +34,54 @@ export const tropeando: Connector = {
       return (Array.isArray(payload) ? payload : []).map((item, index) => toRawLot(item, index));
     }
 
-    const base = this.sourceUrl.replace(/\/+$/, '');
+    // O registry/`.env` pode apontar para a raiz do site ou `/subastas`; a API
+    // vive sempre em `<origin>/api`. Normalizamos para não bater no HTML do SPA.
+    const base = apiBaseOf(this.sourceUrl);
+    ctx.log.info(`Tropeando API base: ${base}`);
+    const headers = apiHeaders();
     let lots: TropeandoLote[] = [];
+    let periodError: string | null = null;
 
     // 1) Período vigente — mesmo caminho do SPA: periodo-actual → subastas-filtrado.
     try {
-      const periods = await ctx.http.getJson<TropeandoPeriodo[]>(`${base}/periodo-actual`);
+      const periods = await ctx.http.getJson<TropeandoPeriodo[]>(`${base}/periodo-actual`, {
+        headers,
+      });
       const current = periods?.find((period) => period.abierto) ?? periods?.[0];
       if (current?.id) {
-        lots = await ctx.http.postJson<TropeandoLote[]>(`${base}/subastas-filtrado`, {
-          _categorias: [],
-          _marcas: [],
-          _departamentos: [],
-          _periodo: current.id,
-        });
+        lots = await ctx.http.postJson<TropeandoLote[]>(
+          `${base}/subastas-filtrado`,
+          {
+            _categorias: [],
+            _marcas: [],
+            _departamentos: [],
+            _periodo: current.id,
+          },
+          { headers },
+        );
         ctx.log.info(
           `período ${current.id} (${current.descripcion ?? 'sem descrição'}): ${lots.length} lote(s)`,
         );
       }
     } catch (error) {
-      ctx.log.warn(
-        `período vigente falhou: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      periodError = error instanceof Error ? error.message : String(error);
+      ctx.log.warn(`período vigente falhou: ${periodError}`);
     }
 
     if (lots.length) return lots.map((item, index) => toRawLot(item, index));
 
     // 2) Fallback: listagem completa, só a janela recente (real; sem lotes antigos).
     const recentDays = Math.max(1, Number(process.env.ARROBOI_TROPEANDO_RECENT_DAYS ?? 45));
-    const all = await ctx.http.getJson<TropeandoLote[]>(`${base}/subastas`);
+    let all: TropeandoLote[];
+    try {
+      all = await ctx.http.getJson<TropeandoLote[]>(`${base}/subastas`, { headers });
+    } catch (error) {
+      const fallbackError = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Tropeando ${base}: período vigente e fallback /subastas falharam. ` +
+          `período: ${periodError ?? 'sem erro'} | /subastas: ${fallbackError}`,
+      );
+    }
     const cutoff = Date.now() - recentDays * 86_400_000;
     const recent = (Array.isArray(all) ? all : []).filter((item) => {
       const end = parsePyDate(item.fechaFinPuja)?.getTime() ?? 0;
@@ -72,6 +91,42 @@ export const tropeando: Connector = {
     return recent.map((item, index) => toRawLot(item, index));
   },
 };
+
+const SITE = 'https://www.tropeando.com.py';
+const DEFAULT_API_BASE = `${SITE}/api`;
+
+/**
+ * Normaliza a URL configurada para a base da API (`<origin>/api`).
+ * Aceita `https://www.tropeando.com.py/api`, `.../api/`, a raiz do site ou
+ * `/subastas` — nunca inventa host: só recorta/aponta o caminho `/api`.
+ */
+export function apiBaseOf(sourceUrl: string): string {
+  const trimmed = (sourceUrl ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) return DEFAULT_API_BASE;
+  try {
+    const parsed = new URL(trimmed);
+    const path = parsed.pathname.replace(/\/+$/, '');
+    const apiIndex = path.toLowerCase().indexOf('/api');
+    if (apiIndex >= 0) {
+      const after = path.slice(apiIndex + 4);
+      const basePath = after === '' || after.startsWith('/') ? path.slice(0, apiIndex + 4) : '/api';
+      return `${parsed.origin}${basePath}`;
+    }
+    return `${parsed.origin}/api`;
+  } catch {
+    return DEFAULT_API_BASE;
+  }
+}
+
+/** Headers equivalentes aos do SPA (Accept/Origin/Referer) — sem cookies/sessão. */
+function apiHeaders(): Record<string, string> {
+  return {
+    Accept: 'application/json, text/plain, */*',
+    'Accept-Language': 'es-PY,es;q=0.9',
+    Origin: SITE,
+    Referer: `${SITE}/subastas`,
+  };
+}
 
 export interface TropeandoImagen {
   id?: number;
@@ -132,7 +187,6 @@ export interface TropeandoLote {
 }
 
 const PY_OFFSET = '-03:00';
-const SITE = 'https://www.tropeando.com.py';
 
 /** `2026-12-15T19:00:00` (hora local PY) → Date com fuso UTC-3. */
 export function parsePyDate(value: string | undefined): Date | null {

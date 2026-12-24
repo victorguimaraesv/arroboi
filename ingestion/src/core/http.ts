@@ -9,6 +9,38 @@ export class RobotsDisallowedError extends Error {
   }
 }
 
+/**
+ * Resposta 2xx/3xx de um endpoint JSON que veio em HTML/texto (ex.: SPA shell
+ * `<html>` ou página de WAF). Carrega status HTTP + content-type + prévia do
+ * corpo para o diagnóstico aparecer no log da ingestão sem adivinhação.
+ */
+export class JsonParseError extends Error {
+  constructor(
+    readonly url: string,
+    readonly status: number,
+    readonly contentType: string,
+    readonly bodyPreview: string,
+    cause?: unknown,
+  ) {
+    const ct = contentType || 'ausente';
+    const kind = /text\/html/i.test(contentType) || /^</.test(bodyPreview) ? ' (HTML/SPA)' : '';
+    super(
+      `Resposta não-JSON (JSON inválido) de ${url} — HTTP ${status}, content-type=${ct}${kind}: ${JSON.stringify(
+        bodyPreview,
+      )}`,
+    );
+    this.name = 'JsonParseError';
+    if (cause !== undefined) (this as { cause?: unknown }).cause = cause;
+  }
+}
+
+interface HttpTextResult {
+  url: string;
+  status: number;
+  contentType: string;
+  text: string;
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -36,7 +68,7 @@ export class HttpClient {
     url: string,
     init: { method?: string; headers?: Record<string, string>; body?: string },
     options: { respectRobots?: boolean; headers?: Record<string, string> } = {},
-  ): Promise<string> {
+  ): Promise<HttpTextResult> {
     const respectRobots = options.respectRobots ?? true;
     const userAgent = this.pickUserAgent();
     const domain = new URL(url).host;
@@ -65,15 +97,25 @@ export class HttpClient {
           signal: AbortSignal.timeout(CONFIG.requestTimeoutMs),
           redirect: 'follow',
         });
+        const contentType = response.headers.get('content-type') ?? '';
 
         if (response.status === 429 || response.status >= 500) {
-          throw new Error(`HTTP ${response.status} em ${url}`);
+          throw new Error(
+            `HTTP ${response.status}${contentType ? ` (${contentType})` : ''} em ${url}`,
+          );
         }
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status} em ${url}`);
+          throw new Error(
+            `HTTP ${response.status}${contentType ? ` (${contentType})` : ''} em ${url}`,
+          );
         }
-        this.log.debug(`${init.method ?? 'GET'} ${url} ok`);
-        return await response.text();
+        const text = await response.text();
+        this.log.debug(
+          `${init.method ?? 'GET'} ${url} ok (HTTP ${response.status}, ${
+            contentType || 'sem content-type'
+          }, ${text.length} bytes)`,
+        );
+        return { url, status: response.status, contentType, text };
       } catch (error) {
         lastError = error;
         const isLast = attempt === CONFIG.maxRetries;
@@ -91,16 +133,35 @@ export class HttpClient {
     throw lastError instanceof Error ? lastError : new Error(`falha ao buscar ${url}`);
   }
 
+  /** Faz o parse do JSON expondo HTTP status + content-type quando falhar. */
+  private parseJson<T>(result: HttpTextResult, method: string): T {
+    try {
+      return JSON.parse(result.text) as T;
+    } catch (error) {
+      const preview = result.text.trim().replace(/\s+/g, ' ').slice(0, 180);
+      const wrapped = new JsonParseError(
+        result.url,
+        result.status,
+        result.contentType,
+        preview,
+        error,
+      );
+      this.log.warn(`${method} ${result.url} → ${wrapped.message}`);
+      throw wrapped;
+    }
+  }
+
   async getText(
     url: string,
     options: { respectRobots?: boolean; headers?: Record<string, string> } = {},
   ): Promise<string> {
-    return this.request(url, {}, options);
+    const result = await this.request(url, {}, options);
+    return result.text;
   }
 
   async getJson<T>(url: string, options?: { headers?: Record<string, string> }): Promise<T> {
-    const body = await this.request(url, { headers: { Accept: 'application/json' } }, options);
-    return JSON.parse(body) as T;
+    const result = await this.request(url, { headers: { Accept: 'application/json' } }, options);
+    return this.parseJson<T>(result, 'GET');
   }
 
   /**
@@ -112,7 +173,7 @@ export class HttpClient {
     payload: unknown,
     options: { headers?: Record<string, string> } = {},
   ): Promise<T> {
-    const body = await this.request(
+    const result = await this.request(
       url,
       {
         method: 'POST',
@@ -121,6 +182,6 @@ export class HttpClient {
       },
       options,
     );
-    return JSON.parse(body) as T;
+    return this.parseJson<T>(result, 'POST');
   }
 }

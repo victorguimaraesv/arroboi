@@ -159,14 +159,24 @@ export async function runIngestion(options: RunOptions): Promise<ConnectorRunRes
     );
   }
 
-  const expired = dryRun ? 0 : await repository.expireStale();
+  // Fonte que falhou no parse/coleta (ex.: HTML no lugar de JSON) não pode
+  // disparar higiene/consolidação no banco: sem nenhuma fonte ok, nada é escrito.
+  const anySourceOk = results.some((result) => result.status !== 'failed');
+  let expired = 0;
   let priceHistory = { rows: 0, written: false };
-  try {
-    priceHistory = await repository.syncPriceHistory(dryRun);
-  } catch (error) {
+  if (!anySourceOk) {
     rootLogger.warn(
-      `falha ao consolidar price_history: ${error instanceof Error ? error.message : String(error)}`,
+      'nenhuma fonte coletou com sucesso (parse_error/erro/bloqueio) — expireStale e price_history NÃO serão gravados',
     );
+  } else {
+    expired = dryRun ? 0 : await repository.expireStale();
+    try {
+      priceHistory = await repository.syncPriceHistory(dryRun);
+    } catch (error) {
+      rootLogger.warn(
+        `falha ao consolidar price_history: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
   await persistLog(results, dryRun, repository.enabled, expired, options.skipped ?? [], priceHistory);
   return results;

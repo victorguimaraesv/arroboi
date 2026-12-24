@@ -250,6 +250,12 @@ Workflow: **`.github/workflows/ingest.yml`** (*Ingestão automática BR+PY (30 m
 > 6 → 6, 0 descartes). As demais linhas da tabela são inspeção direta (HTTP/Playwright) do
 > HTML/JSON publicado — nenhuma delas foi adaptada/enabled.
 >
+> **Diagnóstico de `parse_error`:** respostas JSON expõem `HTTP <status>`, `content-type` e
+> prévia do corpo (`JsonParseError`) no log — ex.: `HTTP 200 text/html (HTML/SPA)` quando o
+> endpoint devolve o shell do SPA. O conector normaliza a URL configurada (raiz, `/subastas`
+> ou `/api`) para `<origin>/api` e envia `Accept/Origin/Referer` do SPA. Se nenhuma fonte
+> coletar com sucesso, `expireStale` e `price_history` não gravam nada.
+>
 > `sources.json` segue com **8 fontes, 0 habilitadas** (as 7 `example.com` originais intactas +
 > `tropeando-py` com URL real validada e `enabled:false`). Nada roda no agendamento sem
 > `INGEST_ENABLED=true` e nenhum `--write` é executado sem `APROVADO_WRITE <connectors>`.
