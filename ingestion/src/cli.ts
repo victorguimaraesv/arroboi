@@ -62,7 +62,10 @@ function parseArgs(argv: string[]): CliOptions {
     }
     if (arg === '--online') options.offline = false;
     if (arg === '--offline') options.offline = true;
-    if (arg === '--write') options.dryRun = false;
+    // `--write` só desliga o dry-run quando há credenciais de escrita (URL +
+    // service_role). Sem elas o CLI permanece em modo relatório — antes esta
+    // linha forçava `dry_run:false` no log mesmo sem gravar nada.
+    if (arg === '--write' && supabaseReady) options.dryRun = false;
     if (arg === '--browser') options.browser = true;
     if (arg === '--include-disabled') options.includeDisabled = true;
   }
