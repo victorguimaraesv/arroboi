@@ -36,6 +36,7 @@ export const ADAPTERS = [
   'consignataria-del-este',
   'ganadera-concepcion',
   'feria-concepcion',
+  'tropeando-py',
 ] as const;
 
 export type AdapterId = (typeof ADAPTERS)[number];

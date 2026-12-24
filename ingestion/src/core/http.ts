@@ -32,8 +32,9 @@ export class HttpClient {
     this.lastHit.set(domain, Date.now());
   }
 
-  async getText(
+  private async request(
     url: string,
+    init: { method?: string; headers?: Record<string, string>; body?: string },
     options: { respectRobots?: boolean; headers?: Record<string, string> } = {},
   ): Promise<string> {
     const respectRobots = options.respectRobots ?? true;
@@ -52,12 +53,15 @@ export class HttpClient {
     for (let attempt = 0; attempt <= CONFIG.maxRetries; attempt += 1) {
       try {
         const response = await fetch(url, {
+          method: init.method ?? 'GET',
           headers: {
             'User-Agent': userAgent,
             Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
             'Accept-Language': 'pt-BR,pt;q=0.9,es;q=0.8,en;q=0.6',
-            ...options.headers,
+            ...(init.headers ?? {}),
+            ...(options.headers ?? {}),
           },
+          body: init.body,
           signal: AbortSignal.timeout(CONFIG.requestTimeoutMs),
           redirect: 'follow',
         });
@@ -68,7 +72,7 @@ export class HttpClient {
         if (!response.ok) {
           throw new Error(`HTTP ${response.status} em ${url}`);
         }
-        this.log.debug(`GET ${url} ok`);
+        this.log.debug(`${init.method ?? 'GET'} ${url} ok`);
         return await response.text();
       } catch (error) {
         lastError = error;
@@ -87,10 +91,36 @@ export class HttpClient {
     throw lastError instanceof Error ? lastError : new Error(`falha ao buscar ${url}`);
   }
 
+  async getText(
+    url: string,
+    options: { respectRobots?: boolean; headers?: Record<string, string> } = {},
+  ): Promise<string> {
+    return this.request(url, {}, options);
+  }
+
   async getJson<T>(url: string, options?: { headers?: Record<string, string> }): Promise<T> {
-    const body = await this.getText(url, {
-      headers: { Accept: 'application/json', ...options?.headers },
-    });
+    const body = await this.request(url, { headers: { Accept: 'application/json' } }, options);
+    return JSON.parse(body) as T;
+  }
+
+  /**
+   * POST JSON (ex.: filtro de período do SPA do Tropeando). Passa pelas mesmas
+   * travas do GET: robots.txt, rate limit por domínio, timeout e retry.
+   */
+  async postJson<T>(
+    url: string,
+    payload: unknown,
+    options: { headers?: Record<string, string> } = {},
+  ): Promise<T> {
+    const body = await this.request(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      options,
+    );
     return JSON.parse(body) as T;
   }
 }

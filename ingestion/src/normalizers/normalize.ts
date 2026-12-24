@@ -110,6 +110,14 @@ export function normalizeRawLot(
   const createdAt = raw.rawDate && !Number.isNaN(new Date(raw.rawDate).getTime())
     ? new Date(raw.rawDate).toISOString()
     : now.toISOString();
+  const eventAt =
+    raw.eventAt && !Number.isNaN(new Date(raw.eventAt).getTime())
+      ? new Date(raw.eventAt).toISOString()
+      : null;
+  const expiresAt =
+    raw.expiresAt && !Number.isNaN(new Date(raw.expiresAt).getTime())
+      ? new Date(raw.expiresAt).toISOString()
+      : null;
   const media =
     raw.mediaUrls?.filter(Boolean).slice(0, 4) ??
     [];
@@ -183,6 +191,8 @@ export function normalizeRawLot(
     is_active: true,
     missing_runs: 0,
     raw_source_url: raw.rawUrl ?? '',
+    event_at: eventAt,
+    expires_at: expiresAt,
     created_at: createdAt,
     last_seen_at: now.toISOString(),
   };

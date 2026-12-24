@@ -35,6 +35,10 @@ export interface RawLot {
   healthNotes?: string;
   rawUrl?: string;
   rawDate?: string;
+  /** Data/hora real do leilão (ISO) — vira `lots.event_at`. */
+  eventAt?: string;
+  /** Validade/fim do lote (ISO) — vira `lots.expires_at`. */
+  expiresAt?: string;
   /** Anúncio "a combinar": aceita preço 0 e marca `price_on_request`. */
   priceOnRequest?: boolean;
 }
@@ -87,6 +91,8 @@ export interface NormalizedLot {
   is_active: boolean;
   missing_runs: number;
   raw_source_url: string;
+  event_at: string | null;
+  expires_at: string | null;
   created_at: string;
   last_seen_at: string;
 }

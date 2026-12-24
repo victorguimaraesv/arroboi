@@ -77,17 +77,24 @@ export const BR_STATE_NAMES: Record<string, string> = {
 };
 
 export const PY_DEPARTMENTS = [
-  'Amambay',
-  'Concepción',
-  'Boquerón',
-  'Presidente Hayes',
-  'Central',
+  'Alto Paraguay',
   'Alto Paraná',
-  'Canindeyú',
-  'San Pedro',
+  'Amambay',
+  'Asunción',
+  'Boquerón',
   'Caaguazú',
-  'Misiones',
+  'Caazapá',
+  'Canindeyú',
+  'Central',
+  'Concepción',
+  'Cordillera',
+  'Guairá',
   'Itapúa',
+  'Misiones',
+  'Ñeembucú',
+  'Paraguarí',
+  'Presidente Hayes',
+  'San Pedro',
 ];
 
 export function normalizeState(value: string | undefined, country: 'BR' | 'PY'): string {

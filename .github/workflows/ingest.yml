@@ -1,75 +1,114 @@
-name: Arroboi — ingestão BR/PY
+# Ingestão automática BR+PY — roda a cada 30 min SOMENTE quando a variável de
+# repositório INGEST_ENABLED == 'true' (trava de aprovação; padrão: desligada).
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL                 — https://SEU_PROJETO.supabase.co
+#   SUPABASE_SERVICE_ROLE_KEY    — service_role (nunca no frontend)
+# Variables (Settings → Secrets and variables → Actions → Variables):
+#   INGEST_ENABLED=true          — liga o workflow (sem isso o job é pulado)
+#   INGEST_CONNECTORS=tropeando-py (opcional; vazio = todas as fontes ativas)
+#   TROPEANDO_SOURCE_URL         — opcional; padrão https://www.tropeando.com.py/api
+#
+# Nada é gravado sem APROVADO_WRITE <connectors> registrado antes de ligar
+# INGEST_ENABLED. O agendamento grava (--write); o dispatch manual padrão é
+# dry-run (--dry-run) e só grava com dry_run=false explícito.
+name: Ingestão automática BR+PY (30 min)
 
 on:
   schedule:
-    # A cada 6 horas. Ajuste conforme o acordo com cada fonte.
-    - cron: '0 */6 * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
-      mode:
-        description: 'Modo de execução (offline = snapshots + relatório; online = rede + grava)'
+      dry_run:
+        description: 'Somente relatório (padrão). false só com APROVADO_WRITE aprovado'
         type: choice
-        options: [online, offline]
-        default: online
-      connector:
-        description: 'Conector específico (vazio = todos)'
         required: false
-      country:
-        description: 'País (BR, PY ou ALL)'
-        default: ALL
+        default: 'true'
+        options:
+          - 'true'
+          - 'false'
+      connectors:
+        description: 'Conectores separados por vírgula (vazio = INGEST_CONNECTORS ou fontes ativas)'
+        required: false
+        default: ''
 
 concurrency:
-  group: arroboi-ingestion
+  group: arroboi-ingest-30m
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   ingest:
+    # Trava principal: sem INGEST_ENABLED=true o workflow não roda (nem agendado
+    # nem manualmente) — fica desligado até o APROVADO_WRITE ser registrado.
+    if: ${{ vars.INGEST_ENABLED == 'true' }}
+    name: Coleta automática BR + PY
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: ingestion
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      ARROBOI_LOG_DIR: logs
+      # Ativa a fonte PY validada (enabled:false no repo) sem editar sources.json.
+      ARROBOI_SOURCE_TROPEANDO_URL: ${{ vars.TROPEANDO_SOURCE_URL || 'https://www.tropeando.com.py/api' }}
+      ARROBOI_USD_RATE: '5.45'
+      ARROBOI_PYG_RATE: '0.00074'
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Node 22
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22'
           cache: npm
           cache-dependency-path: ingestion/package-lock.json
 
       - name: Instalar dependências
-        run: npm ci || npm install
+        run: npm ci
 
-      - name: Typecheck
+      - name: Typecheck da ingestão
         run: npm run typecheck
+
+      - name: Mapa do registry (--check)
+        run: npx tsx src/cli.ts --check
 
       - name: Rodar ingestão
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          ARROBOI_USD_RATE: '5.45'
-          ARROBOI_PYG_RATE: '0.00074'
+          # Agendado: grava (pipeline aprovado com INGEST_ENABLED=true).
+          # Manual: padrão dry-run; --write só com dry_run=false explícito.
+          INPUT_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          INPUT_CONNECTORS: ${{ inputs.connectors || vars.INGEST_CONNECTORS || '' }}
         run: |
-          MODE="${{ github.event.inputs.mode || 'online' }}"
-          COUNTRY="${{ github.event.inputs.country || 'ALL' }}"
-          CONNECTOR="${{ github.event.inputs.connector }}"
-          FLAGS="--country=${COUNTRY}"
-          if [ "${MODE}" = "offline" ]; then
-            FLAGS="${FLAGS} --offline --dry-run"
+          set -euo pipefail
+          CONNECTORS="${INPUT_CONNECTORS// /}"
+          FLAGS="--online --country=ALL"
+          if [ "${INPUT_DRY_RUN}" = "false" ]; then
+            FLAGS="${FLAGS} --write"
+            echo "::warning::Execução com --write — confirme que APROVADO_WRITE <connectors> foi registrado."
           else
-            FLAGS="${FLAGS} --online --write"
+            FLAGS="${FLAGS} --dry-run"
           fi
-          if [ -n "${CONNECTOR}" ]; then
-            FLAGS="${FLAGS} --connector=${CONNECTOR}"
+          if [ -n "${CONNECTORS}" ]; then
+            IFS=',' read -ra LIST <<< "${CONNECTORS}"
+            for connector in "${LIST[@]}"; do
+              FLAGS="${FLAGS} --connector=${connector}"
+            done
           fi
+          echo "arroboi ingest ${FLAGS}"
           npx tsx src/cli.ts ${FLAGS}
 
       - name: Publicar log da execução
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ingestion-log-${{ github.run_id }}
+          name: ingest-30m-log-${{ github.run_id }}
           path: ingestion/logs/**
           if-no-files-found: ignore
           retention-days: 14
+

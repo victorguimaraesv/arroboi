@@ -6,8 +6,8 @@ portais de venda direta do **Brasil** e do **Paraguai**, sem acoplar o frontend.
 ```
 ingestion/
 ├── connectors/
-│   ├── br/   programa-leiloes (HTML), leiloeira-vale-parana (HTML paginado), portal-pecuaria (JSON)
-│   └── py/   consignataria-del-este (HTML ES), ganadera-concepcion (JSON), feria-concepcion (SPA → Playwright)
+│   ├── br/   programa-leiloes (HTML), leiloeira-vale-parana (HTML paginado), portal-pecuaria (JSON), regional-portal (JSON)
+│   └── py/   consignataria-del-este (HTML ES), ganadera-concepcion (JSON), feria-concepcion (SPA → Playwright), tropeando (JSON: periodo-actual + subastas-filtrado)
 ├── normalizers/  texto PT/ES, raças, categorias, kg ↔ @, moedas BRL/USD/PYG, geolocalização
 ├── core/         http (UA rotation + rate limit + robots.txt), retry/backoff, dedupe, persistência, runner
 ├── seeds/        snapshots realistas para rodar 100% offline
@@ -142,6 +142,8 @@ job registra `permission denied for table ingestion_runs`.
 | `ARROBOI_MIN_DELAY_MS=1200` | rate limit por domínio |
 | `ARROBOI_MAX_RETRIES=3` | retries com backoff exponencial |
 | `ARROBOI_USD_RATE`, `ARROBOI_PYG_RATE` | conversão estimada |
+| `ARROBOI_SOURCE_TROPEANDO_URL` | URL da API do Tropeando (padrão `https://www.tropeando.com.py/api`) |
+| `ARROBOI_TROPEANDO_RECENT_DAYS=45` | janela do fallback `/subastas` quando o período vigente vem vazio |
 | `ARROBOI_LOG_DIR=logs` | diretório dos logs JSON |
 | `ARROBOI_DEBUG=1` | log detalhado |
 
@@ -154,6 +156,13 @@ npm run ingest:dry                # pipeline completo offline
 # O registry deixa todas as fontes pendentes com enabled: false (URLs ainda
 # são placeholder). Para testar um conector com o snapshot local:
 npx tsx src/cli.ts --offline --connector=programa-leiloes-br
+npx tsx src/cli.ts --offline --dry-run --connector=tropeando-py --limit=15
+
+# Online, sem gravar (usa a URL real do registry ou a envUrl):
+npx tsx src/cli.ts --online --dry-run --connector=tropeando-py --limit=15
+# Equivalente ao agendamento (env ativa a fonte sem editar sources.json):
+ARROBOI_SOURCE_TROPEANDO_URL=https://www.tropeando.com.py/api \
+  npx tsx src/cli.ts --online --dry-run --limit=15
 ```
 
 ## Registry de fontes (`sources.json`)
@@ -197,6 +206,53 @@ listado em `ADAPTER_IMPLS` (`src/connectors/index.ts`).
 | `consignataria-del-este-py` | `connectors/py/consignataria-del-este.ts` (HTML) | `ARROBOI_SOURCE_CONSIGNATARIA_DEL_ESTE_URL` | não | `auctions` |
 | `ganadera-concepcion-py` | `connectors/py/ganadera-concepcion.ts` (JSON) | `ARROBOI_SOURCE_GANADERA_CONCEPCION_URL` | não | `daily` |
 | `feria-concepcion-py` | `connectors/py/feria-concepcion.ts` (HTML renderizado) | `ARROBOI_SOURCE_FERIA_CONCEPCION_URL` | **sim** | `weekly` |
+| `tropeando-py` | `connectors/py/tropeando.ts` (JSON: `periodo-actual` + `subastas-filtrado`) | `ARROBOI_SOURCE_TROPEANDO_URL` | não | `auctions` |
+
+### Agendamento automático a cada 30 min (`ingest.yml`)
+
+Workflow: **`.github/workflows/ingest.yml`** (*Ingestão automática BR+PY (30 min)*).
+
+- `schedule`: `*/30 * * * *` + `workflow_dispatch` (`dry_run` padrão **`true`**, `connectors`
+  opcional separado por vírgula).
+- **Trava de aprovação:** o job tem `if: vars.INGEST_ENABLED == 'true'`. Sem essa variável o
+  workflow **não executa** (nem agendado, nem manual) — fica desligado até o `APROVADO_WRITE`
+  ser registrado.
+- Agendado (com a trava ligada) roda `--online --write`; dispatch manual roda `--dry-run`
+  por padrão e só usa `--write` com `dry_run=false` explícito.
+- `concurrency: arroboi-ingest-30m`, `cancel-in-progress: false`; logs `ingestion/logs/*.json`
+  sobem como artifact por 14 dias.
+- Ativação da fonte PY sem editar `sources.json`: `ARROBOI_SOURCE_TROPEANDO_URL`
+  (padrão `https://www.tropeando.com.py/api`) é injetada no job.
+
+**Para ligar a auto-ingestão (checklist):**
+
+1. Secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (service_role).
+2. Variáveis: `INGEST_ENABLED=true`; opcional `INGEST_CONNECTORS=tropeando-py` (limita aos
+   conectores aprovados) e `TROPEANDO_SOURCE_URL`.
+3. Banco: aplicar `database/schema.sql` + `database/migrations/20261223_grants_feed_publico.sql`
+   (GRANT de tabela inclui `ingestion_runs`) e `20261221_free_launch.sql` (`event_at`/`expires_at`).
+4. Rodar 1× **Actions → Ingestão automática BR+PY (30 min) → Run workflow** com `dry_run=true`,
+   conferir `6 → 6` normalizados e `0` descartes; depois registrar
+   **`APROVADO_WRITE tropeando-py`** e ligar `INGEST_ENABLED=true`.
+
+### Fontes reais testadas em dry-run (24/12/2026)
+
+| Fonte | URL | Resultado | Bruto | Normalizado | Descartes / motivo | Situação |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tropeando (PY) | `tropeando.com.py/subastas` → API `/api/periodo-actual` + `POST /api/subastas-filtrado` | HTTP 200 (Playwright `--browser` renderiza 6 cards; API JSON idem) | 6 | **6** | 0 | **válida** (`tropeando-py`, `enabled:false` no repo) |
+| Programa Leilões (BR) | `programaleiloes.com/agenda/23-12-2026` + `/agenda/leilao/91927-…` | HTTP 200 (agenda 2 leilões) | 2 | 0 | `quantidade_invalida` (agenda não publica cabeças/preço) | agenda apenas |
+| Central Leilões (BR) | `centralleiloes.com.br/leilao-2658-…` / `2659-…` | HTTP 200 (página de evento + regulamento PDF) | 0 | 0 | sem tabela de lotes no HTML | não viável sem PDF |
+| Leiloário (BR) | `leiloario.com.br/lote/...` | HTTP **403** (WAF) | 0 | 0 | `bloqueada` | não usar sem autorização |
+| Bull Rural (BR) | `bullrural.com.br` → Supabase público `ads` | HTTP 200; 160 anúncios com `quantity`/`weight`/`price`/`location` | 12 (amostra) | — | preço do anúncio não deixa claro se é por cabeça ou total do lote (não inventar unidade); API não documentada + anon key de terceiro | aguarda esclarecimento/autorização |
+| CompraBoi (BR) | `compraboi.com.br` | DNS não resolve (`000`) | 0 | 0 | — | inexistente |
+
+> O Tropeando foi executado no pipeline (`--offline --dry-run` e `--online --dry-run`,
+> 6 → 6, 0 descartes). As demais linhas da tabela são inspeção direta (HTTP/Playwright) do
+> HTML/JSON publicado — nenhuma delas foi adaptada/enabled.
+>
+> `sources.json` segue com **8 fontes, 0 habilitadas** (as 7 `example.com` originais intactas +
+> `tropeando-py` com URL real validada e `enabled:false`). Nada roda no agendamento sem
+> `INGEST_ENABLED=true` e nenhum `--write` é executado sem `APROVADO_WRITE <connectors>`.
 
 ### Relatório por fonte (`outcome`)
 

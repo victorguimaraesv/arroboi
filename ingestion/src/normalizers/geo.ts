@@ -69,6 +69,13 @@ const STATE_CENTROIDS: Record<string, Coordinates> = {
   Caaguazú: { lat: -25.4, lng: -56.1 },
   Misiones: { lat: -26.9, lng: -57.0 },
   Itapúa: { lat: -27.0, lng: -55.8 },
+  Paraguarí: { lat: -25.6, lng: -57.1 },
+  Ñeembucú: { lat: -26.9, lng: -58.1 },
+  Caazapá: { lat: -26.2, lng: -56.4 },
+  Guairá: { lat: -25.75, lng: -56.45 },
+  Cordillera: { lat: -25.4, lng: -57.15 },
+  'Alto Paraguay': { lat: -20.7, lng: -59.5 },
+  Asunción: { lat: -25.2637, lng: -57.5759 },
 };
 
 export function coordinatesFor(city: string, state: string): Coordinates | null {

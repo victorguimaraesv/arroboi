@@ -32,21 +32,21 @@ export const CATEGORY_LABELS: Record<NormalizedCategory, string> = {
 };
 
 const RULES: { category: NormalizedCategory; patterns: RegExp }[] = [
-  { category: 'desmama', patterns: /(desmama|destete|desmame)/ },
-  { category: 'semen', patterns: /(semen|sêmen|doses|dosis|palheta|pajuela)/ },
+  { category: 'desmama', patterns: /(desmama|destete|desmame|\bdesm\.)/ },
+  { category: 'semen', patterns: /(semen|doses|dosis|palheta|pajuela)/ },
   { category: 'leite', patterns: /(leite|leche|girolando|vaca de leite)/ },
   { category: 'touro_po', patterns: /(touro|toro|reproductor|reprodutor|\bpo\b|puro de origem)/ },
-  { category: 'matriz', patterns: /(matriz|matrices|prenhe|preñada|parida|vaca de cria)/ },
+  { category: 'matriz', patterns: /(matriz|matrices|prenhe|prenada|parida|vaca de cria)/ },
   { category: 'touro', patterns: /(touro|toro|reproductor|reprodutor)/ },
   // Fases de produção: "engorda/terminação" é boi gordo; "recria" entra como
   // novilho (fêmea de recria deve vir declarada como novilha/matriz).
   { category: 'boi_gordo', patterns: /(boi gordo|novillo gordo|pronto (para )?abate|terminad|engorda)/ },
   { category: 'confinamento', patterns: /(confinamento|confinamiento|feedlot|terminacao|terminacion)/ },
   { category: 'vaca_invernada', patterns: /(vaca|matriz|vacas)/ },
-  { category: 'novilha', patterns: /(novilha|vaquilla|ternera)/ },
-  { category: 'novilho', patterns: /(novilho|novillo|garrote|novillito|recria|recría)/ },
-  { category: 'bezerro', patterns: /(bezerro|ternero|bezerra|ternera|guacho|\bcria\b)/ },
-  { category: 'pequeno_lote', patterns: /(pequeno lote|pocas cabezas|pequeño lote)/ },
+  { category: 'novilha', patterns: /(novilha|vaquilla|vaquillas|ternera)/ },
+  { category: 'novilho', patterns: /(novilho|novillo|garrote|novillito|recria)/ },
+  { category: 'bezerro', patterns: /(bezerro|ternero|bezerra|guacho|\bcria\b)/ },
+  { category: 'pequeno_lote', patterns: /(pequeno lote|pocas cabezas)/ },
 ];
 
 /**

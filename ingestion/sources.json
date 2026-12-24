@@ -118,6 +118,21 @@
       "seed": "py/feria-concepcion.html",
       "envUrl": "ARROBOI_SOURCE_FERIA_CONCEPCION_URL",
       "pending": "SPA (React): exige Playwright (--browser). Aguardando URL autorizada."
+    },
+    {
+      "id": "tropeando-py",
+      "name": "Tropeando (Subastas PY)",
+      "country": "PY",
+      "regions": ["Paraguarí", "Ñeembucú", "Caazapá", "San Pedro", "Central", "Alto Paraná"],
+      "kind": "auction",
+      "adapter": "tropeando-py",
+      "enabled": false,
+      "requiresBrowser": false,
+      "baseUrl": "https://www.tropeando.com.py/api",
+      "scheduleGroup": "auctions",
+      "seed": "py/tropeando.json",
+      "envUrl": "ARROBOI_SOURCE_TROPEANDO_URL",
+      "pending": "API JSON pública (periodo-actual + subastas-filtrado) validada em --online --dry-run; enabled:false até autorização formal/APROVADO_WRITE."
     }
   ]
 }

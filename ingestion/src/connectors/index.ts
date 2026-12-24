@@ -6,6 +6,7 @@ import { regionalBrasil } from './br/regional-portal';
 import { consignatariaDelEste } from './py/consignataria-del-este';
 import { ganaderaConcepcion } from './py/ganadera-concepcion';
 import { feriaConcepcion } from './py/feria-concepcion';
+import { tropeando } from './py/tropeando';
 import {
   ADAPTERS,
   describeSource,
@@ -30,6 +31,7 @@ const ADAPTER_IMPLS: Record<AdapterId, Connector> = {
   'consignataria-del-este': consignatariaDelEste,
   'ganadera-concepcion': ganaderaConcepcion,
   'feria-concepcion': feriaConcepcion,
+  'tropeando-py': tropeando,
 };
 
 /** Monta o conector concreto: adaptador + identidade/URL/agenda do registry. */
