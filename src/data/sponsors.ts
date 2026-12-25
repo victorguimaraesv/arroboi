@@ -123,126 +123,131 @@ export interface MasterCreative {
 }
 
 /* ------------------------------------------------------------------------- *
- * Publicidade nativa (simulada)
+ * Espaços de publicidade (placeholder neutro)
  *
- * Peças de vitrine do próprio Arroboi: mostram à comunidade como um anúncio de
- * patrocinador aparece dentro do feed e no topo do perfil. Marcas, textos e
- * fotos são fictícios e cada peça sai rotulada como "Publicidade" — o CTA leva
- * ao contato comercial do app, nunca a uma loja de terceiro.
+ * Sem marca fictícia: cada peça é um espaço vago identificado apenas pela
+ * categoria real do app — Leiloeiras, Fazendas, Compra de gado, Venda de gado,
+ * Transporte — e pelo rótulo "Anuncie aqui". O CTA sempre leva ao contato
+ * comercial do Arroboi; a foto é do acervo local, não é logo de ninguém.
  * ------------------------------------------------------------------------- */
 
-export type SimulatedAdSegment = 'nutricao' | 'leilao' | 'insumos' | 'genetica' | 'casa';
+export type AdSlotCategory =
+  | 'anuncie_aqui'
+  | 'leiloeiras'
+  | 'fazendas'
+  | 'compra_gado'
+  | 'venda_gado'
+  | 'transporte';
 
-export interface SimulatedAd {
+export interface AdSlot {
   id: string;
-  /** Marca fictícia exibida como patrocinadora. */
-  brand: string;
-  segment: SimulatedAdSegment;
-  /** Chamada curta em destaque. */
-  headline: string;
+  category: AdSlotCategory;
+  /** Texto de apoio do espaço, sem nome de marca. */
   description: string;
   cta: string;
   href: string;
-  monogram: string;
   /** Foto do acervo do app (public/media). */
   image: string;
   countryCode: CountryCode | 'ALL';
 }
 
-export const SIMULATED_AD_SEGMENT_LABEL: Record<SimulatedAdSegment, string> = {
-  nutricao: 'Nutrição animal',
-  leilao: 'Leilão',
-  insumos: 'Insumos',
-  genetica: 'Genética',
-  casa: 'Anuncie no Arroboi',
+export const AD_SLOT_CATEGORY_LABEL: Record<AdSlotCategory, string> = {
+  anuncie_aqui: 'Anuncie aqui',
+  leiloeiras: 'Leiloeiras',
+  fazendas: 'Fazendas',
+  compra_gado: 'Compra de gado',
+  venda_gado: 'Venda de gado',
+  transporte: 'Transporte',
 };
 
-/** Estoque de peças simuladas: rodam em ciclo no feed e no perfil. */
-export const SIMULATED_ADS: SimulatedAd[] = [
+/** Título único de todo espaço vago — nada de nome de patrocinador inventado. */
+export const AD_SLOT_HEADLINE = 'Anuncie aqui';
+/** Kicker que identifica o card como espaço comercial disponível. */
+export const AD_SLOT_KICKER = 'Espaço para anúncio';
+
+const COMMERCIAL_HREF = '/comercial?intent=patrocinio';
+
+/** Estoque de espaços: rodam em ciclo no feed e no perfil. */
+export const AD_SLOTS: AdSlot[] = [
   {
-    id: 'ad-nutribov',
-    brand: 'NutriBov Nutrição Animal',
-    segment: 'nutricao',
-    headline: 'Sal proteinado e suplemento para o cocho que rende',
+    id: 'slot-anuncie-aqui',
+    category: 'anuncie_aqui',
     description:
-      'Linha completa para cria, recria e engorda, com fórmula ajustada ao pasto da sua região e entrega nos piquetes. Lotes de BR e PY.',
-    cta: 'Falar com a NutriBov',
-    href: '/comercial?intent=patrocinio',
-    monogram: 'NB',
-    image: '/media/confinamento-03.webp',
+      'Espaço reservado para a sua marca no feed e no perfil, com imagem, texto e link próprios para BR e PY.',
+    cta: AD_SLOT_HEADLINE,
+    href: COMMERCIAL_HREF,
+    image: '/media/novilhas-angus-01.webp',
     countryCode: 'ALL',
   },
   {
-    id: 'ad-pampa',
-    brand: 'Leiloeira Pampa Agro',
-    segment: 'leilao',
-    headline: 'Leilão de touros e matrizes Nelore, ao vivo, dia 18',
+    id: 'slot-leiloeiras',
+    category: 'leiloeiras',
     description:
-      'Catálogo com 220 lotes avaliados, transmissão aberta e assessoria de lance por WhatsApp. Aceita animais de BR e do Paraguai.',
-    cta: 'Ver catálogo do leilão',
-    href: '/comercial?intent=patrocinio',
-    monogram: 'PA',
+      'Espaço para leiloeiras divulgarem agenda, transmissão e catálogo de lotes para quem está comprando gado.',
+    cta: AD_SLOT_HEADLINE,
+    href: COMMERCIAL_HREF,
     image: '/media/nelore-touro-02.webp',
     countryCode: 'ALL',
   },
   {
-    id: 'ad-insumos',
-    brand: 'Casa do Insumo Agro',
-    segment: 'insumos',
-    headline: 'Adubação de pastagem com análise de solo inclusa',
+    id: 'slot-fazendas',
+    category: 'fazendas',
     description:
-      'Kits de correção e adubação para reforma de pasto, com laudo técnico e frete combinado para a sua fazenda.',
-    cta: 'Pedir orçamento',
-    href: '/comercial?intent=patrocinio',
-    monogram: 'CI',
-    image: '/media/pasto-01.webp',
+      'Espaço para fazendas e criatórios apresentarem genética, matrizes e lotes de cria e recria.',
+    cta: AD_SLOT_HEADLINE,
+    href: COMMERCIAL_HREF,
+    image: '/media/nelore-pasto-01.webp',
     countryCode: 'ALL',
   },
   {
-    id: 'ad-genetica',
-    brand: 'Genética Zebu Plus',
-    segment: 'genetica',
-    headline: 'Sêmen sexado e embriões com avaliação genômica',
+    id: 'slot-compra-gado',
+    category: 'compra_gado',
     description:
-      'Touros provados em DEP para precocidade e acabamento, com sêmen sexado de fêmea para multiplicar matrizes do seu rebanho.',
-    cta: 'Conhecer as doses',
-    href: '/comercial?intent=patrocinio',
-    monogram: 'GZ',
+      'Espaço para quem compra gado: bezerros, garrotes, novilhas e bois terminados, com praça e quantidade.',
+    cta: AD_SLOT_HEADLINE,
+    href: COMMERCIAL_HREF,
+    image: '/media/bezerros-01.webp',
+    countryCode: 'ALL',
+  },
+  {
+    id: 'slot-venda-gado',
+    category: 'venda_gado',
+    description:
+      'Espaço para quem vende gado: lotes fechados, leilão e venda direta, com foto e contato do anunciante.',
+    cta: AD_SLOT_HEADLINE,
+    href: COMMERCIAL_HREF,
     image: '/media/nelore-lote-01.webp',
     countryCode: 'ALL',
   },
   {
-    id: 'ad-casa',
-    brand: 'Arroboi',
-    segment: 'casa',
-    headline: 'Anuncie sua marca no Arroboi',
+    id: 'slot-transporte',
+    category: 'transporte',
     description:
-      'Espaço nativo no feed e no perfil para nutrição, leilão, insumos, genética e serviços. Atendimento direto com a equipe, sem plano.',
-    cta: 'Quero anunciar',
-    href: '/comercial?intent=patrocinio',
-    monogram: 'AR',
-    image: '/media/novilhas-angus-01.webp',
+      'Espaço para transporte e frete boiadeiro: frota, rotas e apoio com GTA no Brasil e guia SENACSA no Paraguai.',
+    cta: AD_SLOT_HEADLINE,
+    href: COMMERCIAL_HREF,
+    image: '/media/pasto-01.webp',
     countryCode: 'ALL',
   },
 ];
 
-/** A cada 4 anúncios do feed entra uma peça patrocinada (nunca no primeiro). */
+/** A cada 4 anúncios do feed entra um espaço de publicidade (nunca no primeiro). */
 export const FEED_AD_EVERY = 4;
 
-/** Peça patrocinada para a posição informada do feed (0-based) ou `null`. */
-export function feedAdFor(index: number): SimulatedAd | null {
+/** Espaço de publicidade para a posição informada do feed (0-based) ou `null`. */
+export function feedAdFor(index: number): AdSlot | null {
   if (!Number.isFinite(index) || index < 0) return null;
   if ((index + 1) % FEED_AD_EVERY !== 0) return null;
   const cycle = Math.floor((index + 1) / FEED_AD_EVERY);
-  return SIMULATED_ADS[(cycle - 1) % SIMULATED_ADS.length] ?? SIMULATED_ADS[0];
+  return AD_SLOTS[(cycle - 1) % AD_SLOTS.length] ?? AD_SLOTS[0];
 }
 
-/** Peças que rotacionam no banner de patrocínio do perfil / Mais. */
-export const PROFILE_SPONSOR_ADS: SimulatedAd[] = [
-  SIMULATED_ADS[0],
-  SIMULATED_ADS[1],
-  SIMULATED_ADS[2],
-  SIMULATED_ADS[4],
+/** Espaços que rotacionam no banner do perfil / Mais. */
+export const PROFILE_AD_SLOTS: AdSlot[] = [
+  AD_SLOTS[0],
+  AD_SLOTS[1],
+  AD_SLOTS[3],
+  AD_SLOTS[5],
 ];
 
 /**

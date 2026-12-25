@@ -29,7 +29,7 @@ import { filterLots, locationSummary, matchesLocation, matchesQuery, sortFeed } 
 import { isLotVisible } from '../lib/lotStatus';
 import { diverseLotCovers, lotCover } from '../lib/media';
 import { buildFeedBlocks } from '../lib/feed';
-import { feedAdFor, SIMULATED_ADS } from '../data/sponsors';
+import { feedAdFor, AD_SLOTS } from '../data/sponsors';
 import { geneticBadge, isGeneticLot } from '../data/categories';
 import { formatMoney } from '../lib/format';
 import { trackLead } from '../lib/actions';
@@ -349,10 +349,10 @@ export default function Home() {
           </div>
         ) : null}
 
-        {/* Publicidade nativa: com catálogo vazio (ou curto) o patrocinador da casa
-            continua aparecendo, para não deixar o feed sem vitrine nenhuma. */}
+        {/* Publicidade: espaço vago da casa (sem marca inventada). Sem lote no
+            ar, o card de "Anuncie aqui" continua aparecendo no fim do feed. */}
         {feed.length === 0 ? (
-          <FeedAdCard ad={SIMULATED_ADS[SIMULATED_ADS.length - 1]} className="mt-3" />
+          <FeedAdCard ad={AD_SLOTS[0]} className="mt-3" />
         ) : null}
 
         <div className="mt-4 space-y-2 pb-2">

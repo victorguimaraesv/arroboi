@@ -23,7 +23,7 @@ no feed e o **Assistente Arroboi IA** com ferramentas reais.
   em **Encerrados**); vendas diretas valem 60 dias e podem ser encerradas manualmente.
 - **Genética:** touros, matrizes e sêmen (doses, doador, sexado/convencional, botijão).
 - **Feed dinâmico:** filtros combináveis (categoria, modalidade, faixa de preço, praça/raio),
-  ordenação por recentes/valor/views/engajamento, blocos de genética e notícias.
+  ordenação por recentes/valor/views/engajamento, blocos de cotações, genética e notícias.
 - **Notícias do gado (Brasil + Paraguai):** resumos densos da pecuária de BR e PY, com **selo
   do país (`BR`/`PY`)**, **selo do portal** (ABCZ, Portal DBO, Globo Rural, Canal Rural, ABIEC,
   Compre Rural, IAGRO, Valor Agro, ABC Color Rural, La Nación PY, ARP e SENACSA), data/hora,
@@ -87,14 +87,15 @@ exige `app_metadata.role = "admin"`. A ingestão usa `service_role` no job.
 | --- | --- | --- | --- |
 | **Desenvolvimento** (`npm run dev` sem `.env`) | `SEED_LOTS` em `src/data/lots.ts` (28 lotes BR/PY) | `npm run dev` sem credenciais | catálogo local de desenvolvimento |
 | **Preview/staging** (Supabase) | `database/seed.sql` gerado de `SEED_LOTS` (`npm run seed:sql`) | aplicar `schema.sql` + `seed.sql` no SQL Editor | lotes reais do banco, sem rótulo extra |
-| **Produção** | `public.lots` via ingestão real | URL autorizada + `--dry-run` + `APROVADO_WRITE` (ver `ingestion/README.md`) | lotes reais; banco vazio = estado vazio + “Publicar meu gado” |
+| **Produção** | `public.lots` via ingestão real **ou** catálogo local quando o banco está vazio/fora do ar | URL autorizada + `--dry-run` + `APROVADO_WRITE` (ver `ingestion/README.md`) | lotes reais; sem lote no banco, entra o catálogo BR/PY |
 
-- **Banco vazio:** consulta OK com **0 linhas** → o feed fica vazio, com o texto “Ainda não há
-  lotes nesta praça” e o CTA de publicar. Não existe catálogo de exemplo nem selo no build de
-  produção; o `SEED_LOTS` só aparece em `npm run dev`.
-- O feed **nunca** mistura `SEED_LOTS` com lotes reais: com Supabase configurado e `lots` com
-  linhas, só Postgres + anúncios locais aparecem. Falha de leitura (RLS/rede) deixa os anúncios
-  locais deste aparelho e registra o erro no console (`[arroboi][feed]`).
+- **Banco vazio ou fora do ar:** `resolveFeedLots()` em `src/lib/store.tsx` devolve
+  `[...anúncios deste aparelho, ...SEED_LOTS]` quando `public.lots` retorna **0 linhas** ou a
+  consulta falha — o feed nunca abre vazio, e não existe selo "demo" nem texto de diagnóstico.
+  Quando o banco **tem** linhas, os lotes reais vêm primeiro e o catálogo não é usado.
+- O feed **nunca** mistura catálogo com lotes reais: com `public.lots` preenchida, só Postgres +
+  anúncios locais aparecem. Falha de leitura (RLS/rede) mantém os anúncios locais e o catálogo, e
+  registra o erro no console (`[arroboi][feed]`).
 - `npm run audit:lots` (`npx tsx scripts/audit-lots.ts`) audita catálogo local, seed.sql,
   visibilidade/arquivamento, diversidade de capas (sem repetição adjacente) e a trava
   unidade × moeda das séries de preço.
@@ -157,13 +158,21 @@ Comportamento:
 - O painel **Filtros** combina categoria, modalidade (leilão, venda direta, genética), faixa
   de preço (≈BRL) e ordenação (recentes, menor/maior valor, views, engajamento). A praça/raio
   continua no seletor de localização.
-- O feed intercala lotes, **anúncio nativo** (Publicidade/Patrocinado a cada 4 lotes), bloco de
-  **Notícias do gado** e uma faixa de **Genética em destaque**. Sem lote no ar, o bloco de
-  notícias e o anúncio da casa continuam aparecendo.
-- `/noticias` lista todos os itens com filtro por **país (BR + PY / Brasil / Paraguai)** e por
-  tema (Mercado, Genética, Sanidade, Leilões, Praças, Clima, Manejo, Leite, Tecnologia),
-  selo do portal, data/hora (fuso de Brasília), resumo denso, crédito **“Redação Arroboi”** e
-  link discreto **“Ver original”** (`target="_blank"` + `rel="noopener noreferrer"`).
+- O feed intercala lotes, **espaço de publicidade nativo** (a cada 4 lotes), bloco de **Notícias
+  do gado**, o painel de **Cotações da pecuária** (`PriceBoard`, com séries, média, faixa e
+  amostra por praça) e uma faixa de **Genética em destaque**. Sem lote no ar, o bloco de notícias
+  e o espaço "Anuncie aqui" continuam aparecendo.
+- **Cotações / Gráfico:** além do feed, o **Mais** tem a aba `?aba=cotacoes` (seletor
+  Menu · Cotações / Gráfico) com o `PriceBoard` completo e a lista **“Todas as séries de preço”**
+  (`PriceSeriesList`, um cartão por país · estado · categoria · moeda, com último mês, média do
+  período, variação, amostra e sparkline). O atalho "Cotações e gráfico" no menu leva direto
+  para a aba, e a aba tem "Ver no feed" apontando para `/#cotacoes`.
+- `/noticias` abre com a barra **“Portais acompanhados”** no topo (pills por portal com selo
+  BR/PY, filtro por portal via `?portal=<id>` e link externo `target="_blank"` +
+  `rel="noopener noreferrer"` para cada portal), seguida dos filtros de país e tema. Cada card
+  mostra país, portal, tema, título, resumo denso, crédito **“Redação Arroboi”** e o link
+  discreto **“Ver original”**. O bloco de notícias do feed repete a barra de portais no topo
+  (atalho para `/noticias?portal=<id>`).
 - **Leitura ao vivo:** `functions/api/news.js` (Cloudflare Pages Function) lê a listagem de
   notícias da ABCZ e os feeds RSS de Canal Rural, ABIEC, Compre Rural, Portal do Agronegócio e
   **Valor Agro (PY)**, com timeout por portal, cache de 10 min no edge, filtro por palavra-chave
@@ -177,13 +186,16 @@ Comportamento:
 ### Destaque, patrocínio e contato
 
 - `src/data/sponsors.ts` guarda os **espaços de casa** (`feed_inline`, `lot_detail_banner`,
-  `auction_header`, `commercial_card`) e o estoque de **publicidade nativa simulada**
-  (`SIMULATED_ADS`, `PROFILE_SPONSOR_ADS`), com `data-ad-simulated` / `data-sponsor-slot` para QA.
-  Não há preço, plano nem tabela comercial — o CTA leva a `/comercial?intent=patrocinio`.
-- O feed injeta uma peça **nativa** a cada **4 lotes** (posições 5, 9, 13...), sempre rotulada
-  **Publicidade** / **Patrocinado** e com opção de **ocultar anúncios nesta sessão**
-  (`useSponsorVisibility`). O perfil / **Mais** abre com um banner de patrocinador rotativo no
-  lugar do antigo diagnóstico do feed (mesma pele do `card`, `data-ad-surface="profile"`).
+  `auction_header`, `commercial_card`) e o estoque de **espaços de publicidade** neutros
+  (`AD_SLOTS`, `PROFILE_AD_SLOTS`) — sem marca fictícia: cada peça é identificada só pela
+  categoria real do app (**Leiloeiras**, **Fazendas**, **Compra de gado**, **Venda de gado**,
+  **Transporte**) com o rótulo **“Anuncie aqui”** e o kicker **“Espaço para anúncio”**.
+  `data-ad-slot`, `data-ad-category` e `data-sponsor-slot` servem de gancho para QA. Não há preço,
+  plano nem tabela comercial — o CTA leva a `/comercial?intent=patrocinio`.
+- O feed injeta um espaço **nativo** a cada **4 lotes** (posições 5, 9, 13...), sempre rotulado
+  **Publicidade** + **Espaço para anúncio**, com opção de **ocultar anúncios nesta sessão**
+  (`useSponsorVisibility`). O perfil / **Mais** abre com um banner de espaço publicitário
+  rotativo no lugar do antigo diagnóstico do feed (`data-ad-surface="profile"`).
 - **Contato oficial:** WhatsApp `5567998303131` → `(67) 99830-3131`, e
   `arroboi.brasil@gmail.com` (mailto com assunto `Destaque / Patrocínio - Arroboi`).
   A mensagem sai contextual: anúncio (título/ID), praça, nome/fazenda e segmento.
@@ -368,7 +380,9 @@ arroboi/
 | Ciclo de vida de anúncio/leilão (vencido, encerrado, histórico) | `lib/lotStatus.ts`, `/leiloes` |
 | Views deduplicadas por sessão/dia | `increment_lot_view` (RPC) |
 | Destaque/patrocínio por WhatsApp e e-mail | `lib/commercial.ts`, `pages/Commercial.tsx` |
-| Notícias do gado (ABCZ + portais): curadoria + `/api/news` ao vivo | `data/news.ts`, `data/newsSources.ts`, `lib/newsFeed.ts`, `functions/api/news.js`, `components/NewsCard.tsx` |
+| Publicidade nativa neutra (feed + perfil) | `data/sponsors.ts` (`AD_SLOTS`), `components/FeedAdCard.tsx` |
+| Cotações no feed e na aba do Mais (`?aba=cotacoes`) | `components/PriceBoard.tsx`, `components/PriceSeriesList.tsx`, `pages/More.tsx` |
+| Notícias do gado (BR + PY): portais no topo, curadoria + `/api/news` ao vivo | `data/news.ts`, `data/newsSources.ts`, `lib/newsFeed.ts`, `functions/api/news.js`, `components/NewsCard.tsx`, `components/NewsStrip.tsx`, `pages/News.tsx` |
 | Ingestão agendada | `ingestion/`, `.github/workflows/ingest-br-py.yml` |
 
 ## Scripts úteis

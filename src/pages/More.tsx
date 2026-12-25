@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { LocationSheet } from '../components/LocationSheet';
 import { InstallSheet } from '../components/InstallSheet';
@@ -7,6 +7,9 @@ import { LegalNotice } from '../components/LegalNotice';
 import { ProfileSummaryCard } from '../components/ProfileSummaryCard';
 import { BrandMark } from '../components/Brand';
 import { ProfileSponsorBanner } from '../components/FeedAdCard';
+import { PriceBoard } from '../components/PriceBoard';
+import { PriceSeriesList } from '../components/PriceSeriesList';
+import { SegmentedTabs } from '../components/SegmentedTabs';
 import { useAppState } from '../hooks/useAppState';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { setTheme, trackLead } from '../lib/actions';
@@ -25,16 +28,33 @@ import {
   MoonIcon,
   SunIcon,
   TagIcon,
+  TrendingIcon,
   TruckIcon,
   UserIcon,
 } from '../components/Icons';
 
+type MoreTab = 'menu' | 'cotacoes';
+
+const TABS: { key: MoreTab; label: string }[] = [
+  { key: 'menu', label: 'Menu' },
+  { key: 'cotacoes', label: 'Cotações / Gráfico' },
+];
+
 export default function More() {
   const state = useAppState();
+  const [params, setParams] = useSearchParams();
+  const tab: MoreTab = params.get('aba') === 'cotacoes' ? 'cotacoes' : 'menu';
   const [locationOpen, setLocationOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const { canInstall, installed } = useInstallPrompt();
   const supportUrl = supportWhatsAppUrl();
+
+  const selectTab = (next: MoreTab) => {
+    const query = new URLSearchParams(params);
+    if (next === 'menu') query.delete('aba');
+    else query.set('aba', next);
+    setParams(query, { replace: true });
+  };
 
   const saved = state.lots.filter((lot) => state.liked[lot.id]);
   const unread = state.conversations.reduce((sum, conversation) => sum + conversation.unread, 0);
@@ -80,7 +100,12 @@ export default function More() {
     {
       title: 'Mercado',
       items: [
-        { to: '/#cotacoes', label: 'Cotações e histórico', hint: 'BR e PY • 3M/6M/12M', Icon: TruckIcon },
+        {
+          to: '/mais?aba=cotacoes',
+          label: 'Cotações e gráfico',
+          hint: 'BR e PY • 3M/6M/12M',
+          Icon: TrendingIcon,
+        },
         { to: '/noticias', label: 'Notícias do Agro', hint: 'mercado e genética', Icon: InfoIcon },
         { to: '/leiloes', label: 'Agenda de leilões', hint: 'ao vivo e próximos', Icon: TagIcon },
         { to: '/comercial', label: 'Destaque e patrocínio', hint: 'contato direto, sem plano', Icon: TagIcon },
@@ -93,28 +118,74 @@ export default function More() {
       <Header onOpenLocation={() => setLocationOpen(true)} />
 
       <main className="scroll-area px-4">
-        <ProfileSummaryCard />
+        <div className="mt-3">
+          <SegmentedTabs label="Seções do Mais" value={tab} options={TABS} onChange={selectTab} />
+        </div>
 
-        {/* Espaço de patrocínio no lugar do antigo diagnóstico do feed. */}
-        <ProfileSponsorBanner />
-
-        {sections.map((section) => (
-          <section key={section.title} className="mt-3" aria-label={section.title}>
-            <p className="px-1 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-faint">
-              {section.title}
-            </p>
-            <div className="card divide-y divide-line overflow-hidden">
-              {section.items.map(({ to, label, hint, Icon }) => (
-                <Link key={to} to={to} className="flex items-center gap-2.5 px-3 py-2.5">
-                  <Icon size={16} className="shrink-0 text-muted" />
-                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{label}</span>
-                  <span className="max-w-[44%] truncate text-[9.5px] text-faint">{hint}</span>
-                  <ChevronRightIcon size={13} className="shrink-0 text-faint" />
-                </Link>
-              ))}
+        {tab === 'cotacoes' ? (
+          <section aria-label="Cotações e gráfico">
+            <div className="mt-3 flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <h1 className="text-[16px] font-bold tracking-tight">Cotações / Gráfico</h1>
+                <p className="mt-0.5 text-[10px] leading-relaxed text-muted">
+                  {locationSummary(state.location)} • arroba, bezerro, matrizes, leite e genética •
+                  médias mensais dos anúncios
+                </p>
+              </div>
+              <Link
+                to="/#cotacoes"
+                className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[9.5px] font-semibold text-ink"
+              >
+                Ver no feed
+              </Link>
             </div>
+
+            <PriceBoard
+              heading="Cotações da pecuária"
+              history={state.priceHistory}
+              location={state.location}
+              source={state.priceSource}
+            />
+
+            <PriceSeriesList
+              history={state.priceHistory}
+              location={state.location}
+              source={state.priceSource}
+            />
+
+            <p className="mt-3 pb-3 text-center text-[9px] leading-relaxed text-faint">
+              Média mensal dos anúncios do Arroboi por país, estado e categoria. Não é cotação
+              oficial, bolsa ou preço em tempo real.
+            </p>
           </section>
-        ))}
+        ) : (
+          <>
+            <ProfileSummaryCard />
+
+            {/* Espaço de publicidade no lugar do antigo diagnóstico do feed. */}
+            <ProfileSponsorBanner />
+
+            {sections.map((section) => (
+              <section key={section.title} className="mt-3" aria-label={section.title}>
+                <p className="px-1 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-faint">
+                  {section.title}
+                </p>
+                <div className="card divide-y divide-line overflow-hidden">
+                  {section.items.map(({ to, label, hint, Icon }) => (
+                    <Link key={to} to={to} className="flex items-center gap-2.5 px-3 py-2.5">
+                      <Icon size={16} className="shrink-0 text-muted" />
+                      <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                        {label}
+                      </span>
+                      <span className="max-w-[44%] truncate text-[9.5px] text-faint">{hint}</span>
+                      <ChevronRightIcon size={13} className="shrink-0 text-faint" />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </>
+        )}
 
         <p className="mt-3 px-1 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-faint">
           Preferências e conta

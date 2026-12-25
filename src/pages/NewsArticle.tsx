@@ -50,43 +50,54 @@ export default function NewsArticle() {
       <ArticleTopBar onBack={() => navigate(-1)} />
       <main className="scroll-area px-4">
         <article className="mt-3 pb-3">
-          <div className="flex flex-wrap items-center gap-1.5 text-[9px] text-faint">
-            <CountryTag item={item} />
-            <span className="rounded-full border border-line-strong px-2 py-0.5 text-[8.5px] font-semibold uppercase tracking-wide text-ink">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CountryTag item={item} size="md" />
+            <span className="rounded-full border border-line-strong bg-surface-2 px-2 py-[3px] text-[9px] font-bold uppercase leading-none tracking-[0.08em] text-ink">
               {badge}
             </span>
-            <span className="rounded border border-line px-1.5 py-0.5 uppercase tracking-wide">
+            <span className="rounded-full border border-line px-2 py-[3px] text-[9px] font-semibold uppercase leading-none tracking-[0.08em] text-muted">
               {NEWS_THEME_LABEL[item.theme]}
             </span>
             {item.live ? (
-              <span className="rounded-full bg-invert px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-ink-invert">
+              <span className="rounded-full bg-invert px-2 py-[3px] text-[8.5px] font-bold uppercase leading-none tracking-[0.08em] text-ink-invert">
                 ao vivo
               </span>
             ) : null}
-            <span>•</span>
-            <span>{formatDateTime(item.published_at, 'BR')}</span>
-            <span>•</span>
-            <span>{timeAgo(item.published_at, now)}</span>
           </div>
 
-          <h1 className="mt-2 text-[20px] font-bold leading-tight tracking-tight">{item.title}</h1>
+          <h1 className="mt-2.5 text-[22px] font-bold leading-[1.2] tracking-tight text-ink">
+            {item.title}
+          </h1>
 
-          <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
-            Por {credit}
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line pb-2.5">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink">
+              Por {credit}
+            </span>
+            <span className="text-[9.5px] text-muted">•</span>
+            <span className="text-[9.5px] font-medium text-muted">
+              {formatDateTime(item.published_at, 'BR')}
+            </span>
+            <span className="text-[9.5px] text-muted">•</span>
+            <span className="text-[9.5px] font-medium text-muted">
+              {timeAgo(item.published_at, now)}
+            </span>
+          </div>
+
+          <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-ink/90">
+            {item.summary}
           </p>
-          <p className="mt-2 text-[12px] leading-relaxed text-ink/90">{item.summary}</p>
 
           {item.body?.length ? (
             <div className="mt-3 space-y-3">
               {item.body.map((paragraph) => (
-                <p key={paragraph} className="text-[12px] leading-relaxed text-ink/90">
+                <p key={paragraph} className="text-[12.5px] leading-relaxed text-ink/85">
                   {paragraph}
                 </p>
               ))}
             </div>
           ) : null}
 
-          <p className="mt-3 text-[9.5px] text-faint">
+          <p className="mt-3 text-[9.5px] font-medium text-muted">
             {credit} • {formatDateTime(item.published_at, 'BR')}
             {item.body?.length ? ` • ${item.reading_minutes} min de leitura` : ''}
           </p>
@@ -96,14 +107,14 @@ export default function NewsArticle() {
               href={item.source_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-secondary mt-4 flex w-full items-center justify-center gap-1.5 text-[11px]"
+              className="btn-secondary mt-3 flex w-full items-center justify-center gap-1.5 text-[11.5px] font-semibold"
             >
               Ler a matéria original no {badge}
               <ExternalIcon size={12} />
             </a>
           ) : null}
 
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-surface-2 p-2.5 text-[9.5px] leading-relaxed text-muted">
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-surface-2 p-2.5 text-[9.5px] leading-relaxed text-ink/80">
             <InfoIcon size={12} className="mt-0.5 shrink-0" />
             <span>
               Resumo escrito pela {credit} com base na matéria publicada pelo portal. Confirme
@@ -136,8 +147,10 @@ function ArticleTopBar({ onBack }: { onBack: () => void }) {
         <ChevronLeftIcon size={16} />
       </button>
       <div className="min-w-0 flex-1">
-        <p className="text-[12.5px] font-semibold">Notícias do gado</p>
-        <p className="text-[9px] text-muted">Resumo com link para a fonte</p>
+        <p className="text-[13px] font-bold leading-tight">Notícias do gado</p>
+        <p className="mt-0.5 text-[9px] font-medium text-muted">
+          {NEWS_CREDIT} • link para a fonte original
+        </p>
       </div>
       <Link to="/noticias" aria-label="Ver todas as notícias" className="rounded-full border border-line p-1.5">
         <ChevronRightIcon size={16} />

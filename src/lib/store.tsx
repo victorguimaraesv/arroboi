@@ -180,12 +180,24 @@ export interface Persisted {
 const uid = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
+/**
+ * Feed final = anúncios deste aparelho + lotes do Postgres. Quando o banco não
+ * devolve lote nenhum (tabela vazia, RLS ou fora do ar), entra o catálogo de
+ * partida (`SEED_LOTS`) para o feed nunca abrir vazio. Com lote real na resposta,
+ * os reais vêm na frente e o catálogo não é usado.
+ */
+function resolveFeedLots(userLots: Lot[], remoteLots: Lot[]): Lot[] {
+  if (remoteLots.length > 0) return [...userLots, ...remoteLots];
+  return [...userLots, ...SEED_LOTS];
+}
+
 function baseState(): AppState {
   return {
-    // No build de produção o feed começa vazio e é preenchido pelo hydrate; no
-    // servidor de desenvolvimento (sem Supabase) entra o catálogo local do seed
-    // para dar o que ver na tela. Nunca há fallback de catálogo em produção.
-    lots: import.meta.env.DEV ? SEED_LOTS : [],
+    // O feed já nasce com o catálogo local (BR + PY) e o hydrate troca pelos
+    // lotes reais do Supabase quando existem. Sem isso a tela abria vazia
+    // enquanto a consulta acontecia — e continuava vazia quando a tabela
+    // `lots` estava sem linhas.
+    lots: SEED_LOTS,
     posts: SEED_POSTS,
     profiles: SEED_PROFILES,
     me: ME_PROFILE,
@@ -612,8 +624,9 @@ class ArroboiStore {
       }
 
       // -------------------------------------------- estado do feed
-      // `public.lots` vazia (consulta OK, 0 linhas) = feed realmente vazio: a UI
-      // mostra o estado vazio e o convite para publicar. Sem catálogo de exemplo.
+      // `public.lots` com linhas: Postgres manda. Tabela vazia (ou consulta
+      // negada): entra o catálogo local (`SEED_LOTS`) para o feed não abrir
+      // vazio — os lotes reais, quando existem, sempre vêm primeiro.
       const priceSource: PriceHistorySource =
         priceRes.error || (priceRes.data?.length ?? 0) === 0 ? 'referencia' : 'remoto';
       if (lotsRes.error) {
@@ -624,8 +637,9 @@ class ArroboiStore {
 
       this.setState(
         {
-          // Dado real: Postgres + anúncios publicados neste aparelho.
-          lots: [...localUserLots, ...remoteLots],
+          // Dado real: Postgres + anúncios publicados neste aparelho; sem lote
+          // no banco, catálogo local de partida.
+          lots: resolveFeedLots(localUserLots, remoteLots),
           profiles,
           me,
           liked,
@@ -664,13 +678,16 @@ class ArroboiStore {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`[arroboi][feed] falha ao consultar o Supabase: ${message}`, error);
-      // Sem resposta do banco, ficam só os anúncios publicados neste aparelho.
+      // Sem resposta do banco: anúncios deste aparelho + catálogo local.
       this.setState(
         {
           hydrated: true,
           remote: false,
           authUserId: null,
-          lots: this.state.lots.filter((lot) => lot.origin === 'usuario'),
+          lots: resolveFeedLots(
+            this.state.lots.filter((lot) => lot.origin === 'usuario'),
+            [],
+          ),
         },
         false,
       );
@@ -779,7 +796,8 @@ class ArroboiStore {
     );
     this.setState(
       {
-        lots: [...localUserLots, ...remoteLots],
+        // Realtime: lotes reais primeiro; sem lote no banco, mantém o catálogo.
+        lots: resolveFeedLots(localUserLots, remoteLots),
       },
       false,
     );

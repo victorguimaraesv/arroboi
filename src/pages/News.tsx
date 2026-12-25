@@ -4,7 +4,7 @@ import type { CountryCode, NewsTheme } from '../types';
 import { Header } from '../components/Header';
 import { LocationSheet } from '../components/LocationSheet';
 import { NewsCard } from '../components/NewsCard';
-import { NEWS_CREDIT, NEWS_SOURCES, NEWS_THEME_LABEL } from '../data/newsSources';
+import { NEWS_CREDIT, NEWS_SOURCES, NEWS_SOURCE_BY_ID, NEWS_THEME_LABEL } from '../data/newsSources';
 import { formatDateTime } from '../lib/format';
 import { ExternalIcon, InfoIcon, RefreshIcon } from '../components/Icons';
 import { useNow } from '../hooks/useNow';
@@ -28,40 +28,56 @@ export default function News() {
   const [params, setParams] = useSearchParams();
   const initialTheme = params.get('tema') as NewsTheme | null;
   const initialCountry = params.get('pais');
+  const initialPortal = params.get('portal');
   const [theme, setTheme] = useState<NewsTheme | 'all'>(
     initialTheme && initialTheme in NEWS_THEME_LABEL ? initialTheme : 'all',
   );
   const [country, setCountry] = useState<CountryCode | 'ALL'>(
     initialCountry === 'BR' || initialCountry === 'PY' ? initialCountry : 'ALL',
   );
+  const [portal, setPortal] = useState<string>(
+    initialPortal && NEWS_SOURCE_BY_ID[initialPortal] ? initialPortal : 'all',
+  );
   const [locationOpen, setLocationOpen] = useState(false);
   const now = useNow();
   const { items, status, checked_at, failures, error, refresh } = useNewsFeed();
 
+  const syncParam = (key: string, value: string | null) => {
+    const query = new URLSearchParams(params);
+    if (!value || value === 'all') query.delete(key);
+    else query.set(key, value);
+    setParams(query, { replace: true });
+  };
+
   const selectTheme = (next: NewsTheme | 'all') => {
     setTheme(next);
-    const query = new URLSearchParams(params);
-    if (next === 'all') query.delete('tema');
-    else query.set('tema', next);
-    setParams(query, { replace: true });
+    syncParam('tema', next);
   };
 
   const selectCountry = (next: CountryCode | 'ALL') => {
     setCountry(next);
-    const query = new URLSearchParams(params);
-    if (next === 'ALL') query.delete('pais');
-    else query.set('pais', next);
-    setParams(query, { replace: true });
+    syncParam('pais', next === 'ALL' ? null : next);
   };
+
+  const selectPortal = (next: string) => {
+    const value = portal === next ? 'all' : next;
+    setPortal(value);
+    syncParam('portal', value);
+  };
+
+  const activePortal = portal === 'all' ? null : NEWS_SOURCE_BY_ID[portal] ?? null;
 
   const filtered = useMemo(
     () =>
       items.filter(
         (item) =>
           (theme === 'all' || item.theme === theme) &&
-          (country === 'ALL' || item.country_code === country),
+          (country === 'ALL' || item.country_code === country) &&
+          (!activePortal ||
+            item.source_id === activePortal.id ||
+            item.source_badge === activePortal.badge),
       ),
-    [items, theme, country],
+    [items, theme, country, activePortal],
   );
 
   return (
@@ -70,13 +86,93 @@ export default function News() {
 
       <main className="scroll-area px-4">
         <div className="mt-3">
-          <h1 className="text-[18px] font-bold tracking-tight">Notícias do gado</h1>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">
-            Resumos da pecuária do Brasil e do Paraguai, assinados pela {NEWS_CREDIT}: preço da
-            arroba, exportações, frigoríficos, genética, pastagem, confinamento e sanidade — com
-            selo do país, data de publicação e link discreto para a matéria original.
+          <h1 className="text-[20px] font-bold leading-tight tracking-tight">Notícias do gado</h1>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-ink/80">
+            Pecuária do Brasil e do Paraguai, assinada pela {NEWS_CREDIT}: preço da arroba,
+            exportações, frigoríficos, genética, pastagem, confinamento e sanidade.
           </p>
         </div>
+
+        {/* Portais acompanhados no TOPO: filtro rápido por portal + link para o
+            portal original em nova aba. */}
+        <section
+          className="card mt-3 p-3 shadow-card"
+          aria-label="Portais acompanhados"
+          id="portais"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[12.5px] font-bold leading-tight">Portais acompanhados</p>
+              <p className="mt-0.5 text-[9.5px] leading-relaxed text-muted">
+                Brasil e Paraguai • toque para filtrar as notícias por portal
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full border border-line-strong px-2 py-[2px] text-[8.5px] font-bold uppercase tracking-[0.12em] text-ink">
+              {NEWS_SOURCES.length} portais
+            </span>
+          </div>
+
+          <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar">
+            <button
+              type="button"
+              onClick={() => {
+                setPortal('all');
+                syncParam('portal', null);
+              }}
+              aria-pressed={portal === 'all'}
+              className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold leading-none ${
+                portal === 'all'
+                  ? 'border-transparent bg-invert text-ink-invert'
+                  : 'border-line-strong bg-surface-2 text-ink'
+              }`}
+            >
+              Todos
+            </button>
+            {NEWS_SOURCES.map((source) => {
+              const selected = portal === source.id;
+              return (
+                <span key={source.id} className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => selectPortal(source.id)}
+                    aria-pressed={selected}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold leading-none ${
+                      selected
+                        ? 'border-transparent bg-invert text-ink-invert'
+                        : 'border-line-strong bg-surface-2 text-ink'
+                    }`}
+                  >
+                    <span
+                      className={`text-[8px] font-bold ${
+                        selected ? 'text-ink-invert/70' : 'text-muted'
+                      }`}
+                    >
+                      {source.country}
+                    </span>
+                    {source.badge}
+                  </button>
+                  <a
+                    href={source.site_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Abrir ${source.badge} em nova aba`}
+                    title={`Abrir ${source.badge} em nova aba`}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-line-strong text-ink active:scale-95"
+                  >
+                    <ExternalIcon size={10} />
+                  </a>
+                </span>
+              );
+            })}
+          </div>
+
+          {activePortal ? (
+            <p className="mt-1 text-[9px] leading-relaxed text-muted">
+              Filtrando por <span className="font-semibold text-ink">{activePortal.badge}</span> •{' '}
+              {activePortal.name}
+            </p>
+          ) : null}
+        </section>
 
         <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {COUNTRIES.map((option) => (
@@ -106,7 +202,7 @@ export default function News() {
           ))}
         </div>
 
-        <div className="mt-2 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[9.5px] leading-relaxed text-muted">
+        <div className="mt-2 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[9.5px] leading-relaxed text-ink/80">
           <InfoIcon size={12} className="mt-0.5 shrink-0" />
           <span>
             {status === 'live' && checked_at
@@ -132,7 +228,27 @@ export default function News() {
           </button>
         ) : null}
 
-        <ul className="mt-3 space-y-2 pb-3">
+        <div className="mt-3 flex items-center justify-between gap-2 px-0.5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+            {filtered.length} {filtered.length === 1 ? 'matéria' : 'matérias'}
+          </p>
+          {activePortal || theme !== 'all' || country !== 'ALL' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPortal('all');
+                setTheme('all');
+                setCountry('ALL');
+                setParams(new URLSearchParams(), { replace: true });
+              }}
+              className="text-[9.5px] font-semibold text-ink underline underline-offset-2"
+            >
+              Limpar filtros
+            </button>
+          ) : null}
+        </div>
+
+        <ul className="mt-1.5 space-y-2.5 pb-3">
           {filtered.map((item) => (
             <li key={item.id}>
               <NewsCard item={item} now={now} />
@@ -141,47 +257,24 @@ export default function News() {
         </ul>
 
         {filtered.length === 0 && status !== 'loading' ? (
-          <p className="rounded-xl border border-dashed border-line p-4 text-center text-[10.5px] text-muted">
+          <p className="rounded-xl border border-dashed border-line-strong p-4 text-center text-[10.5px] text-ink/80">
             Nenhuma notícia nesta combinação agora.{' '}
             <button
               type="button"
               onClick={() => {
-                selectTheme('all');
-                selectCountry('ALL');
+                setPortal('all');
+                setTheme('all');
+                setCountry('ALL');
+                setParams(new URLSearchParams(), { replace: true });
               }}
-              className="underline underline-offset-2"
+              className="font-semibold text-ink underline underline-offset-2"
             >
               Ver todas
             </button>
           </p>
         ) : null}
 
-        <section className="card mt-3 p-3" aria-label="Portais acompanhados">
-          <p className="text-[12px] font-semibold">Portais acompanhados — Brasil e Paraguai</p>
-          <p className="mt-0.5 text-[9.5px] leading-relaxed text-muted">
-            A leitura ao vivo consulta os feeds públicos e as listagens dos portais dos dois países.
-            Se um portal limitar o acesso, o feed avisa e mantém a curadoria com link para a fonte.
-          </p>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {NEWS_SOURCES.map((source) => (
-              <li key={source.id}>
-                <a
-                  href={source.site_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full border border-line-strong px-2.5 py-1 text-[10px] font-semibold text-ink"
-                  aria-label={`Abrir ${source.badge} em nova aba`}
-                >
-                  <span className="text-[8px] font-bold text-faint">{source.country}</span>
-                  {source.badge}
-                  <ExternalIcon size={10} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <p className="mt-3 pb-3 text-center text-[9.5px] leading-relaxed text-faint">
+        <p className="mt-3 pb-3 text-center text-[9px] leading-relaxed text-muted">
           Resumos assinados pela {NEWS_CREDIT}, com link opcional para a matéria original. Não é
           recomendação de compra, venda ou investimento.
         </p>
