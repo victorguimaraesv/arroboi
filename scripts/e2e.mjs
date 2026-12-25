@@ -46,7 +46,7 @@ check(
   await page.evaluate(() => document.documentElement.dataset.theme),
 );
 
-check('aviso do vendedor aparece no feed', body.includes('Comunicado'));
+check('bloco de notícias no feed', body.includes('Notícias do gado'));
 check('leilão encerrado fora do feed', !body.includes('Leilão encerrado'));
 check('anúncio vencido fora do feed', !body.includes('Anúncio vencido'));
 
@@ -102,12 +102,12 @@ check(
   !/fazenda demo|conta demo|demonstra|5567999990000|99999-0000/i.test(profile),
 );
 
-await page.getByLabel('WhatsApp (não exibido)').fill('1234');
+await page.getByLabel('WhatsApp (não exibido na tela)').fill('1234');
 await page.getByRole('button', { name: 'Vincular' }).click();
 await sleep(500);
 check('validação de WhatsApp inválido', /inválido/i.test(await page.locator('body').innerText()));
 
-await page.getByLabel('WhatsApp (não exibido)').fill('(67) 99830-3131');
+await page.getByLabel('WhatsApp (não exibido na tela)').fill('(67) 99830-3131');
 await page.getByRole('button', { name: 'Vincular' }).click();
 await sleep(700);
 const afterWhats = await page.locator('body').innerText();

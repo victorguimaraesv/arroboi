@@ -8,7 +8,6 @@ import type {
   GroupMember,
   GroupReply,
   GroupTopic,
-  IngestionRun,
   LeadEvent,
   LocationFilter,
   Lot,
@@ -102,79 +101,14 @@ export interface NewPostInput {
   pinned?: boolean;
 }
 
-/** Resultado de uma consulta de hidratação (o que veio e/ou qual foi o erro). */
-export interface QueryStatus {
-  ok: boolean;
-  rows: number;
-  /** Mensagem crua do PostgREST (ex.: `permission denied for table lots`). */
-  error: string | null;
-}
-
-/**
- * Diagnóstico da última hidratação: responde "por que o feed tem (ou não) lotes
- * reais". Vai para o console e para o painel em "Mais" — a causa exata
- * (RLS/GRANT, tabela vazia, rede, variável de ambiente ausente) fica visível
- * em vez de virar um feed silenciosamente vazio.
- */
-export interface FeedDiagnostics {
-  at: string;
-  /** VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY presentes no build. */
-  configured: boolean;
-  /** Como o app se identificou no Postgres. */
-  auth: 'sessao' | 'anonima' | 'nenhuma';
-  lots: QueryStatus;
-  profiles: QueryStatus;
-  comments: QueryStatus;
-  prices: QueryStatus;
-  banners: QueryStatus;
-  runs: QueryStatus;
-  /**
-   * `remoto` = feed veio do Postgres; `demo` = `public.lots` vazia (consulta OK,
-   * 0 linhas) e o feed caiu no catálogo local de demonstração (selo `demo`);
-   * `local` = sem Supabase (offline) ou hidratação falhou.
-   */
-  feedSource: 'remoto' | 'local' | 'demo';
-  /** true enquanto o feed exibe o catálogo local de demonstração (SEED_LOTS). */
-  demoCatalog: boolean;
-  /** Origem do histórico de preços exibido nos gráficos. */
-  priceSource: PriceHistorySource;
-  /** Resumo legível da causa. Vazio quando está tudo certo e há lotes. */
-  message: string;
-}
-
 /**
  * De onde vem a série de preços dos gráficos:
  *  - `remoto`: linhas reais de `public.price_history` (Supabase);
- *  - `referencia`: série de demonstração/referência embutida no app
+ *  - `referencia`: série de referência/estimativa embutida no app
  *    (`SEED_PRICE_HISTORY`) — usada só enquanto a tabela está vazia.
  * A UI precisa rotular os dois casos de forma diferente.
  */
 export type PriceHistorySource = 'remoto' | 'referencia';
-
-const okStatus = (rows: number): QueryStatus => ({ ok: true, rows, error: null });
-const emptyStatus = (error: string | null = null): QueryStatus => ({
-  ok: false,
-  rows: 0,
-  error,
-});
-
-export function emptyDiagnostics(): FeedDiagnostics {
-  return {
-    at: new Date().toISOString(),
-    configured: isSupabaseConfigured,
-    auth: 'nenhuma',
-    lots: emptyStatus(),
-    profiles: emptyStatus(),
-    comments: emptyStatus(),
-    prices: emptyStatus(),
-    banners: emptyStatus(),
-    runs: emptyStatus(),
-    feedSource: 'local',
-    demoCatalog: false,
-    priceSource: 'referencia',
-    message: '',
-  };
-}
 
 export interface AppState {
   lots: Lot[];
@@ -206,13 +140,10 @@ export interface AppState {
   notificationsReadIds: string[];
   /** IDs removidos no "Limpar" (não voltam nem com re-seed/merge remoto). */
   notificationsDismissedIds: string[];
-  ingestionRuns: IngestionRun[];
   leads: LeadEvent[];
   location: LocationFilter;
   theme: ThemeMode;
   aiTurns: AiTurn[];
-  /** Diagnóstico da hidratação (por que o feed tem ou não lotes reais). */
-  diagnostics: FeedDiagnostics;
   remote: boolean;
   hydrated: boolean;
   sessionId: string;
@@ -251,11 +182,10 @@ const uid = (prefix: string) =>
 
 function baseState(): AppState {
   return {
-    // Com Supabase configurado o feed começa vazio e é preenchido pelo hydrate.
-    // Se `public.lots` estiver vazia (consulta OK, 0 linhas), o hydrate ativa o
-    // catálogo de demonstração com selo `demo` + aviso explícito (nunca se passa
-    // por anúncio real). Sem Supabase (offline) ele já é o catálogo do app.
-    lots: isSupabaseConfigured ? [] : SEED_LOTS,
+    // No build de produção o feed começa vazio e é preenchido pelo hydrate; no
+    // servidor de desenvolvimento (sem Supabase) entra o catálogo local do seed
+    // para dar o que ver na tela. Nunca há fallback de catálogo em produção.
+    lots: import.meta.env.DEV ? SEED_LOTS : [],
     posts: SEED_POSTS,
     profiles: SEED_PROFILES,
     me: ME_PROFILE,
@@ -280,12 +210,10 @@ function baseState(): AppState {
     notificationsClearedAt: null,
     notificationsReadIds: [],
     notificationsDismissedIds: [],
-    ingestionRuns: [],
     leads: [],
     location: DEFAULT_LOCATION,
     theme: 'light',
     aiTurns: [],
-    diagnostics: emptyDiagnostics(),
     remote: isSupabaseConfigured,
     hydrated: false,
     sessionId: uid('sess'),
@@ -344,8 +272,8 @@ class ArroboiStore {
     const base = baseState();
     const userLots = persisted.userLots ?? [];
     const userPosts = persisted.userPosts ?? [];
-    // Quem usou as primeiras versões tem a identidade de demo gravada no
-    // localStorage ("Fazenda Demo", "conta demo") — limpa já na abertura.
+    // Quem usou as primeiras versões tem uma identidade antiga gravada no
+    // localStorage ("Fazenda Exemplo", "conta exemplo") — limpa já na abertura.
     const me = sanitizeLegacyProfile(persisted.me ?? base.me);
     const storedProfiles = persisted.profiles ?? base.profiles;
     this.state = {
@@ -463,25 +391,15 @@ class ArroboiStore {
           hydrated: true,
           remote: false,
           authUserId: null,
-          diagnostics: {
-            ...emptyDiagnostics(),
-            feedSource: 'local',
-            demoCatalog: true,
-            message:
-              'Supabase não configurado neste build (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY ausentes): o feed usa o catálogo local de demonstração (selo demo).',
-          },
         },
         false,
       );
       return;
     }
     const client = supabase;
-    const diag = emptyDiagnostics();
-    diag.configured = true;
     try {
       const identity = await authIdentity();
       const authId = identity.uid;
-      diag.auth = identity.kind;
       const [lotsRes, bannersRes, priceRes, profilesRes, commentsRes] = await Promise.all([
         client
           .from('lots')
@@ -494,25 +412,6 @@ class ArroboiStore {
         client.from('profiles').select('*').limit(200),
         client.from('lot_comments').select('*').eq('is_hidden', false).limit(500),
       ]);
-      // Cada consulta entra no diagnóstico: erro de GRANT/RLS (42501) ou tabela
-      // vazia aparecem com a mensagem crua do Postgres, em vez de virar "feed
-      // vazio" sem explicação.
-      diag.lots = lotsRes.error
-        ? emptyStatus(lotsRes.error.message)
-        : okStatus(lotsRes.data?.length ?? 0);
-      diag.banners = bannersRes.error
-        ? emptyStatus(bannersRes.error.message)
-        : okStatus(bannersRes.data?.length ?? 0);
-      diag.prices = priceRes.error
-        ? emptyStatus(priceRes.error.message)
-        : okStatus(priceRes.data?.length ?? 0);
-      diag.profiles = profilesRes.error
-        ? emptyStatus(profilesRes.error.message)
-        : okStatus(profilesRes.data?.length ?? 0);
-      diag.comments = commentsRes.error
-        ? emptyStatus(commentsRes.error.message)
-        : okStatus(commentsRes.data?.length ?? 0);
-
       const remoteLots = ((lotsRes.data as unknown as Lot[] | null) ?? []).map((row) =>
         mapRemoteLot(row as unknown as Record<string, unknown>),
       );
@@ -527,9 +426,10 @@ class ArroboiStore {
         const remoteMe = remoteProfiles.find((profile) => profile.id === authId);
         if (remoteMe) {
           // `professions` ainda não existe no Supabase (só `specialty`): mantém a
-          // escolha local. O registro remoto também passa pela limpeza de demo
-          // (versões antigas gravavam "Fazenda Demo" via upsert) e é mesclado com
-          // o local para um registro vazio não apagar nome/foto/capa na tela.
+          // escolha local. O registro remoto também passa pela limpeza de
+          // identidade antiga (versões antigas gravavam "Fazenda Exemplo" via
+          // upsert) e é mesclado com o local para um registro vazio não apagar
+          // nome/foto/capa na tela.
           const cleanRemote = sanitizeLegacyProfile({
             ...remoteMe,
             professions: remoteMe.professions?.length
@@ -711,46 +611,21 @@ class ArroboiStore {
         /* tabelas ainda não migradas: mantém o estado local */
       }
 
-      // ---------------------------------------------------- diagnóstico
-      const problems: string[] = [];
-      if (diag.lots.error) problems.push(`lotes: ${diag.lots.error}`);
-      if (diag.profiles.error) problems.push(`perfis: ${diag.profiles.error}`);
-      if (diag.comments.error) problems.push(`comentários: ${diag.comments.error}`);
-      if (diag.prices.error) problems.push(`preços: ${diag.prices.error}`);
-      if (diag.banners.error) problems.push(`banners: ${diag.banners.error}`);
-      if (diag.auth === 'nenhuma') {
-        problems.push('sessão: login anônimo indisponível (escrita autenticada bloqueada)');
-      }
-      // `public.lots` vazia (consulta OK, 0 linhas) → catálogo local de demonstração
-      // com selo `demo` e aviso explícito, em vez de feed vazio sem explicação.
-      // Erro de RLS/rede NÃO ativa fallback (fica só com anúncios locais).
-      const liveEmpty = diag.lots.ok && diag.lots.rows === 0;
-      const demoFallback = liveEmpty && localUserLots.length === 0 && !this.demoOptOut;
-      if (liveEmpty) {
-        problems.push(
-          'lotes: consulta OK (0 linhas) — NÃO é RLS/GRANT nem erro de API; public.lots está vazia. ' +
-            'Nenhuma fonte de ingestão está habilitada (ingestion/sources.json: todas com enabled:false e URL placeholder) ' +
-            'ou a ingestão nunca rodou com --write (SUPABASE_SERVICE_ROLE_KEY). Confira com `npm run ingest -- --check`. ' +
-            (demoFallback
-              ? 'Feed em modo demonstração: catálogo local de exemplo com selo demo — não são anúncios reais.'
-              : 'Feed real vazio (catálogo demo ocultado nesta sessão).'),
-        );
-      }
-      diag.priceSource = diag.prices.error || diag.prices.rows === 0 ? 'referencia' : 'remoto';
-      diag.at = new Date().toISOString();
-      diag.demoCatalog = demoFallback;
-      diag.feedSource = demoFallback ? 'demo' : 'remoto';
-      diag.message = problems.join(' • ');
-      if (diag.message) console.warn(`[arroboi][feed] ${diag.message}`, diag);
-      else if (import.meta.env.DEV) {
-        console.info(`[arroboi][feed] ${diag.lots.rows} lote(s) do Supabase`, diag);
+      // -------------------------------------------- estado do feed
+      // `public.lots` vazia (consulta OK, 0 linhas) = feed realmente vazio: a UI
+      // mostra o estado vazio e o convite para publicar. Sem catálogo de exemplo.
+      const priceSource: PriceHistorySource =
+        priceRes.error || (priceRes.data?.length ?? 0) === 0 ? 'referencia' : 'remoto';
+      if (lotsRes.error) {
+        console.warn(`[arroboi][feed] falha ao ler lotes: ${lotsRes.error.message}`);
+      } else if (import.meta.env.DEV) {
+        console.info(`[arroboi][feed] ${lotsRes.data?.length ?? 0} lote(s) do Supabase`);
       }
 
       this.setState(
         {
-          // Dado real (Postgres + anúncios deste aparelho). Com `public.lots`
-          // vazia, entra o catálogo demo — selo `demo` no topo + aviso no feed.
-          lots: demoFallback ? [...SEED_LOTS] : [...localUserLots, ...remoteLots],
+          // Dado real: Postgres + anúncios publicados neste aparelho.
+          lots: [...localUserLots, ...remoteLots],
           profiles,
           me,
           liked,
@@ -777,8 +652,7 @@ class ArroboiStore {
             priceRes.error ? null : (priceRes.data as unknown as PricePoint[] | null),
             this.state.priceHistory,
           ),
-          priceSource: diag.priceSource,
-          diagnostics: diag,
+          priceSource,
           hydrated: true,
           remote: true,
           authUserId: authId,
@@ -789,85 +663,18 @@ class ArroboiStore {
       this.startAuthWatch();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      diag.at = new Date().toISOString();
-      diag.feedSource = 'local';
-      diag.message = `Falha ao consultar o Supabase: ${message}`;
-      console.error(`[arroboi][feed] ${diag.message}`, error);
-      // Sem resposta do banco, nada de catálogo de exemplo se passando por
-      // anúncio real: ficam só os anúncios publicados neste aparelho.
+      console.error(`[arroboi][feed] falha ao consultar o Supabase: ${message}`, error);
+      // Sem resposta do banco, ficam só os anúncios publicados neste aparelho.
       this.setState(
         {
           hydrated: true,
           remote: false,
           authUserId: null,
           lots: this.state.lots.filter((lot) => lot.origin === 'usuario'),
-          diagnostics: diag,
         },
         false,
       );
     }
-  }
-
-  /**
-   * Nova tentativa manual de hidratação (botão do diagnóstico em "Mais").
-   * Sem isto, `hydrate()` era single-flight: uma falha de rede na abertura
-   * deixava o app preso no estado local até recarregar a página.
-   */
-  retryHydrate(): Promise<void> {
-    this.hydratePromise = null;
-    this.profileSynced = false;
-    this.demoOptOut = false;
-    return this.hydrate();
-  }
-
-  /** Opt-out da sessão para o fallback demo (botão "Ver banco ao vivo"). */
-  private demoOptOut = false;
-
-  /**
-   * Alterna explicitamente entre o catálogo de demonstração (quando public.lots
-   * está vazia: consulta OK, 0 linhas) e o feed real vazio. O selo `demo`
-   * acompanha o catálogo enquanto ele está visível; dado real nunca o recebe.
-   */
-  setDemoCatalogVisible(visible: boolean): void {
-    const liveEmpty = this.state.diagnostics.lots.ok && this.state.diagnostics.lots.rows === 0;
-    if (!liveEmpty) return;
-    this.demoOptOut = !visible;
-    const userLots = this.state.lots.filter((lot) => lot.origin === 'usuario');
-    if (visible) {
-      // Nunca duplica id: se um anúncio local usar o id de um lote demo, o local
-      // vence e a cópia seed correspondente fica fora do feed.
-      const userIds = new Set(userLots.map((lot) => lot.id));
-      const demoLots = SEED_LOTS.filter((lot) => !userIds.has(lot.id));
-      this.setState({
-        lots: [...userLots, ...demoLots],
-        diagnostics: { ...this.state.diagnostics, demoCatalog: true, feedSource: 'demo' },
-      });
-    } else {
-      this.setState({
-        lots: userLots,
-        diagnostics: { ...this.state.diagnostics, demoCatalog: false, feedSource: 'remoto' },
-      });
-    }
-  }
-
-  async loadIngestionRuns(): Promise<void> {
-    if (!supabase) return;
-    const { data, error } = await supabase
-      .from('ingestion_runs')
-      .select('*')
-      .order('started_at', { ascending: false })
-      .limit(20);
-    if (error) console.warn(`[arroboi][ingestão] ${error.message}`);
-    this.setState(
-      {
-        ingestionRuns: error ? [] : ((data as unknown as IngestionRun[] | null) ?? []),
-        diagnostics: {
-          ...this.state.diagnostics,
-          runs: error ? emptyStatus(error.message) : okStatus(data?.length ?? 0),
-        },
-      },
-      false,
-    );
   }
 
   private realtimeStarted = false;
@@ -960,16 +767,6 @@ class ArroboiStore {
       .limit(300);
     if (error) {
       console.warn(`[arroboi][feed] realtime: falha ao reler lotes — ${error.message}`);
-      this.setState(
-        {
-          diagnostics: {
-            ...this.state.diagnostics,
-            at: new Date().toISOString(),
-            lots: emptyStatus(error.message),
-          },
-        },
-        false,
-      );
       return;
     }
     if (!data) return;
@@ -980,20 +777,9 @@ class ArroboiStore {
     const localUserLots = this.state.lots.filter(
       (lot) => lot.origin === 'usuario' && !remoteIds.has(lot.id),
     );
-    // Mesma regra do hydrate: banco vazio (0 linhas) mantém o catálogo demo com
-    // selo; quando chegam lotes reais, o feed passa a ser só Postgres + locais.
-    const liveEmpty = remoteLots.length === 0;
-    const demoFallback = liveEmpty && localUserLots.length === 0 && !this.demoOptOut;
     this.setState(
       {
-        lots: demoFallback ? [...SEED_LOTS] : [...localUserLots, ...remoteLots],
-        diagnostics: {
-          ...this.state.diagnostics,
-          at: new Date().toISOString(),
-          lots: okStatus(remoteLots.length),
-          demoCatalog: demoFallback,
-          feedSource: demoFallback ? 'demo' : 'remoto',
-        },
+        lots: [...localUserLots, ...remoteLots],
       },
       false,
     );

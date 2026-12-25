@@ -24,8 +24,11 @@ no feed e o **Assistente Arroboi IA** com ferramentas reais.
 - **Genética:** touros, matrizes e sêmen (doses, doador, sexado/convencional, botijão).
 - **Feed dinâmico:** filtros combináveis (categoria, modalidade, faixa de preço, praça/raio),
   ordenação por recentes/valor/views/engajamento, blocos de genética e notícias.
-- **Notícias do Agro:** mercado, genética, leite, tecnologia, sanidade, leilões, praças e
-  clima, com filtros BR/PY e leitura completa em `/noticias/:slug`.
+- **Notícias do gado (Brasil + Paraguai):** resumos densos da pecuária de BR e PY, com **selo
+  do país (`BR`/`PY`)**, **selo do portal** (ABCZ, Portal DBO, Globo Rural, Canal Rural, ABIEC,
+  Compre Rural, IAGRO, Valor Agro, ABC Color Rural, La Nación PY, ARP e SENACSA), data/hora,
+  crédito **“Redação Arroboi”**, link discreto para a matéria original em nova aba e leitura
+  **ao vivo** via `/api/news` (Cloudflare Pages Function).
 - **Leilão ao vivo:** transmissão oficial quando configurada; sem URL válida, o app mostra
   fallback honesto e contato da leiloeira (nunca link `#` ou `example.com`).
 - **WhatsApp direto:** links normalizados para `55…`/`595…`; sem número válido o card usa
@@ -52,9 +55,11 @@ npm run build      # dist/ (Cloudflare Pages)
 npm run typecheck
 ```
 
-Sem `.env`, o app abre com o catálogo local (28 lotes binacionais, incluindo touros,
-matrizes, sêmen e leite, notícias demonstrativas, conversas e histórico) para desenvolvimento
-offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
+Sem `.env`, o servidor de desenvolvimento (`npm run dev`) abre com o catálogo local
+(28 lotes binacionais, incluindo touros, matrizes, sêmen e leite, conversas e histórico)
+para desenvolver offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
+O build de produção nunca usa o catálogo local como fallback: sem lotes no banco, o feed
+mostra o estado vazio com o convite para publicar.
 
 ### Supabase (Ao Vivo)
 
@@ -65,34 +70,31 @@ offline. Com credenciais, a fonte de verdade passa a ser o Supabase.
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
    - opcional: `VITE_SUPABASE_BUCKET=lot-media`
-4. `npm run build`. O app passa a ler/escrever no Postgres; falhas de rede caem no
-   fallback local sem expor badge de demo.
+4. `npm run build`. O app passa a ler/escrever no Postgres; falhas de rede deixam o feed
+   com os anúncios locais deste aparelho (sem catálogo de exemplo).
 5. **Sem funções de cobrança.** A fase 100% gratuita removeu `pix-checkout`/`pix-webhook`
    e a tabela `pix_charges`. Destaque e patrocínio são combinados por WhatsApp/e-mail.
 6. E-mail comercial opcional: publique `commercial-inquiry` e configure `RESEND_API_KEY`,
    `COMMERCIAL_EMAIL_TO` e `COMMERCIAL_EMAIL_FROM`; sem isso, o app usa `mailto:`.
 
 **RLS:** leitura pública só da vitrine (`lots.is_active`, comentários visíveis, banners,
-preços); escrita, favoritos, alertas, perfil e chat exigem `auth.uid()`; diagnóstico de
-ingestão exige `app_metadata.role = "admin"`. A ingestão usa `service_role` no job.
+preços); escrita, favoritos, alertas, perfil e chat exigem `auth.uid()`; `ingestion_runs`
+exige `app_metadata.role = "admin"`. A ingestão usa `service_role` no job.
 
-### População do feed (preview/staging × produção)
+### População do feed (dev × produção)
 
-| Modo | Fonte dos lotes | Como habilitar | Selo na UI |
+| Modo | Fonte dos lotes | Como habilitar | Na UI |
 | --- | --- | --- | --- |
-| **Offline/demo** (sem `.env`) | `SEED_LOTS` em `src/data/lots.ts` (28 lotes BR/PY) | `npm run dev` sem credenciais | `demo` no topo + série `referência (demo)` |
-| **Preview/staging** (Supabase) | `database/seed.sql` gerado de `SEED_LOTS` (`npm run seed:sql`) | aplicar `schema.sql` + `seed.sql` no SQL Editor | `demo` no topo (lotes com `raw_source_url` em `arroboi.example`) |
-| **Produção** | `public.lots` via ingestão real | URL autorizada + `--dry-run` + `APROVADO_WRITE` (ver `ingestion/README.md`) | sem `demo` quando há lotes reais; com `public.lots` vazia cai no catálogo demo (selo `demo` + banner + toggle) |
+| **Desenvolvimento** (`npm run dev` sem `.env`) | `SEED_LOTS` em `src/data/lots.ts` (28 lotes BR/PY) | `npm run dev` sem credenciais | catálogo local de desenvolvimento |
+| **Preview/staging** (Supabase) | `database/seed.sql` gerado de `SEED_LOTS` (`npm run seed:sql`) | aplicar `schema.sql` + `seed.sql` no SQL Editor | lotes reais do banco, sem rótulo extra |
+| **Produção** | `public.lots` via ingestão real | URL autorizada + `--dry-run` + `APROVADO_WRITE` (ver `ingestion/README.md`) | lotes reais; banco vazio = estado vazio + “Publicar meu gado” |
 
-- **Banco vazio em produção:** se a consulta a `public.lots` der certo com **0 linhas** (não
-  erro de RLS/GRANT), o feed ativa o catálogo local de demonstração com selo `demo` no topo e
-  banner “Modo demonstração • banco ao vivo vazio”; o botão `Ver banco ao vivo (0)` alterna para
-  o estado real vazio. Erro de RLS/rede **não** ativa o fallback — fica só com anúncios locais +
-  diagnóstico. Quando a ingestão real grava lotes, o modo demo desliga automaticamente
-  (inclusive no `refreshLots` do Realtime).
+- **Banco vazio:** consulta OK com **0 linhas** → o feed fica vazio, com o texto “Ainda não há
+  lotes nesta praça” e o CTA de publicar. Não existe catálogo de exemplo nem selo no build de
+  produção; o `SEED_LOTS` só aparece em `npm run dev`.
 - O feed **nunca** mistura `SEED_LOTS` com lotes reais: com Supabase configurado e `lots` com
-  linhas, só Postgres + anúncios locais aparecem; `Mais → Diagnóstico do feed` explica a causa
-  de `0 linhas` (`0 linhas` ≠ RLS).
+  linhas, só Postgres + anúncios locais aparecem. Falha de leitura (RLS/rede) deixa os anúncios
+  locais deste aparelho e registra o erro no console (`[arroboi][feed]`).
 - `npm run audit:lots` (`npx tsx scripts/audit-lots.ts`) audita catálogo local, seed.sql,
   visibilidade/arquivamento, diversidade de capas (sem repetição adjacente) e a trava
   unidade × moeda das séries de preço.
@@ -147,12 +149,6 @@ Comportamento:
 - Aceita 1 cabeça (individual) a lotes fechados/confinamento, venda direta, leilão e PO,
   em **BRL, PYG ou USD**.
 
-### Ingestão (admin)
-
-O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1` em
-`/mais` ou com `VITE_SHOW_INGESTION=true`, e a leitura no banco exige
-`app_metadata.role = "admin"`.
-
 ### Filtros, genética e notícias
 
 - Categorias de genética: **Touros** (registro/CEIP), **Matrizes** (vazia/prenhe/parida + DG)
@@ -161,18 +157,33 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
 - O painel **Filtros** combina categoria, modalidade (leilão, venda direta, genética), faixa
   de preço (≈BRL) e ordenação (recentes, menor/maior valor, views, engajamento). A praça/raio
   continua no seletor de localização.
-- O feed intercala lotes, slot de **publicidade** (no máximo 1 a cada 6 lotes), bloco de
-  **Notícias do Agro** e uma faixa de **Genética em destaque**.
-- `/noticias` tem filtros de país (Todos/BR/PY), temas (incluindo **Leite** e **Tecnologia**)
-  e leitura completa em `/noticias/:slug`, com fonte, data, tempo e link externo quando houver.
+- O feed intercala lotes, **anúncio nativo** (Publicidade/Patrocinado a cada 4 lotes), bloco de
+  **Notícias do gado** e uma faixa de **Genética em destaque**. Sem lote no ar, o bloco de
+  notícias e o anúncio da casa continuam aparecendo.
+- `/noticias` lista todos os itens com filtro por **país (BR + PY / Brasil / Paraguai)** e por
+  tema (Mercado, Genética, Sanidade, Leilões, Praças, Clima, Manejo, Leite, Tecnologia),
+  selo do portal, data/hora (fuso de Brasília), resumo denso, crédito **“Redação Arroboi”** e
+  link discreto **“Ver original”** (`target="_blank"` + `rel="noopener noreferrer"`).
+- **Leitura ao vivo:** `functions/api/news.js` (Cloudflare Pages Function) lê a listagem de
+  notícias da ABCZ e os feeds RSS de Canal Rural, ABIEC, Compre Rural, Portal do Agronegócio e
+  **Valor Agro (PY)**, com timeout por portal, cache de 10 min no edge, filtro por palavra-chave
+  da pecuária (PT + ES) e corte de pauta não-pecuária (grão, café, política). Portal que falhar
+  vai em `failures`; se todos falharem, o endpoint devolve `{ ok: false, items: [] }`.
+- **Fallback honesto:** `src/lib/newsFeed.ts` junta a leitura ao vivo com a curadoria verificada
+  (`src/data/news.ts`, com data e link reais) e nunca inventa item. Sem leitura ao vivo a UI
+  mostra “Leitura ao vivo indisponível agora” + botão **Atualizar**; sem nada carregado
+  mostra o estado vazio com o mesmo botão.
 
 ### Destaque, patrocínio e contato
 
-- `src/data/sponsors.ts` guarda apenas os **espaços de casa** (`feed_inline`,
-  `lot_detail_banner`, `auction_header`, `commercial_card`), com `data-sponsor-slot` para QA.
-  Não há criativo fictício, preço, plano nem tabela comercial.
-- O feed mostra no máximo **1 chamada a cada 6 lotes** (posições 6, 12, 18...), com opção de
-  **ocultar nesta sessão**. Cada card leva a `/comercial` ou direto ao WhatsApp oficial.
+- `src/data/sponsors.ts` guarda os **espaços de casa** (`feed_inline`, `lot_detail_banner`,
+  `auction_header`, `commercial_card`) e o estoque de **publicidade nativa simulada**
+  (`SIMULATED_ADS`, `PROFILE_SPONSOR_ADS`), com `data-ad-simulated` / `data-sponsor-slot` para QA.
+  Não há preço, plano nem tabela comercial — o CTA leva a `/comercial?intent=patrocinio`.
+- O feed injeta uma peça **nativa** a cada **4 lotes** (posições 5, 9, 13...), sempre rotulada
+  **Publicidade** / **Patrocinado** e com opção de **ocultar anúncios nesta sessão**
+  (`useSponsorVisibility`). O perfil / **Mais** abre com um banner de patrocinador rotativo no
+  lugar do antigo diagnóstico do feed (mesma pele do `card`, `data-ad-surface="profile"`).
 - **Contato oficial:** WhatsApp `5567998303131` → `(67) 99830-3131`, e
   `arroboi.brasil@gmail.com` (mailto com assunto `Destaque / Patrocínio - Arroboi`).
   A mensagem sai contextual: anúncio (título/ID), praça, nome/fazenda e segmento.
@@ -210,14 +221,25 @@ O bloco de diagnóstico saiu do fluxo do usuário. Ele só aparece com `?admin=1
   limpa esses valores no banco.
 - Suporte usa o número oficial por padrão (`VITE_SUPPORT_WHATSAPP` só sobrescreve).
 
-### Notícias e ingestão
+### Notícias da pecuária
 
-- O seed local e `database/seed.sql` têm **8 pautas completas** (BR/PY, mercado, genética,
-  leite, tecnologia, sanidade e bem-estar), com `body`, `slug` e fonte.
-- A ingestão roda com `ARROBOI_OFFLINE=1` sobre snapshots; `ingestion/sources.json` lista
-  fontes BR/PY (incluindo MG, Norte, Nordeste e Paraguai), respeita `robots.txt`/termos,
-  normaliza moeda/praça, deduplica por `source_hash` e grava `ingestion_runs`.
-- Novas fontes podem entrar por JSON (`ingestion/sources.json`) ou por variável de ambiente
+- `src/data/news.ts` traz a **curadoria verificada** (20 itens, BR + PY) com título, resumo
+  denso (2–4 frases com números, prazos e o que muda), tema, selo do portal, país, data/hora,
+  crédito “Redação Arroboi” e link para a matéria original: **ABCZ** (RGD digital, exposições
+  2027, leilão da ABCZ Jovem, Semiárido), **Portal DBO** (registro da raça Boran, Agro-Pecuária
+  CFM), **Globo Rural** e **Portal do Agronegócio** (boi gordo, abate em Goiás), **ABIEC**
+  (exportações), **Compre Rural** (aftosa sem vacinação, manejo de pastagem), **IAGRO**
+  (declaração de rebanho) e **Valor Agro (PY)** (SENACSA e bovinos em risco, frigoríficos e boi
+  gordo, FrigoNorte/Ramax, ARP e realocação de gado, BCP e refinanciamento, Itapúa como refúgio).
+- `src/data/newsSources.ts` registra os portais acompanhados (badge, nome, URL e país).
+- `functions/_lib/news.js` faz o parse de RSS/Atom e da listagem da ABCZ (extrai `meta
+  description`/primeiro parágrafo da matéria), classifica tema e país (BR/PY), imprime o crédito
+  “Redação Arroboi” em cada item e equilibra o recorte (até 12 BR + 8 PY); `functions/api/news.js`
+  serve `/api/news` com cache de 10 minutos.
+- A ingestão de **lotes** (`ingestion/`) é outro pipeline e não foi alterada: roda com
+  `ARROBOI_OFFLINE=1` sobre snapshots; `ingestion/sources.json` lista fontes BR/PY, respeita
+  `robots.txt`/termos, normaliza moeda/praça, deduplica por `source_hash` e grava
+  `ingestion_runs`. Novas fontes entram por JSON ou por variável de ambiente
   (`ARROBOI_REGIONAL_SOURCE_URL`), sem quebrar a execução offline.
 
 ### Ingestão automática (GitHub Actions)
@@ -318,8 +340,9 @@ arroboi/
 │   ├── components/   Header, SearchBar, AssistantCard, QuickFilters, LotCard, sheets...
 │   ├── pages/        Home, Leilões, Anunciar, IA Chat, Mais, Lote, Mensagens, Perfil, Salvos, Alertas
 │   ├── lib/          store (local-first), actions, ai, geo, format, supabase, pwa
-│   ├── data/         seed binacional (lotes, perfis, conversas, banners, preços)
-│   └── hooks/        useOnlinePresence (Supabase), useSpeech, useInstallPrompt
+│   ├── data/         seed binacional + curadoria de notícias (news.ts, newsSources.ts)
+│   └── hooks/        useOnlinePresence (Supabase), useSpeech, useInstallPrompt, useNewsFeed
+├── functions/        Cloudflare Pages Functions: /api/news (RSS + listagem da ABCZ)
 ├── database/         schema.sql, seed.sql (gerado), README
 ├── ingestion/        conectores BR/PY, normalizers, dedupe, scheduler, seeds, CLI
 ├── public/           manifest, service-worker, brand (PNG oficial + derivados), fotos WebP + créditos
@@ -345,6 +368,7 @@ arroboi/
 | Ciclo de vida de anúncio/leilão (vencido, encerrado, histórico) | `lib/lotStatus.ts`, `/leiloes` |
 | Views deduplicadas por sessão/dia | `increment_lot_view` (RPC) |
 | Destaque/patrocínio por WhatsApp e e-mail | `lib/commercial.ts`, `pages/Commercial.tsx` |
+| Notícias do gado (ABCZ + portais): curadoria + `/api/news` ao vivo | `data/news.ts`, `data/newsSources.ts`, `lib/newsFeed.ts`, `functions/api/news.js`, `components/NewsCard.tsx` |
 | Ingestão agendada | `ingestion/`, `.github/workflows/ingest-br-py.yml` |
 
 ## Scripts úteis
@@ -363,14 +387,11 @@ servidas localmente em `/media/...`; os créditos/licenças estão em
 
 - `npm run typecheck` (frontend) e `tsc --noEmit` (ingestion) sem erros.
 - `npm run build` gerando `dist/`.
-- **E2E headless (`scripts/e2e.mjs`, 35/35 OK)** contra `vite preview`:
-  - feed sem leilão encerrado/venda vencida; histórico “Encerrados” lista o arquivado;
-  - publicar **venda**, **leilão** (com data) e **comunicado** → aparecem no feed;
-  - editar (pré-carga + reflexo no feed), pausar/reativar, encerrar e excluir no perfil;
-  - WhatsApp inválido bloqueado e `(67) 99830-3131` normalizado para `5567998303131`;
-  - `/comercial` com WhatsApp/e-mail oficiais, sem tabela comercial/preço; `wa.me` sempre íntegro;
-  - `/planos` e `/midia-kit` redirecionam; nenhuma cobrança residual nas telas-chave;
-  - zero erros de console/runtime.
+- **Auditoria do render (`scripts/audit-rendered.mjs`)**: 18 rotas + 3 modais sem termos
+  comerciais proibidos (`TOTAL HITS: 0`).
+- `scripts/e2e.mjs` (Playwright) cobre feed, publicar/editar/pausar/encerrar, WhatsApp, fórum e
+  tema; a etapa de **login por e-mail** do roteiro é anterior à tela atual de senha/link mágico
+  e precisa de caixa de e-mail real para seguir — pare aí se for rodar local.
 - Ingestão offline: 7 conectores, 18 lotes válidos, 4 descartes por regra de qualidade
   e log JSON por execução.
 
@@ -380,7 +401,10 @@ servidas localmente em `/media/...`; os créditos/licenças estão em
   sem Auth habilitado, os writes falham silenciosamente e o app segue local.
 - Os conectores usam URLs `example.com` até autorização formal das fontes; os
   snapshots permitem rodar e evoluir o pipeline sem rede.
-- Notícias são conteúdo local demonstrativo (`is_demo`) até conectar uma fonte editorial real.
+- As notícias são resumos assinados pela **Redação Arroboi** com base em matérias reais de
+  portais de BR e PY (mais a leitura ao vivo de ABCZ/Canal Rural/ABIEC/Compre Rural/Portal do
+  Agronegócio/Valor Agro). Nada é gerado por IA nem inventado; portal fora do ar aparece como
+  “Leitura ao vivo indisponível agora” com botão de atualizar.
 - `lots.live_url` precisa ser informado pela leiloeira/ingestão; sem URL válida o app mostra o
   fallback honesto em vez de inventar transmissão.
 - Fotos dos lotes são **fotografias reais** servidas localmente em `public/media/*.webp`

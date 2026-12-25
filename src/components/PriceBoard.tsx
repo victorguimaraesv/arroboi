@@ -25,8 +25,8 @@ import {
  * Brasil/Paraguai, média do período e comparativo com a região escolhida.
  *
  * O selo diz de onde vem a série: `Histórico real` (linhas de
- * `public.price_history`) ou `Série de referência (demo)` (série embutida no
- * app enquanto a tabela está vazia). Nunca é rotulado como cotação ao vivo.
+ * `public.price_history`) ou `Série de referência (estimativa)` (série embutida
+ * no app enquanto a tabela está vazia). Nunca é rotulado como cotação ao vivo.
  */
 export function PriceBoard({
   history,
@@ -37,7 +37,7 @@ export function PriceBoard({
   history: PricePoint[];
   location: LocationFilter;
   heading?: string;
-  /** `remoto` = histórico real do Supabase; `referencia` = série demo embutida. */
+  /** `remoto` = histórico real do Supabase; `referencia` = série de referência embutida. */
   source?: PriceHistorySource;
 }) {
   const [group, setGroup] = useState<MarketGroupKey>('corte');
@@ -99,7 +99,7 @@ export function PriceBoard({
             : 'mt-2 inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong px-2 py-[3px] text-[8.5px] font-semibold uppercase tracking-wide text-muted'
         }
       >
-        {isReal ? 'Histórico real (Supabase · price_history)' : 'Série de referência (demo)'}
+        {isReal ? 'Histórico de mercado' : 'Série de referência (estimativa)'}
       </p>
 
       <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
@@ -251,8 +251,8 @@ export function PriceBoard({
 
       <p className="mt-1 text-[8.5px] leading-relaxed text-faint">
         {isReal
-          ? 'Média mensal dos anúncios do Arroboi registrada em price_history — só para comparação, não é cotação oficial nem preço em tempo real.'
-          : 'Série de referência (demo) exibida enquanto price_history está vazia — não é cotação real, oficial ou em tempo real.'}
+          ? 'Média mensal dos anúncios do Arroboi no histórico de mercado — só para comparação, não é cotação oficial nem preço em tempo real.'
+          : 'Série de referência (estimativa) exibida enquanto o app ainda não tem histórico próprio — não é cotação real, oficial ou em tempo real.'}
       </p>
     </section>
   );

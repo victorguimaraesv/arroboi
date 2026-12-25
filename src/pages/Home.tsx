@@ -10,9 +10,9 @@ import { PostCard } from '../components/PostCard';
 import { PostDetailSheet } from '../components/PostDetailSheet';
 import { useToast } from '../components/Toast';
 import { FeedAnnounceCard } from '../components/FeedAnnounceCard';
+import { FeedAdCard } from '../components/FeedAdCard';
 import { PriceBoard } from '../components/PriceBoard';
 import { NewsStrip } from '../components/NewsStrip';
-import { SponsorSlot, CommercialSlots } from '../components/SponsorSlot';
 import { MediaImage } from '../components/MediaImage';
 import { LegalNotice } from '../components/LegalNotice';
 import { LocationSheet } from '../components/LocationSheet';
@@ -25,11 +25,11 @@ import {
   type FeedFilterState,
 } from '../components/FeedFilterSheet';
 import { useAppState } from '../hooks/useAppState';
-import { store } from '../lib/store';
 import { filterLots, locationSummary, matchesLocation, matchesQuery, sortFeed } from '../lib/geo';
 import { isLotVisible } from '../lib/lotStatus';
 import { diverseLotCovers, lotCover } from '../lib/media';
 import { buildFeedBlocks } from '../lib/feed';
+import { feedAdFor, SIMULATED_ADS } from '../data/sponsors';
 import { geneticBadge, isGeneticLot } from '../data/categories';
 import { formatMoney } from '../lib/format';
 import { trackLead } from '../lib/actions';
@@ -197,12 +197,6 @@ export default function Home() {
   const hasActiveFilters =
     Boolean(query.trim()) || chip !== 'all' || activeFilterCount(filters) > 0;
 
-  // Banco ao vivo consultado com sucesso e vazio (0 linhas): o feed mostra o
-  // catálogo demo (selo `demo`) ou o estado real vazio, conforme o toggle.
-  const liveEmpty =
-    state.diagnostics.configured && state.diagnostics.lots.ok && state.diagnostics.lots.rows === 0;
-  const demoCatalog = state.diagnostics.demoCatalog;
-
   return (
     <>
       <Header onOpenLocation={() => setLocationOpen(true)}>
@@ -224,39 +218,6 @@ export default function Home() {
           listening={listening}
           onAsk={() => navigate('/ia?mic=1')}
         />
-
-        {liveEmpty ? (
-          <section
-            className="mt-3 rounded-xl border border-dashed border-line-strong bg-surface px-3 py-2.5"
-            aria-label="Aviso de catálogo de demonstração"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[10.5px] font-semibold">
-                {demoCatalog ? 'Modo demonstração • banco ao vivo vazio' : 'Banco ao vivo sem lotes'}
-              </p>
-              <span className="shrink-0 rounded-full border border-dashed border-line-strong px-1.5 py-[1px] text-[8px] font-semibold uppercase tracking-wide text-muted">
-                demo
-              </span>
-            </div>
-            <p className="mt-1 text-[10px] leading-relaxed text-muted">
-              {demoCatalog
-                ? 'public.lots tem 0 linhas (consulta OK, sem erro de RLS/GRANT). Exibindo o catálogo local de exemplo — não são anúncios reais nem transmissões ao vivo.'
-                : 'public.lots tem 0 linhas. O feed real está vazio; nenhuma fonte de ingestão está habilitada (ingestion/sources.json segue com URLs example.com).'}
-            </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => store.setDemoCatalogVisible(!demoCatalog)}
-                className="chip text-[10px]"
-              >
-                {demoCatalog ? 'Ver banco ao vivo (0)' : 'Ver catálogo demo'}
-              </button>
-              <Link to="/mais" className="chip text-[10px]">
-                Diagnóstico do feed
-              </Link>
-            </div>
-          </section>
-        ) : null}
 
         <QuickFilters
           lots={state.lots}
@@ -283,6 +244,7 @@ export default function Home() {
         <div className="mt-3 space-y-3">
           {blocks.map((block, index) => {
             if (block.kind === 'lot') {
+              const ad = feedAdFor(block.lotIndex);
               return (
                 <div key={`lot-${block.lot.id}`} className="space-y-3">
                   <LotCard
@@ -291,7 +253,7 @@ export default function Home() {
                     coverSrc={covers[block.lot.id]}
                     onOpenComments={(selected) => setCommentLot(selected)}
                   />
-                  <SponsorSlot slot="feed_inline" index={block.lotIndex} />
+                  {ad ? <FeedAdCard ad={ad} /> : null}
                 </div>
               );
             }
@@ -350,14 +312,12 @@ export default function Home() {
         {feed.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center">
             <p className="text-[12.5px] font-semibold">
-              {liveEmpty && !hasActiveFilters ? 'Banco ao vivo sem lotes' : 'Nenhum lote nesta combinação'}
+              {hasActiveFilters ? 'Nenhum lote nesta combinação' : 'Ainda não há lotes nesta praça'}
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
               {hasActiveFilters
                 ? 'Tente “Todos”, amplie o raio na praça ou peça ao Assistente Arroboi IA para buscar em BR + PY.'
-                : liveEmpty
-                  ? 'public.lots está vazia (0 linhas) e nenhuma fonte de ingestão está habilitada. Publique um lote ou veja o diagnóstico em Mais.'
-                  : 'O catálogo está sincronizando. Publique um lote ou volte em instantes.'}
+                : 'Nenhum anúncio publicado para esta combinação de praça e filtros. Publique um lote ou amplie a região.'}
             </p>
             {hasActiveFilters ? (
               <button
@@ -376,23 +336,24 @@ export default function Home() {
                 <Link to="/publicar" className="btn-primary inline-flex px-4 text-[11px]">
                   Publicar meu gado
                 </Link>
-                {liveEmpty ? (
-                  <button
-                    type="button"
-                    onClick={() => store.setDemoCatalogVisible(!demoCatalog)}
-                    className="btn-secondary px-4 text-[11px]"
-                  >
-                    {demoCatalog ? 'Ver banco ao vivo (0)' : 'Ver catálogo demo'}
-                  </button>
-                ) : null}
               </div>
             )}
           </div>
         ) : null}
 
-        {/* Vitrine de publicidade: inventário da casa (src/data/sponsors.ts), não depende
-            de haver lote no ar — esconder quando o catálogo está vazio sumia com o bloco. */}
-        <CommercialSlots />
+        {/* Sem lote no ar o feed de notícias continua: é o conteúdo que sobra
+            para quem abre o app antes de a vitrine encher. */}
+        {feed.length === 0 ? (
+          <div className="mt-3">
+            <NewsStrip />
+          </div>
+        ) : null}
+
+        {/* Publicidade nativa: com catálogo vazio (ou curto) o patrocinador da casa
+            continua aparecendo, para não deixar o feed sem vitrine nenhuma. */}
+        {feed.length === 0 ? (
+          <FeedAdCard ad={SIMULATED_ADS[SIMULATED_ADS.length - 1]} className="mt-3" />
+        ) : null}
 
         <div className="mt-4 space-y-2 pb-2">
           <p className="text-[9.5px] uppercase tracking-wider text-faint">

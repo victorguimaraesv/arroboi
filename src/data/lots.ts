@@ -135,7 +135,7 @@ function baseLot(input: LotSeed): Lot {
   return {
     price_unit: 'cabeca',
     sex: 'misto',
-    origin: 'seed_demo',
+    origin: 'seed',
     media_urls: [...MEDIA.nelorePasto],
     health_notes: input.country_code === 'BR' ? HEALTH_BR : HEALTH_PY,
     description: '',
@@ -149,7 +149,7 @@ function baseLot(input: LotSeed): Lot {
     likes_count: 0,
     comments_count: 0,
     last_seen_at: new Date().toISOString(),
-    source_hash: `${input.origin ?? 'seed_demo'}:${input.id}`,
+    source_hash: `${input.origin ?? 'seed'}:${input.id}`,
     raw_source_url: `https://arroboi.example/ingest/${input.id}`,
     owner_profile_id: null,
     owner_name: input.farm_name ?? 'Anunciante Arroboi',

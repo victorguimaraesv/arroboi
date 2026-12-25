@@ -80,6 +80,7 @@ const NEWS_POOL: Record<NewsTheme, string[]> = {
   leiloes: [...GADO, ...TOUROS],
   pracas: PASTO,
   clima: PASTO,
+  manejo: [...CONFINAMENTO, ...PASTO],
   leite: [...MATRIZES, ...PASTO],
   tecnologia: [...CONFINAMENTO, ...GADO],
 };

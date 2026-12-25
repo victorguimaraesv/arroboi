@@ -2,13 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../types';
 
 /**
- * Identidade de demonstração gravada pelas primeiras versões do app
- * ("Você • conta demo" / "Fazenda Demo" / bio de demonstração). O seed nasce
- * vazio, mas o `localStorage` de quem usou aquelas versões continua com esses
- * valores e o perfil os exibia de novo a cada abertura.
+ * Identidade antiga gravada pelas primeiras versões do app ("Você • conta
+ * exemplo" / "Fazenda Exemplo" / bio de exemplo). O seed nasce vazio, mas o
+ * `localStorage` de quem usou aquelas versões continua com esses valores e o
+ * perfil os exibia de novo a cada abertura.
  *
  * As regras são regex sem literais visíveis: o bundle publicado não carrega o
- * rótulo de demo como string de interface.
+ * rótulo antigo como string de interface.
  */
 const LEGACY_NAME = /conta\s*demo/i;
 const LEGACY_FARM = /^fazenda\s*demo$/i;
@@ -16,7 +16,7 @@ const LEGACY_BIO = /conta de demonstra[cç][aã]o do arroboi/i;
 const LEGACY_PHONES = new Set(['5567999990000', '595981999000']);
 
 /**
- * Limpa, de forma pontual, os campos de demo persistidos no perfil do usuário.
+ * Limpa, de forma pontual, os campos antigos persistidos no perfil do usuário.
  * Não mexe em nenhum outro dado (nome/fazenda reais, @handle, fotos, links).
  * Devolve o mesmo objeto quando não há nada a limpar.
  */

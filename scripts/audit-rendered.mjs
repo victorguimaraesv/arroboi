@@ -16,8 +16,10 @@ const ROUTES = [
   '/precos', '/assinatura', '/checkout', '/lote/lot_br_touros_po',
 ];
 // Só termos comerciais de plano/kit; "R$" é checado junto com valores de plano.
+// O lookahead evita falso positivo em valores de notícia com separador de milhar
+// (ex.: "R$ 69.666,67" da média de um leilão), mantendo a checagem de "R$ 69" e "R$ 69,00".
 const BAD =
-  /mídia kit|midia kit|media kit|boost ?plan|checkout|assinatura|assinar|tabela de pre|a partir de R\$ ?\d|\/mês|por mês|\bCPM\b|destaque pago|R\$ ?(29|39|49|59|69|79|89|99|129|149|199|249|299)\b/gi;
+  /mídia kit|midia kit|media kit|boost ?plan|checkout|assinatura|assinar|tabela de pre|a partir de R\$ ?\d|\/mês|por mês|\bCPM\b|destaque pago|R\$ ?(29|39|49|59|69|79|89|99|129|149|199|249|299)(?!\.\d{3})\b/gi;
 
 let hits = 0;
 for (const route of ROUTES) {

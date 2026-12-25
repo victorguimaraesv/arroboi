@@ -254,6 +254,15 @@ export const RefreshIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Link externo (abre no portal de origem em nova aba). */
+export const ExternalIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M14 4h6v6" />
+    <path d="M20 4l-8.5 8.5" />
+    <path d="M18 14.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3.5" />
+  </Svg>
+);
+
 export const ImageIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3.5" y="4.5" width="17" height="15" rx="2" />

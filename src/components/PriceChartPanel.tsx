@@ -36,7 +36,7 @@ export function PriceChartPanel({
   category: LotCategory;
   lotRegion: CountryCode;
   compact?: boolean;
-  /** `remoto` = histórico real do Supabase; `referencia` = série demo embutida. */
+  /** `remoto` = histórico real do Supabase; `referencia` = série de referência embutida. */
   source?: PriceHistorySource;
 }) {
   const [period, setPeriod] = useState<PricePeriod>('12m');
@@ -156,7 +156,7 @@ export function PriceChartPanel({
               CATEGORY_LABEL[category] ?? 'esta categoria'
             }). `
           : ''}
-        {isReal ? 'Histórico real (price_history)' : 'Série de referência (demo)'} — média mensal em
+        {isReal ? 'Histórico de mercado' : 'Série de referência (estimativa)'} — média mensal em
         R$ ({lock})
         {unit === 'arroba' ? ' da arroba' : unit === 'dose' ? ' da dose' : ' por cabeça'} nos anúncios
         do Arroboi

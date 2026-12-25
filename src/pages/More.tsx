@@ -1,21 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { LocationSheet } from '../components/LocationSheet';
 import { InstallSheet } from '../components/InstallSheet';
 import { LegalNotice } from '../components/LegalNotice';
 import { ProfileSummaryCard } from '../components/ProfileSummaryCard';
 import { BrandMark } from '../components/Brand';
-import { CommercialSlots } from '../components/SponsorSlot';
+import { ProfileSponsorBanner } from '../components/FeedAdCard';
 import { useAppState } from '../hooks/useAppState';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
-import { useNow } from '../hooks/useNow';
 import { setTheme, trackLead } from '../lib/actions';
 import { myGroups } from '../lib/actions';
 import { locationSummary } from '../lib/geo';
-import { formatDateTime, timeAgo } from '../lib/format';
-import { supabaseStatusLabel } from '../lib/supabase';
-import { store, type FeedDiagnostics } from '../lib/store';
 import { supportWhatsAppUrl } from '../lib/whatsapp';
 import { OFFICIAL_EMAIL, OFFICIAL_WHATSAPP_MASKED, officialMailtoUrl } from '../lib/commercial';
 import {
@@ -27,7 +23,6 @@ import {
   InfoIcon,
   MapPinIcon,
   MoonIcon,
-  RefreshIcon,
   SunIcon,
   TagIcon,
   TruckIcon,
@@ -36,19 +31,10 @@ import {
 
 export default function More() {
   const state = useAppState();
-  const routerLocation = useLocation();
-  const now = useNow();
   const [locationOpen, setLocationOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const { canInstall, installed } = useInstallPrompt();
   const supportUrl = supportWhatsAppUrl();
-  const showIngestion =
-    new URLSearchParams(routerLocation.search).get('admin') === '1' ||
-    (import.meta.env.VITE_SHOW_INGESTION as string | undefined) === 'true';
-
-  useEffect(() => {
-    if (showIngestion) void store.loadIngestionRuns();
-  }, [showIngestion]);
 
   const saved = state.lots.filter((lot) => state.liked[lot.id]);
   const unread = state.conversations.reduce((sum, conversation) => sum + conversation.unread, 0);
@@ -109,11 +95,8 @@ export default function More() {
       <main className="scroll-area px-4">
         <ProfileSummaryCard />
 
-        <FeedDiagnosticsPanel
-          diagnostics={state.diagnostics}
-          forceVisible={showIngestion}
-          onRetry={() => void store.retryHydrate()}
-        />
+        {/* Espaço de patrocínio no lugar do antigo diagnóstico do feed. */}
+        <ProfileSponsorBanner />
 
         {sections.map((section) => (
           <section key={section.title} className="mt-3" aria-label={section.title}>
@@ -192,8 +175,6 @@ export default function More() {
             <span className="rounded-lg border border-line px-1.5 py-1">BR + PY</span>
           </div>
         </section>
-
-        <CommercialSlots />
 
         {supportUrl ? (
           <a
@@ -279,62 +260,6 @@ export default function More() {
           <ChevronRightIcon size={14} className="text-muted" />
         </button>
 
-        {showIngestion ? (
-          <section className="card mt-3 p-3">
-            <div className="flex items-center justify-between">
-              <p className="text-[12px] font-semibold">Painel de ingestão (admin)</p>
-              <span className="rounded-full border border-line px-2 py-0.5 text-[9px] text-muted">
-                {supabaseStatusLabel()}
-              </span>
-            </div>
-            <p className="mt-1 flex items-center gap-1 text-[10px] text-muted">
-              <RefreshIcon size={11} />
-              {state.remote ? 'Lendo Supabase/Postgres' : 'Sem conexão ao banco'}
-            </p>
-            <ul className="mt-2 space-y-1.5">
-              {state.ingestionRuns.slice(0, 4).map((run) => (
-                <li key={run.id} className="rounded-lg border border-line px-2 py-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[10px]">
-                    <span className="truncate font-mono text-[9.5px]">{run.connector_name}</span>
-                    <span
-                      className={`rounded px-1 text-[8.5px] uppercase ${
-                        run.status === 'success'
-                          ? 'border border-line text-muted'
-                          : 'bg-invert text-ink-invert'
-                      }`}
-                    >
-                      {run.status === 'success'
-                        ? 'ok'
-                        : run.status === 'partial'
-                          ? 'parcial'
-                          : run.status === 'failed'
-                            ? 'falhou'
-                            : 'rodando'}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[9px] text-faint">
-                    {run.country_code} • {run.items_found} encontrados • +{run.items_inserted} novos •{' '}
-                    {run.items_updated} atualizados • {run.errors_count} erros
-                  </p>
-                  <p className="text-[8.5px] text-faint">
-                    {run.finished_at ? timeAgo(run.finished_at, now) : 'em execução'} •{' '}
-                    {formatDateTime(run.started_at, run.country_code)}
-                  </p>
-                </li>
-              ))}
-              {state.ingestionRuns.length === 0 ? (
-                <li className="rounded-lg border border-dashed border-line px-2 py-2 text-[9.5px] text-muted">
-                  Nenhuma execução visível. Este painel exige credencial de admin no Supabase.
-                </li>
-              ) : null}
-            </ul>
-            <p className="mt-2 text-[9px] leading-relaxed text-faint">
-              Diagnóstico interno. Não aparece no fluxo do usuário; habilite apenas com ?admin=1 ou
-              VITE_SHOW_INGESTION=true.
-            </p>
-          </section>
-        ) : null}
-
         <p className="mt-3 pb-2 text-center text-[9px] text-faint">
           Leilões e mercado de gado no Brasil e no Paraguai. Negociação direta entre as partes.
         </p>
@@ -382,111 +307,3 @@ export default function More() {
   );
 }
 
-/**
- * Diagnóstico do feed: mostra, em linguagem de quem opera, por que a vitrine
- * tem ou não lotes reais (Supabase configurado? qual role? tabela vazia?
- * GRANT/RLS negado?). Aparece só quando há problema — ou sempre no painel admin
- * (`?admin=1` / VITE_SHOW_INGESTION=true).
- */
-function FeedDiagnosticsPanel({
-  diagnostics,
-  forceVisible,
-  onRetry,
-}: {
-  diagnostics: FeedDiagnostics;
-  forceVisible: boolean;
-  onRetry: () => void;
-}) {
-  const [retrying, setRetrying] = useState(false);
-  const now = useNow();
-  const hasProblem = Boolean(diagnostics.message) || diagnostics.lots.rows === 0;
-  if (!forceVisible && !hasProblem) return null;
-
-  const rows: { label: string; ok: boolean; rows: number; error: string | null }[] = [
-    { label: 'lotes', ...diagnostics.lots },
-    { label: 'perfis', ...diagnostics.profiles },
-    { label: 'comentários', ...diagnostics.comments },
-    { label: 'preços', ...diagnostics.prices },
-    { label: 'banners', ...diagnostics.banners },
-  ];
-  const authLabel =
-    diagnostics.auth === 'sessao'
-      ? 'sessão do usuário'
-      : diagnostics.auth === 'anonima'
-        ? 'sessão anônima'
-        : 'nenhuma';
-
-  return (
-    <section className="card mt-3 p-3" aria-label="Diagnóstico do feed">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold">Diagnóstico do feed</p>
-        <span className="rounded-full border border-line px-2 py-0.5 text-[9px] text-muted">
-          {diagnostics.feedSource === 'remoto'
-            ? 'banco'
-            : diagnostics.feedSource === 'demo'
-              ? 'demo'
-              : 'local'}
-        </span>
-      </div>
-
-      <p className="mt-1 text-[9.5px] leading-relaxed text-muted">
-        Supabase {diagnostics.configured ? 'configurado' : 'ausente no build'} • identidade:{' '}
-        {authLabel} • atualizado {timeAgo(diagnostics.at, now)}
-      </p>
-
-      <ul className="mt-2 space-y-1">
-        {rows.map((row) => (
-          <li key={row.label} className="flex items-start gap-2 text-[9.5px] leading-snug">
-            <span className="w-[74px] shrink-0 font-medium">{row.label}</span>
-            {row.ok ? (
-              <span className="text-muted">{row.rows} linha(s) no Postgres</span>
-            ) : (
-              <span className="text-ink">{row.error ?? 'falhou'}</span>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      {diagnostics.message ? (
-        <p className="mt-2 rounded-lg border border-line-strong px-2 py-1.5 text-[9.5px] leading-relaxed">
-          {diagnostics.message}
-        </p>
-      ) : null}
-
-      <p className="mt-1.5 text-[9px] leading-relaxed text-faint">
-        Gráficos de preço: {diagnostics.priceSource === 'remoto'
-          ? 'histórico real (price_history)'
-          : 'série de referência (demo) — price_history vazia'}.
-      </p>
-
-      <p className="mt-1 text-[9px] leading-relaxed text-faint">
-        Catálogo do feed:{' '}
-        {diagnostics.demoCatalog
-          ? 'demonstração (SEED_LOTS, selo demo) — public.lots vazia'
-          : diagnostics.feedSource === 'remoto'
-            ? 'somente Postgres + anúncios locais'
-            : 'anúncios locais'}.
-      </p>
-
-      <button
-        type="button"
-        onClick={() => {
-          setRetrying(true);
-          onRetry();
-          window.setTimeout(() => setRetrying(false), 1200);
-        }}
-        disabled={retrying}
-        className="btn-secondary mt-2 w-full text-[10.5px] disabled:opacity-60"
-      >
-        <RefreshIcon size={12} /> {retrying ? 'Consultando…' : 'Tentar de novo'}
-      </button>
-
-      <p className="mt-1.5 text-[9px] leading-relaxed text-faint">
-        Se aparecer “permission denied for table”, falta GRANT no Postgres (migration
-        20261223_grants_feed_publico.sql). Se a consulta der certo com 0 linhas, a tabela ainda
-        está vazia: o feed usa o catálogo demo com selo; para lotes reais, cadastre URL autorizada
-        em ingestion/sources.json e rode a ingestão com APROVADO_WRITE.
-      </p>
-    </section>
-  );
-}

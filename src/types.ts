@@ -421,6 +421,7 @@ export type NewsTheme =
   | 'leiloes'
   | 'pracas'
   | 'clima'
+  | 'manejo'
   | 'leite'
   | 'tecnologia';
 
@@ -432,10 +433,19 @@ export interface NewsItem {
   theme: NewsTheme;
   country_code: CountryCode | 'ALL';
   source_name: string;
+  /** Selo curto do portal, ex.: `ABCZ`, `Portal DBO`, `Globo Rural`. */
+  source_badge?: string;
+  /** Identificador do portal em `data/newsSources.ts` (ex.: `abcz`). */
+  source_id?: string;
   source_url?: string;
   published_at: string;
   reading_minutes: number;
-  body: string[];
+  /** Linha de crédito exibida no card e na matéria: `Redação Arroboi`. */
+  credit?: string;
+  /** Parágrafos extras da curadoria. Itens ao vivo podem vir só com o resumo. */
+  body?: string[];
+  /** true quando veio da leitura ao vivo dos portais (RSS/HTML) nesta sessão. */
+  live?: boolean;
 }
 
 export interface AiToolTrace {

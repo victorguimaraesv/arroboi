@@ -210,7 +210,7 @@ on conflict (id) do nothing;
 `,
 );
 
-chunks.push('-- Notícias da pecuária (conteúdo local/demo)');
+chunks.push('-- Notícias da pecuária (curadoria com fonte, data e link)');
 chunks.push(
   `insert into public.news (id, slug, title, summary, theme, country_code, source_name, source_url, published_at, reading_minutes, body, is_demo)
 values
@@ -220,7 +220,7 @@ ${NEWS.map(
       item.theme,
     )}, ${q(item.country_code)}, ${text(item.source_name)}, ${q(item.source_url)}, ${ts(
       item.published_at,
-    )}, ${n(item.reading_minutes)}, ${text(item.body.join('\n\n'))}, ${b(item.is_demo)})`,
+    )}, ${n(item.reading_minutes)}, ${text((item.body ?? []).join('\n\n'))}, ${b(false)})`,
 ).join(',\n')}
 on conflict (id) do nothing;
 `,

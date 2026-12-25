@@ -7,8 +7,8 @@ const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.
  * Cliente Supabase central do app.
  * - Com VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY: feed, alertas, favoritos,
  *   perfil e chat leem/escrevem no Postgres e usam Realtime.
- * - Sem as variáveis: o app continua funcionando em modo local, sem badge de demo
- *   e sem inventar números de produção.
+ * - Sem as variáveis: o app continua funcionando em modo local, sem inventar
+ *   números de produção.
  */
 export const supabase: SupabaseClient | null =
   url && anonKey
@@ -55,7 +55,7 @@ export async function ensureAnonSession(): Promise<string | null> {
   }
 }
 
-/** Como o app está identificado no Postgres (usado no diagnóstico do feed). */
+/** Como o app está identificado no Postgres (sessão do usuário, anônima ou nenhuma). */
 export type AuthIdentityKind = 'sessao' | 'anonima' | 'nenhuma';
 
 /**

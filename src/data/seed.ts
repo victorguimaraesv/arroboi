@@ -18,7 +18,7 @@ const now = () => Date.now();
 const iso = (offsetMs: number) => new Date(now() - offsetMs).toISOString();
 
 /**
- * Conta local do usuário. Começa vazia de propósito: nada de dados de demo —
+ * Conta local do usuário. Começa vazia de propósito: nada de dados de exemplo —
  * nome/fazenda/@handle/e-mail são preenchidos pelo próprio usuário no perfil.
  */
 export const ME_PROFILE: Profile = {

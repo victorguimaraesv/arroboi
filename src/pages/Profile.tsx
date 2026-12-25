@@ -1145,8 +1145,8 @@ export default function ProfilePage() {
               <p className="text-[9px] leading-relaxed text-faint">
                 Senha de 8+ caracteres com letras e números. O cadastro envia um link de
                 confirmação para o seu e-mail, que retorna para esta tela (/perfil). Sem senha, o
-                link por e-mail funciona como alternativa. Sem Supabase configurado a sessão fica
-                local neste dispositivo.
+                link por e-mail funciona como alternativa. Se o servidor não responder, a sessão
+                fica local neste dispositivo.
               </p>
             </>
           ) : (

@@ -104,7 +104,7 @@ export function houseSlotForSegment(segment?: string | null): SponsorCreative | 
   );
 }
 
-/** Selo do banner master: identifica a vitrine comercial sem rótulo de demonstração. */
+/** Selo do banner master: identifica a vitrine comercial sem rótulo extra. */
 export const MASTER_BADGE = 'Patrocinador Master';
 
 export interface MasterCreative {
@@ -121,6 +121,129 @@ export interface MasterCreative {
   /** Espaço em aberto (não é um case): mostra "Sua marca aqui". */
   vacancy?: boolean;
 }
+
+/* ------------------------------------------------------------------------- *
+ * Publicidade nativa (simulada)
+ *
+ * Peças de vitrine do próprio Arroboi: mostram à comunidade como um anúncio de
+ * patrocinador aparece dentro do feed e no topo do perfil. Marcas, textos e
+ * fotos são fictícios e cada peça sai rotulada como "Publicidade" — o CTA leva
+ * ao contato comercial do app, nunca a uma loja de terceiro.
+ * ------------------------------------------------------------------------- */
+
+export type SimulatedAdSegment = 'nutricao' | 'leilao' | 'insumos' | 'genetica' | 'casa';
+
+export interface SimulatedAd {
+  id: string;
+  /** Marca fictícia exibida como patrocinadora. */
+  brand: string;
+  segment: SimulatedAdSegment;
+  /** Chamada curta em destaque. */
+  headline: string;
+  description: string;
+  cta: string;
+  href: string;
+  monogram: string;
+  /** Foto do acervo do app (public/media). */
+  image: string;
+  countryCode: CountryCode | 'ALL';
+}
+
+export const SIMULATED_AD_SEGMENT_LABEL: Record<SimulatedAdSegment, string> = {
+  nutricao: 'Nutrição animal',
+  leilao: 'Leilão',
+  insumos: 'Insumos',
+  genetica: 'Genética',
+  casa: 'Anuncie no Arroboi',
+};
+
+/** Estoque de peças simuladas: rodam em ciclo no feed e no perfil. */
+export const SIMULATED_ADS: SimulatedAd[] = [
+  {
+    id: 'ad-nutribov',
+    brand: 'NutriBov Nutrição Animal',
+    segment: 'nutricao',
+    headline: 'Sal proteinado e suplemento para o cocho que rende',
+    description:
+      'Linha completa para cria, recria e engorda, com fórmula ajustada ao pasto da sua região e entrega nos piquetes. Lotes de BR e PY.',
+    cta: 'Falar com a NutriBov',
+    href: '/comercial?intent=patrocinio',
+    monogram: 'NB',
+    image: '/media/confinamento-03.webp',
+    countryCode: 'ALL',
+  },
+  {
+    id: 'ad-pampa',
+    brand: 'Leiloeira Pampa Agro',
+    segment: 'leilao',
+    headline: 'Leilão de touros e matrizes Nelore, ao vivo, dia 18',
+    description:
+      'Catálogo com 220 lotes avaliados, transmissão aberta e assessoria de lance por WhatsApp. Aceita animais de BR e do Paraguai.',
+    cta: 'Ver catálogo do leilão',
+    href: '/comercial?intent=patrocinio',
+    monogram: 'PA',
+    image: '/media/nelore-touro-02.webp',
+    countryCode: 'ALL',
+  },
+  {
+    id: 'ad-insumos',
+    brand: 'Casa do Insumo Agro',
+    segment: 'insumos',
+    headline: 'Adubação de pastagem com análise de solo inclusa',
+    description:
+      'Kits de correção e adubação para reforma de pasto, com laudo técnico e frete combinado para a sua fazenda.',
+    cta: 'Pedir orçamento',
+    href: '/comercial?intent=patrocinio',
+    monogram: 'CI',
+    image: '/media/pasto-01.webp',
+    countryCode: 'ALL',
+  },
+  {
+    id: 'ad-genetica',
+    brand: 'Genética Zebu Plus',
+    segment: 'genetica',
+    headline: 'Sêmen sexado e embriões com avaliação genômica',
+    description:
+      'Touros provados em DEP para precocidade e acabamento, com sêmen sexado de fêmea para multiplicar matrizes do seu rebanho.',
+    cta: 'Conhecer as doses',
+    href: '/comercial?intent=patrocinio',
+    monogram: 'GZ',
+    image: '/media/nelore-lote-01.webp',
+    countryCode: 'ALL',
+  },
+  {
+    id: 'ad-casa',
+    brand: 'Arroboi',
+    segment: 'casa',
+    headline: 'Anuncie sua marca no Arroboi',
+    description:
+      'Espaço nativo no feed e no perfil para nutrição, leilão, insumos, genética e serviços. Atendimento direto com a equipe, sem plano.',
+    cta: 'Quero anunciar',
+    href: '/comercial?intent=patrocinio',
+    monogram: 'AR',
+    image: '/media/novilhas-angus-01.webp',
+    countryCode: 'ALL',
+  },
+];
+
+/** A cada 4 anúncios do feed entra uma peça patrocinada (nunca no primeiro). */
+export const FEED_AD_EVERY = 4;
+
+/** Peça patrocinada para a posição informada do feed (0-based) ou `null`. */
+export function feedAdFor(index: number): SimulatedAd | null {
+  if (!Number.isFinite(index) || index < 0) return null;
+  if ((index + 1) % FEED_AD_EVERY !== 0) return null;
+  const cycle = Math.floor((index + 1) / FEED_AD_EVERY);
+  return SIMULATED_ADS[(cycle - 1) % SIMULATED_ADS.length] ?? SIMULATED_ADS[0];
+}
+
+/** Peças que rotacionam no banner de patrocínio do perfil / Mais. */
+export const PROFILE_SPONSOR_ADS: SimulatedAd[] = [
+  SIMULATED_ADS[0],
+  SIMULATED_ADS[1],
+  SIMULATED_ADS[2],
+  SIMULATED_ADS[4],
+];
 
 /**
  * Criativos rotativos do banner de Patrocinador Master. São peças de vitrine do
